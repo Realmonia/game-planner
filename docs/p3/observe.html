@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'none'">
+<title>实机观测 · 交界地手札</title>
+<style>
+* {box-sizing:border-box}
+body{color:#edf0e9;background:#10201e;font:16px/1.6 system-ui,sans-serif;margin:auto;padding:32px 18px;max-width:750px}
+header,legend{color:#e7ca86;letter-spacing:.08em}
+h1{font-family:serif;margin:8px 0;line-height:1.3}
+p,small{color:#b8ccc4}
+fieldset{margin:25px 0;padding:16px;border:1px solid #435854;border-radius:12px;min-width:0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px}
+label{font-size:14px;display:block;min-width:0}
+input,select,button{font:inherit;color:inherit;background:#0d1917;border:1px solid #53635e;padding:10px;border-radius:7px;display:block;width:100%;margin:4px 0 8px}
+button{background:#e4cb91;color:#14211e;font-weight:bold;cursor:pointer}
+button:disabled{opacity:.45;cursor:default}
+#list{font-size:14px}
+output{display:block;color:#f5d698;margin-block:12px}
+</style>
+<header>交界地手札　/　数据核验</header>
+<h1>记录一次实机观测</h1>
+<p>在游戏标题画面拍下两个版本号，再记录同一地点拾取前后的背包数量。一次只核对一项。页面完全离线，刷新会清空输入。</p>
+<form id="entry" autocomplete="off">
+<fieldset><legend>01　游戏环境</legend>
+<div class="grid">
+<label>平台<input name="platform" required placeholder="PC / PS5 / Xbox"></label>
+<label>周目与模式<input name="mode" required placeholder="首周目 · 单人"></label>
+<label>App Ver.<input name="app" required placeholder="照标题画面填写"></label>
+<label>Regulation Ver.<input name="regulation" required placeholder="照标题画面填写"></label>
+<label>DLC 状态<select name="dlc" required><option value="">请选择</option><option>未安装</option><option>已安装</option></select></label>
+</div></fieldset>
+<fieldset><legend>02　观测对象</legend>
+<label>筛选地点或物品<input type="search" id="search" placeholder="例如 艾雷教堂、巡礼教堂、碎星的传说"></label>
+<label>选择一项<select id="list" required></select></label>
+<small id="help"></small>
+<div class="grid">
+<label>变化前<input name="before" required type="number" min="0" max="9999"></label>
+<label>变化后<input name="after" required type="number" min="0" max="9999"></label>
+</div>
+<label>证据文件名及现场条件<input name="evidence" required placeholder="例如 01.png 至 03.png，首次拾取，期间未消耗"></label>
+<small>只记文件名和说明，不读取截图、游戏文件或存档。请避开账号、完整路径等私人信息。</small>
+</fieldset>
+<div class="grid"><button>检查本次变化</button><button type="button" id="save" disabled>保存 JSON 到本机</button></div>
+<output id="result" aria-live="polite"></output>
+</form>
+<script id="data" type="application/json">[]</script>
+<script>
+const choices=JSON.parse(document.getElementById('data').textContent)
+const get=id=>document.getElementById(id)
+const form=get('entry'), list=get('list'), save=get('save'),result=get('result')
+let record
+function invalidate(){save.disabled=true;record=null;result.textContent=''}
+function help(){
+ get('help').textContent=list.value.startsWith('talisman.')?'记录同一项受影响的属性。只改变这一枚护符，避开数值上限。': '矿洞整批核对时请走完计划中的所有矿点，中途不要强化或买卖。'
+}
+function filter(){
+ const rows=choices.filter(c=>(c.name+c.key).includes(get('search').value.trim()))
+ list.replaceChildren(new Option(rows.length?'请选择观测项':'没有匹配的观测项',''),...rows.map(c=>new Option(c.name,c.key)))
+ if(rows.length===1) list.value=rows[0].key
+ help()
+}
+form.oninput=invalidate
+get('search').oninput=filter
+list.onchange=()=>{invalidate();help()}
+filter()
+form.onsubmit=e=>{
+ e.preventDefault()
+ invalidate()
+ const {before,after,...meta}=Object.fromEntries([...new FormData(form)].map(([k,v])=>[k,v.trim()]))
+ if(Object.values(meta).some(v=>!v)||+after<+before){result.textContent='请核对环境和读数。变化后不能小于变化前。';return}
+ const choice=choices.find(c=>c.key===list.value)
+ const delta=+after- +before
+ record={...meta,observed:{[choice.key]:delta},before:+before,after:+after,recordedAt:new Date().toISOString()}
+ result.textContent='本次变化 '+delta+'，参考值 '+choice.expected+'。'+(choice.expected===delta?'本项一致，仍需核对截图和条件。':'存在差异，请保留原始读数和截图。')
+ save.disabled=false
+}
+save.onclick=()=>{
+ if(!record)return
+ const url=URL.createObjectURL(new Blob([JSON.stringify(record,null,2)],{type:'application/json'}))
+ const a=document.createElement('a');a.href=url;a.download='p3-observed-'+Date.now()+'.json';a.click()
+ setTimeout(()=>URL.revokeObjectURL(url),1000)
+}
+</script>
+</html>

@@ -1,3 +1,4 @@
+import { charms } from '../../src/planning/attributes.ts'
 // Developer reference checks. These observations are never loaded by the planner.
 import { readFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
@@ -15,6 +16,7 @@ import {
 
 export function reference() {
   const values = {}
+  for (const t of charms) values['talisman.' + t.id + '.bonus'] = t.bonus
   values['glaive.str'] = glaiveRequires[0]
   values['glaive.dex'] = glaiveRequires[1]
   glaiveFees.forEach((fee, i) => {
@@ -78,6 +80,18 @@ export function compare(record) {
     if (!Number.isSafeInteger(value) || value < 0) throw Error('无效观测值 ' + key)
     checked++
     if (value !== refs[key]) diff.push({ key, reference: refs[key], observed: value })
+  }
+  if ('before' in record || 'after' in record) {
+    const { before, after } = record
+    if (
+      !Number.isSafeInteger(before) ||
+      before < 0 ||
+      !Number.isSafeInteger(after) ||
+      after < before ||
+      checked !== 1 ||
+      Object.values(record.observed).find((n) => n !== null) !== after - before
+    )
+      throw Error('前后读数和变化量不一致')
   }
   if (!checked) throw Error('未录入观测值')
   return { checked, pending: Object.keys(refs).length - checked, diff }
