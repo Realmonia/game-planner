@@ -1,3 +1,5 @@
+import { validOutfit, acquisitions, type Outfit } from '../games/elden-ring/equipment.ts'
+import { equipWorkspace, prerequisites } from './kitPlan.ts'
 import { preview, checkRoute, parseTargets } from '../games/elden-ring/draft.ts'
 import { engine, freshStart, keys, rules, steps, type Key } from '../games/elden-ring/progress.ts'
 import { label, start, unique } from '../planning/model.ts'
@@ -9,7 +11,7 @@ export type Mode = keyof typeof modes
 export const priorities = { boss: '少打 Boss', steps: '少走步骤', travel: '减少折返' }
 export type Priority = keyof typeof priorities
 export type Target = { key: Key; mode: Mode }
-export type Intent = { targets: Target[]; priority: Priority; avoid: boolean }
+export type Intent = { outfit?: Outfit; targets: Target[]; priority: Priority; avoid: boolean }
 export type Editor = { name: string; intent: Intent; fresh: boolean; text: string }
 export const emptyIntent = (): Intent => ({ targets: [], priority: 'boss', avoid: false })
 export const sampleIntent: Intent = {
@@ -35,6 +37,7 @@ export function validIntent(value: Intent) {
   return (
     value &&
     typeof value.avoid === 'boolean' &&
+    (value.outfit === undefined || validOutfit(value.outfit)) &&
     Object.hasOwn(priorities, value.priority) &&
     Array.isArray(value.targets) &&
     value.targets.length <= keys.length &&
@@ -177,12 +180,25 @@ export function derive(
   manual = p.optional,
   via: Plan['via'] = p.via ?? (!p.intent && p.cliff ? 'cliff' : undefined),
 ): Proposal {
-  const must = listFor(intent, 'must'),
+  const outfit = intent.outfit
+  const selection = outfit ? acquisitions(outfit) : []
+  const unavailable = selection.find((a) => !a.start && !a.source)
+  if (unavailable)
+    return { warning: unavailable.item.name + ' · 全部来源已排除，请恢复一种来源或标为已有。' }
+  const conflict = selection.find(
+    (a) =>
+      !a.start &&
+      a.source?.boss &&
+      (intent.avoid || p.workspace.rack.preference.excluded.includes(a.source.boss)),
+  )
+  if (conflict) return { warning: conflict.item.name + ' · 所需战斗已排除，请更换来源或调整限制。' }
+  const must = unique([...listFor(intent, 'must'), ...prerequisites(outfit)]),
     excluded = listFor(intent, 'exclude'),
     wish = listFor(intent, 'wish')
-  if (!must.length) return { warning: '请至少选择一个必达目标。' }
+  if (!must.length && !selection.length) return { warning: '请至少选择一个必达目标。' }
   const draft = { ...start('fresh'), excluded, avoid: intent.avoid }
   const solve = (goals: Key[]) => {
+    if (!goals.length) return []
     const base = preview(draft, goals, intent.avoid, false)
     const proposal = base.propose()
     if (proposal.warning) return null
@@ -243,6 +259,25 @@ export function derive(
     goals = unique([...goals, k])
     route = next
   }
+  // Insert only what must move ahead of the deadline. Leave every other pair in player order.
+  if (outfit?.by) {
+    const deadline = outfit.by
+    const before = route.slice(0, route.indexOf(deadline))
+    const gates = prerequisites({ ...outfit, by: undefined })
+    const block = new Set([...excluded, deadline, ...keys.filter((k) => !route!.includes(k))])
+    const move = new Set<Key>()
+    for (const gate of gates) {
+      if (achieved(before, gate)) continue
+      const path = engine.solve(freshStart, [gate], block, route)
+      if (path) for (const k of path) if (!before.includes(k)) move.add(k)
+    }
+    const ordered = [
+      ...before,
+      ...route.filter((k) => move.has(k)),
+      ...route.slice(before.length).filter((k) => !move.has(k)),
+    ]
+    if (!checkRoute({ ...draft, route: ordered }, goals)) route = ordered
+  }
   const fail = checkRoute({ ...draft, route }, goals)
   if (fail) return { warning: fail.message }
   const rack = p.workspace.rack
@@ -253,11 +288,19 @@ export function derive(
       !old.includes(w.id as Key) &&
       !rack.list.some((x) => x.id === w.id),
   )
-  const workspace = extra.length
+  const prior = extra.length
     ? { ...p.workspace, rack: { ...rack, list: [...rack.list, ...extra] } }
     : p.workspace
   return {
-    plan: { ...p, workspace, intent, order: route, optional: kept, cliff: route.includes('cliff'), via },
+    plan: {
+      ...p,
+      workspace: equipWorkspace(prior, outfit, route),
+      intent,
+      order: route,
+      optional: kept,
+      cliff: route.includes('cliff'),
+      via,
+    },
     skipped,
     dropped,
   }

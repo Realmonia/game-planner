@@ -15,7 +15,12 @@ export default defineConfig({
     {
       name: 'embed-license-notices',
       transformIndexHtml(html) {
-        return html + '\n<!--\n' + notices.replaceAll('--', '—') + '\n-->'
+        return (
+          html +
+          '\n<!--\n' +
+          (notices + '\n' + readFileSync('THIRD_PARTY_NOTICES.md', 'utf8')).replaceAll('--', '—') +
+          '\n-->'
+        )
       },
     },
   ],

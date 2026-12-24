@@ -1,3 +1,4 @@
+import { stoneDetours } from './stoneDetours.ts'
 import { fieldBattles } from './field.ts'
 import type { Id } from './world.ts'
 import type { Key } from './progress.ts'
@@ -17,6 +18,7 @@ export type Site = {
   boss?: boolean
   income?: number
   somber?: boolean
+  somberDrop?: number
   mine?: boolean
   extended?: boolean
   trade?: number
@@ -24,6 +26,7 @@ export type Site = {
   optional?: boolean
   closes?: Key
   manual?: boolean
+  conditional?: boolean
 }
 
 // A deposit has one claim ID, even when the player skips part of the mine.
@@ -73,7 +76,8 @@ export const sites: Site[] = [
     id: 'iji',
     region: '湖区',
     name: '通往城寨的道路 · 伊吉',
-    detail: '穿过王室领地废墟幻影墙即可交易，无需先击败罗蕾塔。假设每档至少余一块。',
+    detail:
+      '穿过王室领地废墟幻影墙即可交易，无需先击败罗蕾塔。失色石 [1]、[2] 不限购，[3]、[4] 各限购三块。',
     somber: true,
     trade: 0,
   },
@@ -122,7 +126,7 @@ export const sites: Site[] = [
     id: 'lucaria-yellow',
     region: '湖区',
     name: '学院结晶坑道 · 黄色矿脉',
-    detail: '沿木梁、升降机与矿壁搜集，和结晶人掉落分别计算。',
+    detail: '沿木梁、升降机与矿壁搜集，和结晶人掉落分别计算。攻略记录八至十一块，按八块规划。',
     tier: 3,
     qty: 8,
   },
@@ -158,10 +162,10 @@ export const sites: Site[] = [
     id: 'sealed-yellow',
     region: '亚坛',
     name: '封印坑道 · 矿壁',
-    detail: '穿过幻影墙，沿主洞和升降机旁矿壁收集。',
+    detail: '穿过幻影墙，沿主洞和升降机旁矿壁收集。不同清单记四至五块，按四块规划。',
     gate: 'altus',
     tier: 5,
-    qty: 5,
+    qty: 4,
   },
   {
     id: 'shaded',
@@ -183,9 +187,10 @@ export const sites: Site[] = [
   },
   {
     id: 'altus-beast',
+    somberDrop: 5,
     region: '亚坛',
     name: '城外战场南侧 · 坠星兽',
-    detail: '王城外廓西南陨石坑，击败野外坠星兽。',
+    detail: '王城外廓西南陨石坑，击败野外坠星兽，同时掉落普通石 [6] ×5 和失色石 [5] ×1。',
     gate: 'altus',
     tier: 6,
     qty: 5,
@@ -229,9 +234,10 @@ export const sites: Site[] = [
   },
   {
     id: 'sellia-beast',
+    somberDrop: 6,
     region: '盖利德',
     name: '瑟利亚结晶坑道 · 坠星兽',
-    detail: '穿过上层通路，击败坑道尽头的坠星兽。',
+    detail: '穿过上层通路，击败坑道尽头的坠星兽，同时掉落普通石 [7] ×5 和失色石 [6] ×1。',
     tier: 7,
     qty: 5,
     boss: true,
@@ -309,7 +315,7 @@ export const sites: Site[] = [
   {
     id: 'west-prawn',
     region: '湖区',
-    name: '煮虾子的破屋西侧',
+    name: '煮虾子的破屋西北侧',
     detail: '雕像凉亭内拾取。',
     tier: 2,
     qty: 3,
@@ -318,8 +324,8 @@ export const sites: Site[] = [
   {
     id: 'south-gate',
     region: '湖区',
-    name: '学院南门南侧',
-    detail: '巨蟹旁的尸体。',
+    name: '学院门前镇 · 巨蟹旁',
+    detail: '桥下寻找巨蟹旁的尸体。',
     tier: 2,
     qty: 3,
     optional: true,
@@ -354,8 +360,8 @@ export const sites: Site[] = [
   {
     id: 'east-bank',
     region: '湖区',
-    name: '利耶尼亚湖东岸西侧',
-    detail: '林中雕像凉亭。',
+    name: '利耶尼亚湖东岸赐福西南',
+    detail: '花群附近椅子上的遗体。',
     tier: 3,
     qty: 3,
     optional: true,
@@ -364,9 +370,10 @@ export const sites: Site[] = [
     id: 'gael-yellow',
     region: '盖利德',
     name: '盖尔坑道 · 矿壁',
-    detail: '从盖利德入口向下，搜集木台下、水洞、梯子下方和雾门前的矿石。',
+    detail:
+      '从盖利德入口向下，搜集木台下、水洞、梯子下方和雾门前的矿石。不同资料计七至八块，按七块规划。',
     tier: 4,
-    qty: 8,
+    qty: 7,
     optional: true,
   },
   {
@@ -598,6 +605,7 @@ export const sites: Site[] = [
     somber: true,
     qty: 1,
   },
+  ...stoneDetours,
   ...fieldBattles,
   ...tiers.map((t) => ({
     id: t.id,
@@ -611,6 +619,7 @@ export const sites: Site[] = [
   })),
 ]
 export const byId = new Map(sites.map((s) => [s.id, s]))
+export const ijiStock = [Infinity, Infinity, 3, 3] as const
 export const prices = [200, 400, 600, 900, 1200, 1500, 2400, 3600]
 export const routes = { trap: '龙息废墟 · 传送陷阱', road: '瑟利亚西北 · 正门步入' }
 // Ordinals are player-local pickup slots, not claims about surveyed coordinates.
@@ -628,4 +637,11 @@ export function yieldCount(site: Site, excluded: string[]) {
   if (excluded.includes(site.id)) return 0
   return veins[site.id]?.filter((id) => !excluded.includes(id)).length ?? site.qty ?? 0
 }
-export const sourceIds = [...byId.keys(), ...Object.keys(routes), ...Object.values(veins).flat()]
+// Keep the last ordinal importable for plans saved before the count correction.
+export const sourceIds = [
+  ...byId.keys(),
+  ...Object.keys(routes),
+  ...Object.values(veins).flat(),
+  'gael-yellow#8',
+  'sealed-yellow#5',
+]

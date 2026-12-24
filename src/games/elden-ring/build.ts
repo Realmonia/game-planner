@@ -27,7 +27,8 @@ const sites: [Key, string, string, number, number?][] = [
   ['loretta', 'lucaria-entrance-ore', '雷亚卢卡利亚结晶坑道 · 结晶人房前左侧', 570, 2000],
   ['loretta', 'lucaria-chest', '雷亚卢卡利亚结晶坑道 · 赐福右侧双敌宝箱', 855, 3000],
   ['loretta', 'manor-wall', '卡利亚城寨 · 下部城墙右侧跳下，走到尽头', 1140, 4000],
-  ['loretta', 'lucaria-vein', '雷亚卢卡利亚结晶坑道 · 矿脉', 1425, 6000],
+  // Keep the original field-route key for saved exclusions. The mine is disputed.
+  ['loretta', 'lucaria-vein', '谷底赐福西侧 · 悬崖边椅子上的遗体', 1425, 6000],
   ['mimic', 'nokron-bridge', '诺克隆恩 · 仿身泪滴后的长桥', 1710],
   ['doll', 'nokstella-scarab', '诺克史黛拉 · 阶梯底部粪金龟', 1995],
   ['lakeRot', 'rot-west', '腐败湖畔 · 赐福西南小块陆地的尸体', 2280],

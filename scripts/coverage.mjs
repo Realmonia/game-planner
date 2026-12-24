@@ -12,7 +12,7 @@ const data = auditData()
 const report = [
   '# P3 本体覆盖清单',
   '',
-  '由 `npm run coverage:write` 从正式数据生成。下表按执行清单所用的逻辑地区汇总，列出候选资料，均待实机核对。空项表示当前没有独立记录。',
+  '由 `npm run coverage:write` 从正式数据生成。下表按执行清单所用的逻辑地区汇总，列出候选资料，数量和分歧见[网络核验](network.md)。空项表示当前没有独立记录。',
   '',
   '共 ' +
     data.sources +
@@ -33,7 +33,13 @@ for (const id of ids) {
     (s) => (s.region ?? (s.id === 'bellum' ? 'lake' : steps[s.anchor].place)) === id,
   )
   const tier = (somber) =>
-    [...new Set(rows.filter((s) => s.tier && !!s.somber === somber).map((s) => s.tier))]
+    [
+      ...new Set(
+        rows.flatMap((s) =>
+          somber && s.somberDrop ? [s.somberDrop] : s.tier && !!s.somber === somber ? [s.tier] : [],
+        ),
+      ),
+    ]
       .sort((a, b) => a - b)
       .join('、') || '—'
   const count = (kind) => flask.filter((s) => s.kind === kind).reduce((n, s) => n + s.qty, 0)
@@ -63,7 +69,7 @@ report.push(
   '',
   '## 仍需核验',
   '',
-  '各地战斗的出入条件和跳过方式、商店与 NPC 状态、矿脉的逐块地标、全部地下城和未收录掉落尚未逐一核对。主线战斗另见[剧情基线](../p4/data.md)。[数据出处和范围](early.md) · [实机核验](verification.md)',
+  '各地战斗的出入条件和跳过方式、商店与 NPC 状态、矿脉的逐块地标、全部地下城和未收录掉落尚未逐一核对。主线战斗另见[剧情基线](../p4/data.md)。[数据出处和范围](early.md) · [可选实机记录](verification.md)',
   '',
 )
 const out = new URL('../docs/p3/coverage.md', import.meta.url)

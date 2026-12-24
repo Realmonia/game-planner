@@ -1,3 +1,4 @@
+import { equipment, itemsById } from '../src/games/elden-ring/equipment.ts'
 import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
 import { atlas, ids, edges, sources } from '../src/games/elden-ring/world.ts'
@@ -65,6 +66,22 @@ export function auditData() {
       for (const gate of routeGates(site.id)) assert.ok(keys.includes(gate))
     }
   }
+  assert.equal(itemsById.size, equipment.length, '装备 ID 重复')
+  const kinds = {}
+  for (const item of equipment) {
+    assert.ok(item.paths.length && item.name && item.en && item.group, item.id)
+    kinds[item.kind] = (kinds[item.kind] ?? 0) + 1
+    for (const path of item.paths) {
+      assert.ok(atlas[path.place] && path.note, item.name + ' 缺获取地点')
+      if (path.gate) assert.ok(keys.includes(path.gate), item.name + ' 进度无效')
+      if (path.boss)
+        assert.ok(
+          sites.some((s) => s.id === path.boss && s.boss),
+          item.name + ' 取材战无效',
+        )
+    }
+    for (const id of item.allow ?? []) assert.equal(itemsById.get(id)?.kind, 'ash')
+  }
   const supply = sites.filter((s) => s.boss)
   assert.deepEqual(supply.map((s) => s.id).sort(), Object.keys(enemy).sort())
   const areas = Object.fromEntries(
@@ -82,6 +99,8 @@ export function auditData() {
     battles: bosses.length,
     supplyBattles: supply.length,
     weaponPresets: catalog.length,
+    equipment: equipment.length,
+    kinds,
     flaskStops: stops.length,
     goldenSeeds: stops.filter((s) => s.kind === 'seeds').reduce((n, s) => n + s.qty, 0),
     sacredTears: stops.filter((s) => s.kind === 'tears').length,

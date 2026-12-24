@@ -1,3 +1,5 @@
+import { acquisitions } from '../games/elden-ring/equipment.ts'
+import { prerequisites, encounters } from './kitPlan.ts'
 import { access } from '../planning/charmAccess.ts'
 import { charmById } from '../planning/attributes.ts'
 import {
@@ -123,6 +125,7 @@ export const nodes: Node[] = [
 export const by = Object.fromEntries(nodes.map((n) => [n.id, n])) as Record<string, Node>
 export const hint = (n: Node) => (n.site ? rewardHint(n.id) : '')
 export type Visit = {
+  gear?: boolean
   pickup?: string
   detail?: string
   id: string
@@ -206,7 +209,14 @@ function battleVisits(items: Visit[], battle: Battle, sub: Battle[], phase: numb
       .filter((w) => w.chosen)
       .map((w) => w.name + (w.owned ? ' +' + w.actual : ' 未取得'))
     const accessories = row.sheet.frame?.kit.ids.map((k) => charmById.get(k)!.name) ?? []
-    const note = [n.night ? '夜间出战' : '', ...equipped, ...accessories, row.issues[0]]
+    const drop = byId.get(id)?.somberDrop
+    const note = [
+      n.night ? '夜间出战' : '',
+      ...equipped,
+      ...accessories,
+      row.issues[0],
+      drop ? '战后另获失色石 [' + drop + '] ×1' : '',
+    ]
       .filter(Boolean)
       .join(' · ')
     items.push({
@@ -330,7 +340,9 @@ function sampleOrder(plan: Plan) {
 export function project(plan: Plan) {
   const { intent } = plan
   if (intent && !validIntent(intent)) throw Error('无效的周目目标')
-  const goals: Key[] = intent ? listFor(intent, 'must') : ['veil', 'sword', 'mend']
+  const goals: Key[] = intent
+    ? [...new Set([...listFor(intent, 'must'), ...prerequisites(plan.workspace.outfit)])]
+    : ['veil', 'sword', 'mend']
   const seq = intent ? (plan.order ?? []) : sampleOrder(plan)
   const request = {
     ...start('fresh'),
@@ -393,6 +405,59 @@ export function project(plan: Plan) {
       })
     }
     if (i === ends[phase]) phase++
+  }
+  if (plan.workspace.outfit) {
+    const outfit = plan.workspace.outfit
+    if (!phases.length) phases.push('开局配装')
+    const inserts = new Map<number, Visit[]>()
+    const additional = new Set<string>()
+    for (const { item, source: s, start } of acquisitions(outfit)) {
+      if (!s && !start) continue
+      const gate = start ? undefined : s?.gate
+      const boundary = gate ? frames.findIndex((f) => engine.value(f, gate) === true) : 0
+      let anchor = boundary > 0 ? items.findIndex((v) => v.id === seq[boundary - 1]) + 1 : 0
+      const extra = start ? undefined : s?.boss
+      const ids = extra ? encounters(extra) : []
+      for (const id of ids) anchor = Math.max(anchor, items.findIndex((v) => v.id === id) + 1)
+      const focus = outfit.by ?? seq[Math.max(0, boundary - 1)] ?? 'left'
+      const rows = inserts.get(anchor) ?? []
+      const phase = items[anchor]?.phase ?? items.at(-1)?.phase ?? 0
+      const step = items[anchor]?.step ?? items.at(-1)?.step ?? 1
+      for (const id of ids) {
+        if (!items.some((v) => v.id === id) && !additional.has(id)) {
+          const b = byId.get(id)!
+          rows.push({
+            id: 'gear-encounter-' + id,
+            focus: id,
+            place: by[id].place,
+            label: '前置战 · ' + b.name,
+            detail: b.detail,
+            note: '需另行安排战斗',
+            gear: true,
+            phase,
+            step,
+          })
+          additional.add(id)
+        }
+      }
+      rows.push({
+        id: 'gear-' + (start ? 'owned-' + item.id : s!.id),
+        focus,
+        gear: true,
+        phase,
+        step,
+        place: start ? 'start' : s!.place,
+        label: (start ? '已有 · ' : s!.random ? '刷取 · ' : '取得 · ') + item.name,
+        note: start ? '起点持有' : s!.note,
+        detail: start
+          ? '已计入初始装备'
+          : s!.conditional && !outfit.confirmed?.includes(s!.id)
+            ? '取得后在周目目标的「获取方式与排除」确认，按此步骤计入。'
+            : s!.note,
+      })
+      inserts.set(anchor, rows)
+    }
+    for (const [i, rows] of [...inserts].sort(([a], [b]) => b - a)) items.splice(i, 0, ...rows)
   }
   const gates: Partial<Record<Id, [Key, string]>> = {
     altus: ['altus', plan.cliff ? '从古遗迹断崖登顶' : '集齐两半符节，乘大升降机'],

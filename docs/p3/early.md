@@ -56,16 +56,16 @@
 
 ### 当前覆盖清单
 
-[分区清单](coverage.md)由正式版数据生成。用 `npm run coverage:write` 同步，`npm run data:check` 校验。首轮 54 条来源和 9 场战斗已扩至 131 条来源，包含 72 场可在第二页安排的战斗，另有两个瑟利亚入口、40 处圣杯补给。地图只标逻辑区域。上文和历史原型中的卢恩预算仅供追溯。
+[分区清单](coverage.md)由正式版数据生成。用 `npm run coverage:write` 同步，`npm run data:check` 校验。首轮 54 条来源和 9 场战斗已扩至 152 条来源，包含 72 场可在第二页安排的战斗，另有两个瑟利亚入口、40 处圣杯补给。新增[五枚失色矿工铃珠和古龙岩候选](equipment.md)，普通与失色古龙岩共 21 处。有额外条件的地点须由玩家确认后再安排。地图只标逻辑区域。上文和历史原型中的卢恩预算仅供追溯。
 
 - 在规划网搜索地区、首领或地点，选择一场已排入的后续战斗。圣树等地会列出需补入的战斗。换序移到前置之前，回放拒绝发放收益。夜战、禁战、排除和主要进度门槛由规则检查。钥匙、升降机内操作、对话和场景细节由玩家按说明确认。独立战斗暂不参与首屏目标解析。
-- 在「取材与库存 → 材料来源」搜索坑道，展开计划采集。六座坑道支持按自己走的顺序跳过部分拾取，整洞排除优先。序号只记录数量，不对应逐块测绘的坐标。两种入口、手选与自动取材共用一次领取。无法反复采集同一来源。
+- 在「取材与库存 → 材料来源」搜索坑道，展开计划采集。六座坑道共计 41 块，支持按自己走的顺序跳过部分拾取，整洞排除优先。序号只记录数量，不对应逐块测绘的坐标。两种入口、手选与自动取材共用一次领取。无法反复采集同一来源。
 - 「怎么补」会试排挪动或补入前置，逐项列出变动。某来源只能在灰城前拿到时，可在黑剑前提早取得。可行性以重放后本场武器是否改善为准，仍需看后续场次和优先级。未做全局最优搜索。
 - 圣杯补给只在补给支线选择。首周目参考清单共 30 颗种子、12 滴露滴。标注了可顺访的步骤，非唯一的最早可达时间。不会自动给未安排的物品。实测前，已取过、NPC 已离开等情况由玩家排除。
 
 ### 资料与缺口
 
-独立战斗按[地区索引](https://gamerode.com/list/all-elden-ring-bosses/)和[首领资料](https://www.powerpyx.com/elden-ring-boss-guide-all-bosses/)整理，新增点位为人工概括的候选路线。参考[普通石](https://www.powerpyx.com/elden-ring-all-smithing-stone-locations/)、[失色石](https://www.powerpyx.com/elden-ring-all-somber-smithing-stone-locations/)、[龙墓](https://www.gamesradar.com/elden-ring-somber-smithing-stones-locations/)、[王城下水道](https://www.gamerguides.com/elden-ring/guide/leyndell-royal-capital/locations/how-to-complete-the-subterranean-shunning-grounds/)、[耶罗亚尼斯坑道](https://eip.gg/elden-ring/guides/yelough-anix-tunnel-walkthrough/)、[古龙岩失色石](https://www.gameskinny.com/tips/elden-ring-where-to-find-somber-ancient-dragon-smithing-stone-locations/)、[黄金种子](https://www.powerpyx.com/elden-ring-all-golden-seed-locations/)、[地下及天空城点位](https://eldenring.wiki.gg/wiki/Golden_Seed)和[圣杯露滴](https://www.powerpyx.com/elden-ring-all-sacred-tear-locations/)。未搬运攻略段落、地图、素材或成套数据。具体挡路战斗、夜间刷新、绕行与返回条件、商人限购、数量及补丁差异仍需[实机核验](verification.md)。记录未涵盖全部矿点、地下城、支线状态和通行方式。
+独立战斗按[地区索引](https://gamerode.com/list/all-elden-ring-bosses/)和[首领资料](https://www.powerpyx.com/elden-ring-boss-guide-all-bosses/)整理，新增点位为人工概括的候选路线。参考[普通石](https://www.powerpyx.com/elden-ring-all-smithing-stone-locations/)、[失色石](https://www.powerpyx.com/elden-ring-all-somber-smithing-stone-locations/)、[龙墓](https://www.gamesradar.com/elden-ring-somber-smithing-stones-locations/)、[王城下水道](https://www.gamerguides.com/elden-ring/guide/leyndell-royal-capital/locations/how-to-complete-the-subterranean-shunning-grounds/)、[耶罗亚尼斯坑道](https://eip.gg/elden-ring/guides/yelough-anix-tunnel-walkthrough/)、[古龙岩失色石](https://www.gameskinny.com/tips/elden-ring-where-to-find-somber-ancient-dragon-smithing-stone-locations/)、[黄金种子](https://www.powerpyx.com/elden-ring-all-golden-seed-locations/)、[地下及天空城点位](https://eldenring.wiki.gg/wiki/Golden_Seed)和[圣杯露滴](https://www.powerpyx.com/elden-ring-all-sacred-tear-locations/)。未搬运攻略段落、地图、素材或成套数据。具体挡路战斗、夜间刷新、绕行与返回条件、商店状态及补丁差异仍需逐项查证。[网络清单](network.md)标出当前数量和分歧，必要时可[补充实机记录](verification.md)。记录未涵盖全部矿点、地下城、支线状态和通行方式。
 
 ## 三个首批验收场景
 

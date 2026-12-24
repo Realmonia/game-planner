@@ -96,7 +96,7 @@ export function Loadout({ desk, a, trial }: Props) {
                 </button>
               </div>
             </div>
-            {custom && !edits && (
+            {custom && !custom.id.startsWith('gear-') && !edits && (
               <details className="manualGrip">
                 <summary>单手持握要求 · {custom.minimum ? '已设置' : '未校验'}</summary>
                 <form
@@ -256,9 +256,7 @@ export function Stones({ desk, a }: { desk: Desk; a?: Fight }) {
           </button>
         ))}
       </div>
-      <small>
-        失色石前四档可按需购买，后续按已排取材点各取一次。普通石沿用补给支线与可达的免战采集点。未实机核验。
-      </small>
+      <small>伊吉的失色石 [3]、[4] 各限购三块，所有武器共用。默认起点未购买。数量据公开资料估算。</small>
     </Options>
   )
 }
