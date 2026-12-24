@@ -1,0 +1,671 @@
+.fusion {
+  --gold: #f3cb82;
+  --green: #9ee1c5;
+  --line: #32423f;
+  --panel: #162121;
+  height: 100dvh;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 58px minmax(0, 1fr);
+}
+.fusion header {
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 10px;
+  padding: 0 17px;
+  height: 100%;
+  background: #111a1a;
+  box-shadow: 0 3px 18px #0003;
+  z-index: 2;
+}
+.home {
+  justify-self: start;
+  color: #e5d6b8;
+  letter-spacing: 0.09em;
+}
+.home svg:first-child {
+  width: 23px;
+  height: 23px;
+  stroke-width: 1.5;
+  color: var(--gold);
+}
+.home b {
+  font: 600 17px var(--serif);
+}
+.home svg:last-child,
+.target svg:last-child {
+  width: 13px;
+  color: var(--dim);
+}
+.actions,
+.mapControls,
+.panelTop,
+.panelTop span,
+.hub span,
+.slider,
+.save,
+.goalItem,
+.dock,
+.orb .mainNode span,
+.weapon,
+.supplyPoint span {
+  display: flex;
+  align-items: center;
+}
+.actions {
+  justify-self: end;
+  gap: 10px;
+}
+.actions button {
+  color: #d2dbd6;
+}
+.actions button:last-child {
+  border-left: 1px solid #40504b;
+  border-radius: 0;
+  padding-left: 16px;
+}
+.target {
+  gap: 9px;
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+}
+.target span {
+  color: #dbdfd6;
+  padding-left: 12px;
+  margin-left: 5px;
+  border-left: 1px solid #3c4b49;
+  font-size: 13px;
+}
+.workspace {
+  display: flex;
+  min-height: 0;
+  position: relative;
+}
+.fusion .mesh {
+  flex: 1;
+  position: relative;
+  background: radial-gradient(ellipse at 55% 38%, #263b36, #101b1c 90%);
+}
+.fusion .field {
+  overscroll-behavior: contain;
+  cursor: grab;
+  padding-bottom: 72px;
+}
+.fusion .field:active {
+  cursor: grabbing;
+}
+.fusion .field:has(+ .dock [aria-pressed='true']) {
+  padding-bottom: 0;
+}
+.fusion .terrain {
+  opacity: 0.55;
+}
+.fusion .orb .mainNode {
+  border-radius: 6px;
+  box-shadow:
+    inset 0 1px 0 #fff1,
+    0 4px 12px #0002;
+}
+.orb .mainNode span {
+  gap: 0.32em;
+  letter-spacing: 0.012em;
+}
+.orb .mainNode span svg {
+  width: 1em;
+  height: 1em;
+  stroke-width: 1.75;
+}
+.fusion .orb.done {
+  --stroke: #557983;
+  --fill: #1d333c;
+  --text: #d3e4ea;
+}
+.fusion .orb.done:not(.atGate) small {
+  color: #93b2c0;
+}
+.fusion .orb.done i {
+  background: #25414b;
+  color: #dbedf0;
+}
+.fusion .orb i {
+  top: -0.38em;
+  left: -0.24em;
+  font: normal 0.8em Georgia;
+  border-radius: 50%;
+  height: 1.72em;
+  min-width: 1.72em;
+}
+.fusion .orb .flag {
+  height: 1em;
+  width: 1em;
+  top: 0.2em;
+  right: 0.2em;
+  color: #f1d098;
+  fill: #695333;
+}
+.fusion .orb.featured .mainNode {
+  border-color: #eac07a;
+  box-shadow:
+    inset 0 0 0 3px #0e1b1b,
+    inset 0 0 0 4px #a789554f,
+    0 0 20px #efb94e24;
+  background: linear-gradient(100deg, #d9a84a1c, transparent), var(--fill);
+}
+.fusion .orb.featured span,
+.gold {
+  color: #ffda93;
+}
+.fusion .orb.featured span svg {
+  stroke-width: 2.35;
+}
+.fusion .orb.insufficient .mainNode small {
+  color: #ffab92;
+}
+.fusion .orb.picked .mainNode,
+.fusion .orb .mainNode:hover {
+  outline: 2px solid #dcefe7;
+  outline-offset: 3px;
+}
+.fusion .links > path.done {
+  stroke: #7fa7a2;
+}
+.fusion .links > path.hot {
+  stroke: #f5db9c;
+  stroke-width: 2.5;
+}
+.fusion .orb.origin .mainNode {
+  outline-color: var(--red);
+}
+.dock {
+  position: absolute;
+  bottom: 15px;
+  left: 18px;
+  right: 18px;
+  justify-content: space-between;
+  gap: 8px;
+  pointer-events: none;
+}
+.mapControls,
+.next,
+.hint {
+  border: 1px solid #42514d;
+  border-radius: 10px;
+  background: #14201ff5;
+  padding: 2px;
+  box-shadow: 0 5px 16px #0003;
+  pointer-events: auto;
+}
+.mapControls button {
+  width: 36px;
+  height: 36px;
+  color: #c4d1cb;
+}
+.next,
+.hint {
+  padding: 9px 15px;
+  gap: 9px;
+  color: var(--green);
+  border-color: #49655a;
+}
+.hint {
+  color: #bdccc5;
+  font-size: 13px;
+  pointer-events: none;
+}
+.next.risk {
+  color: var(--red);
+  border-color: #87584a;
+}
+.next b {
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.next small {
+  flex: none;
+}
+.fusion aside {
+  padding: 0;
+  width: clamp(355px, 29vw, 435px);
+  max-width: 100%;
+  overscroll-behavior: contain;
+  background: linear-gradient(150deg, #1b2a28, #131e20 65%);
+  position: relative;
+  z-index: 1;
+}
+.scrim {
+  display: none;
+}
+.panelTop {
+  position: sticky;
+  top: 0;
+  background: #182524;
+  z-index: 2;
+  border-bottom: 1px solid var(--line);
+  padding: 8px 14px 8px 20px;
+  gap: 4px;
+  color: #bacbc6;
+  font-size: 13px;
+}
+.panelTop button {
+  padding: 6px;
+  width: 35px;
+}
+.panelTop span {
+  gap: 6px;
+}
+.panelTop button:last-child,
+.panelTop .star {
+  margin-left: auto;
+}
+.panelTop .star + button:last-child {
+  margin-left: 2px;
+}
+.panelTop .star[aria-pressed='true'] {
+  border-color: transparent;
+  background: none;
+}
+.content {
+  padding: 18px 22px 40px;
+}
+.content h2 {
+  font-size: 23px;
+  letter-spacing: 0.03em;
+  margin: 0 0 12px;
+}
+.content .spread h2 {
+  margin: 6px 0;
+}
+.fusion .spread,
+.fusion .row,
+.hub,
+.dock {
+  justify-content: space-between;
+}
+.content .jump {
+  padding: 11px 4px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.content .jump small {
+  flex-shrink: 0;
+}
+.content .jump svg:first-child {
+  margin-left: 0;
+}
+.content .goalItem {
+  border-bottom: 1px solid var(--line);
+}
+.goalItem button {
+  border-bottom: 0;
+}
+.goalItem > small {
+  flex: none;
+}
+.choose {
+  position: relative;
+  margin: 14px 0;
+}
+.choose svg {
+  position: absolute;
+  left: 12px;
+  pointer-events: none;
+}
+.choose select {
+  width: 100%;
+  padding: 11px 10px 11px 35px;
+  color: var(--green);
+}
+.look {
+  border: 1px solid #557770;
+  border-radius: 8px;
+  padding: 10px;
+}
+.look input {
+  background: none;
+  color: var(--ink);
+  border: 0;
+  width: 100%;
+  font: inherit;
+  outline: 0;
+}
+.steps i {
+  color: #a8c6c3;
+  width: 24px;
+  font: 16px Georgia;
+  text-align: center;
+}
+.weapon {
+  color: var(--gold);
+  padding: 6px 0;
+  width: 100%;
+  justify-content: flex-start;
+}
+.weapon small,
+.branchLink small {
+  margin-left: auto;
+}
+.levelBox {
+  border: 1px solid #3a4e48;
+  background: #10201e88;
+  border-radius: 10px;
+  padding: 11px 16px 15px;
+  margin: 8px 0 12px;
+  font-size: 13px;
+}
+.levelBox .spread b,
+.statline strong {
+  font: 26px Georgia;
+  color: var(--gold);
+}
+.slider,
+.save {
+  gap: 10px;
+  margin-top: 10px;
+}
+.slider button {
+  border: 1px solid #43554f;
+  border-radius: 50%;
+  width: 34px;
+  height: 34px;
+  background: #243330;
+  flex: none;
+}
+.slider input {
+  width: 100%;
+  min-width: 30px;
+  margin: 0;
+  accent-color: var(--gold);
+  height: 33px;
+  cursor: pointer;
+}
+.levelBox .good,
+.levelBox .bad {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  line-height: 1.8;
+}
+.levelBox > small {
+  display: block;
+  margin-top: 6px;
+}
+.save .primary {
+  flex: 1;
+}
+.branchLink,
+.changeOrder {
+  justify-content: flex-start;
+  width: 100%;
+  padding: 10px 12px;
+  border-color: #486659;
+  color: var(--green);
+  background: #233a32;
+  border-radius: 7px;
+}
+.content .changeOrder {
+  color: var(--gold);
+  margin: 8px 0;
+  background: none;
+  border: 0;
+}
+.fusion .nodeActions {
+  gap: 1px;
+  flex-wrap: wrap;
+}
+.nodeActions button {
+  padding: 7px 5px;
+  color: #becdc7;
+  font-size: 13px;
+}
+.addStep .primary {
+  width: 100%;
+  margin: 10px 0;
+}
+.branch {
+  margin-top: 12px;
+}
+.hub {
+  width: 100%;
+  color: #ffda93;
+  gap: 4px;
+  padding: 7px 0;
+  flex-wrap: wrap;
+}
+.hub span {
+  gap: 5px;
+}
+.hub b {
+  font: 18px Georgia;
+}
+.supplies {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.branch .supplies {
+  border-left: 1px dashed #b2935c;
+  padding: 0 0 0 12px;
+  margin: 0 0 4px 8px;
+}
+.supplyPoint {
+  flex-direction: column;
+  width: 100%;
+  gap: 0;
+  padding: 6px 3px;
+  border-color: #435652;
+  color: #b6c3bf;
+  background: #1b2a29;
+  font-size: 13px;
+}
+.supplyPoint.on {
+  color: #bce6d3;
+  border-color: #4f7565;
+  background: #223b33;
+}
+.supplyPoint.off {
+  color: var(--red);
+  border-style: dashed;
+  border-color: #865443;
+}
+.supplyPoint small {
+  font-size: 11px;
+  color: inherit;
+  opacity: 0.9;
+}
+.supplyPoint span {
+  gap: 4px;
+}
+.toast:not(:empty) {
+  position: fixed;
+  z-index: 5;
+  bottom: 72px;
+  max-width: 90%;
+  left: 50%;
+  transform: translateX(-50%);
+  border-radius: 8px;
+  padding: 10px 14px;
+  color: #eff6eb;
+  font-size: 13px;
+  background: #293f39;
+  box-shadow: 0 4px 18px #0006;
+  pointer-events: none;
+}
+@media (max-width: 950px) {
+  .fusion aside {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: min(395px, 100%);
+    box-shadow: -10px 0 36px #0004;
+  }
+  .scrim,
+  .scrim:enabled:hover {
+    display: block;
+    position: absolute;
+    inset: 0;
+    background: #0b141480;
+    cursor: default;
+  }
+  .fusion header {
+    padding: 0 10px;
+  }
+}
+@media (max-width: 660px) {
+  .fusion {
+    grid-template-rows: 50px minmax(0, 1fr);
+  }
+  .fusion header {
+    display: flex;
+    justify-content: space-between;
+    gap: 0;
+    padding: 0 7px;
+    flex-wrap: nowrap;
+  }
+  .fusion header button {
+    font-size: 13px;
+    gap: 4px;
+    padding: 6px;
+  }
+  .home b,
+  .target span {
+    display: none;
+  }
+  .actions {
+    gap: 1px;
+  }
+  .actions button:last-child {
+    padding-left: 10px;
+  }
+  .fusion aside {
+    width: 100%;
+    max-height: 88%;
+    top: auto;
+    border-radius: 18px 18px 0 0;
+    border-width: 1px 0 0;
+  }
+  .content {
+    padding: 14px 16px 40px;
+  }
+  .panelTop {
+    padding: 6px 12px 6px 16px;
+  }
+  .dock {
+    bottom: 10px;
+    left: 8px;
+    right: 8px;
+  }
+  .mapControls button {
+    width: 32px;
+    padding: 3px;
+  }
+  .dock .next,
+  .dock .hint {
+    font-size: 12px;
+    min-width: 0;
+    gap: 4px;
+    padding: 7px 8px;
+  }
+  .next svg:last-child {
+    display: none;
+  }
+  .content .jump {
+    font-size: 13px;
+  }
+  .content h2 {
+    font-size: 21px;
+  }
+  .fusion .toast {
+    width: max-content;
+  }
+}
+@media (max-width: 355px) {
+  .content {
+    padding-inline: 12px;
+  }
+  .content .spread {
+    gap: 3px;
+  }
+  .mapControls button {
+    width: 29px;
+  }
+  .supplyPoint {
+    font-size: 12px;
+  }
+  .target svg:last-child {
+    display: none;
+  }
+}
+
+.fusion .mapControls button:enabled:hover {
+  color: var(--gold);
+}
+.thread {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 3;
+  fill: none;
+  stroke: var(--gold);
+  stroke-width: 1.6;
+  stroke-dasharray: 4 5;
+  filter: drop-shadow(0 1px 2px #10191a);
+}
+.thread circle {
+  fill: var(--gold);
+  stroke: none;
+}
+.branch.focused .hub {
+  color: #ffe4ab;
+}
+.branch.focused .supplies {
+  border-color: #ffda93;
+}
+.titleRisk {
+  font-size: 13px;
+  margin: 8px 0;
+}
+.content .auto {
+  font-size: 13px;
+}
+@media (max-width: 950px) {
+  .thread {
+    display: none;
+  }
+}
+
+.brief {
+  display: none;
+}
+.fusion button,
+.fusion summary {
+  -webkit-tap-highlight-color: transparent;
+}
+.fusion button:enabled:active {
+  background-color: #3d5248;
+}
+.save .setMinimum {
+  flex: 1;
+  background: #233a32;
+  color: var(--green);
+  border-color: #486659;
+}
+@media (max-width: 660px) {
+  .target .brief {
+    display: inline;
+    max-width: 18vw;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 12px;
+    margin-left: 2px;
+    padding-left: 6px;
+  }
+}

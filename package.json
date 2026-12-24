@@ -1,0 +1,28 @@
+{
+  "name": "game-planner-elden-ring",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "data:check": "node scripts/check-data.mjs",
+    "build": "tsc --noEmit && vite build",
+    "test": "node --test docs/p0/probe.test.mjs tests/*.test.mjs",
+    "check:ui": "node tests/browser.mjs && npm run check:workspace",
+    "check:workspace": "node prototypes/p39/fusion/check.mjs --production && node tests/workspace-browser.mjs && node tests/journey-browser.mjs"
+  },
+  "dependencies": {
+    "lucide-react": "^0.562.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "playwright-core": "^1.55.0",
+    "prettier": "^3.10.3",
+    "typescript": "^5.9.3",
+    "vite": "^7",
+    "vite-plugin-singlefile": "^2.3.0"
+  }
+}

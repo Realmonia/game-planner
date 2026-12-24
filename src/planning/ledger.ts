@@ -1,0 +1,355 @@
+import { attributes, weaponStats as stats, panelIndex } from './attributes.ts'
+import { byId, isBattle, label, type View, type Key } from './model.ts'
+import { normalRecipe, normalName, schedule } from '../games/elden-ring/campaign.ts'
+import { type Stage, type StopEvent } from '../games/elden-ring/preparation.ts'
+import { tiers } from '../games/elden-ring/build.ts'
+import { sites } from '../games/elden-ring/sources.ts'
+import { engine } from '../games/elden-ring/progress.ts'
+import { enemy, sequence, settings, projections, type Encounter } from './supplyReplay.ts'
+import { rack, gripNeeds, usesBothHands, somber, allowedAt, type Session, type Arm } from './arsenal.ts'
+
+export type Shortage = { tier: number; somber: boolean; need: number; name: string }
+type Result = { owned: boolean; actual: number; issues: string[]; gap?: Shortage; before: number }
+type Frame = ReturnType<typeof attributes> & {
+  collected: Set<string>
+  heavy: boolean
+  weapons: Record<string, Result>
+  events: StopEvent[]
+  stones: number[]
+  rare: number[]
+  flask: ReturnType<typeof schedule>[number]['flask']
+}
+type Replay = {
+  timeline: ReturnType<typeof schedule>
+  frames: Map<string, Frame>
+  groups: Map<Key, Stage>
+  seen: Set<string>
+  invalid: string[]
+}
+const books = new WeakMap<View, Replay>()
+export const book = (v: View) => books.get(v)!
+export const atFight = (v: View, id: string) => book(v).frames.get(id)
+export const group = (v: View, k: Key) => book(v).groups.get(k)
+
+function reorder(s: Stage, order?: string[]) {
+  const events = sequence(s, order)
+  let entered = false
+  for (const e of events) {
+    if (e.source === 'road' || e.source === 'trap' || e.label.startsWith('传送回瑟利亚')) entered = true
+    if (
+      e.source &&
+      byId.get(e.source)?.mine &&
+      !entered &&
+      s.events.some((ev) => ev.source === 'road' || ev.source === 'trap')
+    )
+      return { events: s.events, error: '需要先进入瑟利亚结晶坑道。' }
+  }
+  return { events }
+}
+// prepare() proposes stops only. Replay shared materials and each permanent stat change in order.
+// An encounter receives a snapshot before crediting any of its own loot.
+export function replay(v: View) {
+  const { d, supply } = v,
+    r = rack(d),
+    pref = d.prep ?? r.preference
+  const normal = [...r.normal],
+    rare = [...r.stock]
+  const hero = (d as Session).hero
+  let base = [pref.level, ...pref.stats, ...(hero?.values?.slice(4) ?? Array(5).fill(null))]
+  let heavy = false
+  const seen = new Set<string>(),
+    levels: Record<string, number> = {},
+    frames = new Map<string, Frame>(),
+    groups = new Map<Key, Stage>(),
+    invalid: string[] = []
+  const flask = schedule(v.history, r.flask)
+  const ledger: Replay = { timeline: flask, frames, groups, seen, invalid }
+  books.set(v, ledger)
+  const owner = new Map<string, { name: string; fight: string }[]>()
+  const when = (fight: string) =>
+    fight.startsWith('site/') ? enemy[fight.slice(5)] : label(fight as Key)
+  const somberDemand = Math.max(
+    0,
+    ...r.list
+      .filter(somber)
+      .map((w) => Math.max(0, ...Object.values(r.goals).map((row) => row[w.id] ?? 0))),
+  )
+  let log: StopEvent[] = []
+  const record = (label: string, source?: string, boss?: boolean) =>
+    log.push({ label, source, boss, delta: 0, balance: 0 })
+  const acquire = (e: StopEvent) => {
+    if (e.source) {
+      if (seen.has(e.source)) return
+      seen.add(e.source)
+      const site = byId.get(e.source)
+      if (site?.tier) (site.somber ? rare : normal)[site.tier - 1] += site.qty!
+    }
+    record(e.label, e.source, e.boss)
+    if (e.label.startsWith('关卡前废墟')) heavy = true
+  }
+  const recipe = (w: Arm, n: number) =>
+    somber(w) ? { tier: n, count: 1 } : { tier: Math.floor(n / 3), count: normalRecipe[n].amount }
+  const pinMap = new Map<Key, string[]>()
+  for (const [id, k] of Object.entries(r.pins)) {
+    if (supply?.used.has(id)) continue
+    if (!allowedAt(v, id, k)) {
+      invalid.push(id)
+      continue
+    }
+    pinMap.set(k, [...(pinMap.get(k) ?? []), id])
+  }
+  const completed = new Set<string>()
+  function resolve(index: number, id: string, source?: string) {
+    const panel = attributes(hero, id, base, completed)
+    base = panel.base
+    const row = r.goals[id] ?? {}
+    const weapons: Record<string, Result> = {}
+    const state = v.history[index]
+    for (const w of r.list) {
+      const name = w.name,
+        isRare = somber(w)
+      const owned = w.catalyst
+        ? w.at === 'start' || w.at === '<' + id || (!!w.at && completed.has(w.at.slice(1)))
+        : w.custom ||
+          w.id === 'uchi' ||
+          (w.id === 'glaive' ? seen.has('bellum') : engine.value(state, w.id as Key) === true)
+      let level = levels[w.id] ?? 0
+      const before = level,
+        target = row[w.id]
+      let gap: Shortage | undefined
+      const issues: string[] = []
+      if (target != null) {
+        if (!owned)
+          issues.push(
+            w.id === 'veil' && id === 'veil'
+              ? '战后才取得名刀月隐'
+              : w.id === 'glaive'
+                ? '尚未取得剑刃戟，需先打湖区黑夜骑兵'
+                : '未取得' + name,
+          )
+        const values = panelIndex.map((i) => panel.values[i] ?? 0)
+        gripNeeds(w, usesBothHands(w, pref)).forEach((need, j) => {
+          if (need > values[j])
+            issues.push(stats[j] + (values[j] ? '缺 ' + (need - values[j]) : '未填，需 ' + need))
+        })
+        if (w.id === 'sword' && id === r.charm && !state.charm) issues.push('缺魔力对蝎')
+        if (w.id === 'glaive' && !source && pref.affinity !== 'none' && !heavy && owned)
+          issues.push('厚重尚未配置')
+        const stock = isRare ? rare : normal
+        while (owned && level < target) {
+          const { tier, count } = recipe(w, level)
+          const material = isRare ? tiers[tier].material : normalName(tier)
+          // Extra ordinary weapons can use unclaimed, accessible, non-combat deposits.
+          // A supply encounter may spend only resources already in hand.
+          if (!source && !isRare && w.id !== 'glaive' && stock[tier] < count) {
+            for (const site of sites) {
+              if (
+                site.tier !== tier + 1 ||
+                site.boss ||
+                site.somber ||
+                site.mine ||
+                site.optional ||
+                site.extended ||
+                seen.has(site.id) ||
+                pref.excluded.includes(site.id)
+              )
+                continue
+              if (site.gate && engine.value(state, site.gate) !== true) continue
+              acquire({
+                label: site.name + ' · ' + material + ' ×' + site.qty,
+                source: site.id,
+                balance: 0,
+                delta: 0,
+              })
+              if (stock[tier] >= count) break
+            }
+          }
+          const short = Math.max(0, count - stock[tier])
+          const canBuy = isRare
+            ? tier < 4 && r.sources[tier] === 'shop' && !pref.excluded.includes('iji')
+            : tier < 8 && seen.has('bell' + (Math.floor(tier / 2) + 1))
+          if (short && !canBuy) {
+            let need = short
+            for (let n = level + 1; n < target && recipe(w, n).tier === tier; n++)
+              need += recipe(w, n).count
+            gap = { tier: tier + 1, somber: isRare, need, name: material }
+            const others = [
+              ...new Set(
+                (owner.get(material) ?? [])
+                  .filter((x) => x.name !== name)
+                  .map((x) => x.name + (x.fight === id ? '' : '（' + when(x.fight) + '前）')),
+              ),
+            ]
+            let message = source
+              ? '升到 +' + (level + 1) + ' 还缺 ' + short + ' 块' + material
+              : material + ' 缺 ' + short + ' 块'
+            if (others.length) message += ' · 已用于' + others.join('、')
+            if (!isRare && tier === 6 && !state.duo && !source) message += ' · 商店需先击败神皮双人组'
+            issues.push(message)
+            break
+          }
+          if (short) {
+            if (isRare && !seen.has('iji'))
+              acquire({ source: 'iji', label: byId.get('iji')!.name, delta: 0, balance: 0 })
+            record((isRare ? '伊吉' : '孪生老妪') + ' · 购入' + material + ' ×' + short)
+            stock[tier] += short
+          }
+          stock[tier] -= count
+          owner.set(material, [...(owner.get(material) ?? []), { name, fight: id }])
+          record('铁匠 · ' + name + ' +' + (level + 1) + ' · ' + material + ' ×' + count)
+          level++
+        }
+      }
+      levels[w.id] = level
+      weapons[w.id] = { owned, actual: level, issues, gap, before }
+    }
+    const frame = {
+      ...panel,
+      collected: new Set(seen),
+      heavy,
+      weapons,
+      events: [...log],
+      stones: [...normal],
+      rare: [...rare],
+      flask: flask[index].flask,
+    }
+    frames.set(id, frame)
+    completed.add(id)
+    return frame
+  }
+  for (const [index, k] of d.route.entries()) {
+    for (const t of tiers.slice(0, somberDemand)) {
+      const i = t.level - 1
+      if (
+        (pref.weapon === 'veil' && supply) ||
+        r.sources[i] !== 'field' ||
+        seen.has(t.id) ||
+        pref.excluded.includes(t.id)
+      )
+        continue
+      if (engine.value(v.history[index], t.anchor) === true) {
+        seen.add(t.id)
+        rare[i]++
+        record(t.place + ' · ' + t.material + ' ×1', t.id)
+      }
+    }
+    if (r.flask.tunnel && !seen.has('limgrave-tunnels') && !pref.excluded.includes('limgrave-tunnels')) {
+      acquire({
+        source: 'limgrave-tunnels',
+        label: '宁姆格福坑道 · 普通石 [1] ×8',
+        delta: 0,
+        balance: 0,
+      })
+    }
+    if (isBattle(k)) {
+      for (const [id, host] of Object.entries(r.gather ?? {})) {
+        if (host !== k || seen.has(id)) continue
+        const site = byId.get(id)!
+        if (
+          pref.excluded.includes(id) ||
+          (site.somber && site.tier && r.sources[site.tier - 1] !== 'field') ||
+          (site.gate && engine.value(v.history[index], site.gate) !== true) ||
+          (site.extended && !pref.extended) ||
+          (site.mine && ['road', 'trap'].every((x) => pref.excluded.includes(x)))
+        )
+          continue
+        if (site.mine && !seen.has('road') && !seen.has('trap')) {
+          const entry =
+            pref.excluded.includes('road') || (pref.path === 'trap' && !pref.excluded.includes('trap'))
+              ? 'trap'
+              : 'road'
+          acquire({
+            source: entry,
+            label: entry === 'trap' ? '龙息废墟 · 传送陷阱' : '瑟利亚西北 · 正门步入',
+            delta: 0,
+            balance: 0,
+          })
+        }
+        const loot = site.tier
+          ? ' · ' +
+            (site.somber ? tiers[site.tier - 1].material : normalName(site.tier - 1)) +
+            ' ×' +
+            site.qty
+          : ' · 圆桌交付'
+        acquire({ source: id, label: site.name + loot, delta: 0, balance: 0 })
+      }
+      const s = supply?.report.get(k)
+      const pins = pinMap.get(k) ?? []
+      const extra = pins.map((id) => {
+        const site = byId.get(id)!
+        return { label: site.name, delta: 0, source: id, boss: true, balance: 0 }
+      })
+      const opening = 0
+      const rows: Encounter[] = []
+      let error: string | undefined
+      if (s || pins.length) {
+        const temp = s ?? {
+          boss: k,
+          events: [],
+          opening,
+          available: [],
+          bills: [],
+          index,
+          issues: [],
+          cost: 0,
+          income: 0,
+          closing: 0,
+          level: 0,
+          owned: false,
+          equipped: false,
+          heavy: false,
+          target: 0,
+          missing: 0,
+        }
+        const sorted = reorder({ ...temp, events: [...extra, ...temp.events] }, settings(d).orders?.[k])
+        error = sorted.error
+        for (const e of sorted.events) {
+          if (e.label.startsWith('铁匠 ·') || e.label.includes(' · 购入')) continue
+          if (e.boss && e.source && !seen.has(e.source)) {
+            const id = e.source
+            const snap = resolve(index, 'site/' + id, id)
+            const glaive = snap.weapons.glaive
+            rows.push({
+              id,
+              host: k,
+              level: glaive?.actual ?? 0,
+              owned: glaive?.owned ?? false,
+              heavy,
+              character: snap.values[0]!,
+              target: r.goals['site/' + id]?.glaive ?? 0,
+              shortfall: glaive?.issues.join('、') ?? '',
+              stones: [...normal],
+              before: glaive?.before ?? 0,
+            })
+          }
+          acquire(e)
+        }
+        groups.set(k, temp)
+        projections.set(temp, { rows, error })
+      }
+      const snap = resolve(index, k)
+      if (s) {
+        const g = snap.weapons[pref.weapon]
+        s.opening = opening
+        s.events = log.filter((e) => !e.source || !tiers.some((t) => t.id === e.source))
+        s.level = g.actual
+        s.owned = g.owned
+        s.equipped = g.owned && !g.issues.some((x) => stats.some((key) => x.startsWith(key)))
+        s.heavy = heavy
+        s.available = [...normal]
+        s.issues = [
+          ...g.issues,
+          ...s.issues.filter((x) => /只走白天|无法配置/.test(x)),
+          ...rows.filter((x) => x.shortfall).map((x) => enemy[x.id] + '战前条件未齐 · ' + x.shortfall),
+        ]
+      }
+      log = []
+    }
+    if (normal.some((x) => x < 0) || rare.some((x) => x < 0)) throw Error('共享库存不足')
+  }
+  if (supply) {
+    supply.first = supply.stages.find((s) => s.issues.length)
+    supply.ready = !supply.first && !supply.pending.length
+  }
+  return v
+}

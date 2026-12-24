@@ -1,0 +1,360 @@
+.pTabs .openPlanner {
+  margin-left: auto;
+  color: var(--green);
+}
+.editor .top > button:first-child {
+  color: var(--gold);
+}
+.editor .top .brand {
+  border-left: 1px solid var(--line);
+  padding-left: 20px;
+}
+.editor .top small {
+  margin-right: auto;
+}
+.editor .top button {
+  font-size: 13px;
+}
+.editor .zeroStart {
+  color: var(--green);
+  border: 1px solid #516e62;
+  background: #263b34;
+  padding: 6px 10px;
+  border-radius: 6px;
+  white-space: nowrap;
+}
+.meshHead .zeroNote {
+  display: block;
+  color: var(--green);
+}
+.mesh {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  min-height: 0;
+  background: radial-gradient(ellipse at 50% 35%, #263f3acc, transparent 80%), #101718;
+}
+.meshHead,
+.meshKey,
+.meshFoot {
+  padding: 18px 3%;
+  background: #121c1ba8;
+}
+.meshHead,
+.meshKey {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  justify-content: space-between;
+}
+.meshHead {
+  padding-bottom: 10px;
+}
+.meshHead h3 {
+  margin: 0 0 3px;
+  font-size: 17px;
+  color: #efdebc;
+}
+.meshHead button,
+.assist button,
+.localText form button {
+  border: 1px solid #52655e;
+  color: #b5dbcc;
+  border-radius: 6px;
+  padding: 6px 10px;
+  white-space: nowrap;
+  font-size: 13px;
+}
+.meshKey {
+  font-size: 12px;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  padding-block: 5px 13px;
+  border-bottom: 1px solid #324441;
+}
+.meshKey span:first-child {
+  color: #a9bbbe;
+}
+.meshKey span:nth-child(2) {
+  color: #86c4f4;
+}
+.meshKey span:nth-child(3) {
+  color: var(--green);
+}
+.meshKey span:last-child {
+  color: var(--gold);
+}
+.comparisonBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 9px 3%;
+  border-bottom: 1px solid #44524e;
+  background: #23302e;
+  color: #ced5d3;
+  font-size: 13px;
+}
+.comparisonBar span {
+  margin-right: auto;
+}
+.comparisonBar button {
+  color: var(--gold);
+}
+.meshScroll {
+  flex: 1;
+  overflow: auto;
+  scrollbar-color: #45615b transparent;
+  scrollbar-width: thin;
+}
+.meshSvg {
+  display: block;
+  margin: 10px auto;
+  min-width: 800px;
+  width: 98%;
+  max-width: 1200px;
+}
+.meshSvg .thread {
+  fill: none;
+  stroke-width: 1.65;
+}
+.thread.live {
+  stroke: #80bbaa;
+}
+.thread.pending {
+  stroke: #657876;
+  stroke-dasharray: 4 5;
+}
+.meshSvg marker .live {
+  fill: #80bbaa;
+}
+.meshSvg marker .pending {
+  fill: #657876;
+}
+.orb {
+  cursor: pointer;
+  outline: none;
+  --tone: #93a39f;
+  --fill: #1b2626;
+  --stroke: #475b58;
+}
+.orb.real {
+  --tone: #b7c7cc;
+  --fill: #283233;
+  --stroke: #7f9592;
+}
+.orb.enabled {
+  --tone: #a2e6ca;
+  --fill: #1d3b33;
+  --stroke: #76b69e;
+}
+.orb.planned {
+  --tone: #abd6ff;
+  --fill: #203747;
+  --stroke: #6ca2c8;
+}
+.orb.previous {
+  --fill: #292d30;
+  --stroke: #83898b;
+  --tone: #bfc4c6;
+}
+.orb.previous rect {
+  stroke-dasharray: 5 4;
+  fill: #202426;
+}
+.orb.previous text:first-of-type {
+  fill: #c7cbcc;
+}
+.orb.excluded {
+  --stroke: #cc907f;
+  --tone: #f3b4a2;
+  --fill: #35292a;
+}
+.orb.excluded rect {
+  stroke-dasharray: 5 4;
+}
+.orb rect {
+  fill: var(--fill);
+  stroke: var(--stroke);
+  stroke-width: 1.4;
+}
+.orb:hover rect,
+.orb:focus-visible rect {
+  stroke: var(--gold);
+  stroke-width: 2.5;
+}
+.orb text {
+  fill: var(--ink);
+  text-anchor: middle;
+  font-size: 16px;
+  pointer-events: none;
+}
+.orb text:last-of-type {
+  font-size: 13px;
+  fill: var(--tone);
+}
+.orb.waiting text {
+  fill: var(--tone);
+}
+.meshFoot {
+  font-size: 13px;
+  color: var(--gold);
+  border-top: 1px solid #46544c;
+}
+.planningSide .pad {
+  padding-top: 24px;
+}
+.planningSide h3 {
+  margin-bottom: 9px;
+}
+.aims {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-block: 14px;
+}
+.aims button {
+  padding: 5px 8px;
+  gap: 4px;
+  font-size: 13px;
+  background: #322f26;
+  border: 1px solid #7d6946;
+  border-radius: 5px;
+  color: #fae1af;
+}
+.aims .covered {
+  background: #20394a;
+  color: #badcf8;
+  border-color: #5383a0;
+}
+.exclusions .aims {
+  margin-top: 5px;
+}
+.exclusions .aims button {
+  border-color: #985e50;
+  color: #f7bca8;
+  background: #35292a;
+}
+.aims .addGoal {
+  margin-left: 0;
+}
+.aims svg.lucide {
+  width: 14px;
+}
+.autoPlan {
+  background: #abd8c7;
+  color: #132f29;
+  font-weight: 600;
+  min-height: 38px;
+  border-radius: 5px;
+  width: 100%;
+  margin: 4px 0 12px;
+}
+.autoPlan:hover:not(:disabled) {
+  color: #20312a;
+  background: #cef5e6;
+}
+.localText summary {
+  color: #b5d4d0;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  margin-bottom: 8px;
+}
+.localText form {
+  display: flex;
+  gap: 5px;
+  margin: 7px 0;
+}
+.planningSide select,
+.localText input {
+  background: #1a2525;
+  border: 1px solid #425654;
+  padding: 8px;
+  color: var(--ink);
+  border-radius: 5px;
+  width: 100%;
+  min-width: 0;
+  font-size: 13px;
+}
+.assist {
+  border-block: 1px solid var(--line);
+  padding: 15px 0;
+  margin: 16px 0;
+}
+.assist button,
+.assist small {
+  margin-top: 9px;
+  display: block;
+  width: 100%;
+}
+.planningSide p {
+  font-size: 13px;
+  color: #c4d4d3;
+  margin: 8px 0;
+}
+.planningSide ol {
+  padding-left: 22px;
+  margin: 0;
+}
+.planningSide li {
+  padding: 7px 0;
+  border-bottom: 1px solid #344442;
+  font-size: 13px;
+}
+.planningSide li::marker {
+  color: var(--gold);
+}
+.planningSide li button {
+  float: right;
+  font-size: 12px;
+  color: var(--dim);
+}
+.planningSide li button[title] {
+  margin-left: 8px;
+  padding: 1px 3px;
+}
+.planningSide li button[title]:hover {
+  color: var(--red);
+}
+@media (max-width: 880px) {
+  .editor .top {
+    padding-bottom: 10px;
+    gap: 12px;
+  }
+  .editor .top small {
+    width: 100%;
+    order: 5;
+  }
+  .mesh {
+    height: 74dvh;
+  }
+  .meshHead {
+    gap: 8px;
+  }
+  .meshHead h3 {
+    font-size: 15px;
+  }
+  .meshKey {
+    gap: 4px 10px;
+  }
+  .meshSvg {
+    min-width: 775px;
+  }
+  .editor .top .brand {
+    padding-left: 8px;
+  }
+}
+@media (max-width: 450px) {
+  .pTabs .openPlanner {
+    margin-left: 0;
+  }
+  .pTabs {
+    gap: 8px;
+  }
+  .pTabs button {
+    gap: 4px;
+    font-size: 12px;
+  }
+}
