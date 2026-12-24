@@ -1,3 +1,4 @@
+import { boardHeight } from '../planning/layout'
 import React, { useEffect, useState, useRef, useMemo, useLayoutEffect } from 'react'
 import type { Bridge } from '../planning/Workspace'
 import { freshStart, keys } from '../games/elden-ring/progress'
@@ -742,7 +743,9 @@ function Planner(d: Desk) {
     open && (k === n.id || n.parents.includes(k as Key) || by[k].parents.includes(n.id as Key))
   const exact = (t: Node) => Number(t.name === q.trim() || t.short === q.trim())
   const matches = nodes
-    .filter((t) => (t.name + t.short + atlas[t.place].name).includes(q.trim()))
+    .filter((t) =>
+      (t.name + t.short + atlas[t.place].name + (t.site ? t.detail : '')).includes(q.trim()),
+    )
     .sort((a, b) => exact(b) - exact(a))
   return (
     <main className={'planner ' + (open ? 'inspecting' : '')}>
@@ -810,10 +813,12 @@ function Planner(d: Desk) {
           }}
           onLostPointerCapture={() => (drag.current = undefined)}
         >
-          <div style={{ width: 1190 * zoom, height: 1232 * zoom, overflow: 'clip', margin: 'auto' }}>
-            <div className="graph" style={{ transform: 'scale(' + zoom + ')' }}>
+          <div
+            style={{ width: 1190 * zoom, height: boardHeight * zoom, overflow: 'clip', margin: 'auto' }}
+          >
+            <div className="graph" style={{ height: boardHeight, transform: 'scale(' + zoom + ')' }}>
               <Terrain />
-              <svg className="edges" viewBox="0 0 1190 1232" aria-hidden>
+              <svg className="edges" viewBox={'0 0 1190 ' + boardHeight} aria-hidden>
                 {['idle', 'path', 'hot'].map((c) => (
                   <marker
                     id={c}
@@ -828,7 +833,7 @@ function Planner(d: Desk) {
                   </marker>
                 ))}
                 {nodes.flatMap((t) =>
-                  t.parents.map((k) => {
+                  (t.y >= 1232 && (!open || t.id !== n.id) ? [] : t.parents).map((k) => {
                     const style =
                       open && (t.id === n.id || k === n.id)
                         ? 'hot'

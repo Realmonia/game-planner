@@ -37,6 +37,12 @@ export function SourceNode({
   return (
     <>
       <h2>{enemy[id]}</h2>
+      {site.requires && (
+        <small>
+          需先击败{enemy[site.requires]}，未安排的前置战将一起加入。已排在后面的前置需先移到本场前。
+        </small>
+      )}
+      {site.night && !pref.night && <p className="bad">需在补给支线允许夜战。</p>}
       {!gates.length && !entry && (
         <small>
           {site.region} · 可独立安排{site.night ? ' · 需夜间' : ''}
@@ -56,7 +62,7 @@ export function SourceNode({
       ) : (
         <>
           <p>{site.detail}</p>
-          <small>这场取材战尚未排入。可独立安排在可达的战斗前，或由补给支线自动带入。</small>
+          <small>可安排在满足通行条件的战斗前。</small>
           {off ? (
             <button
               className="trialLink"

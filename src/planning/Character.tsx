@@ -1,3 +1,5 @@
+import { access } from './charmAccess'
+import { allowedAt, place } from './arsenal'
 import { useState } from 'react'
 import { BookOpen, ChevronDown, UserRound, Plus, X } from 'lucide-react'
 import { charms, validKit, suggestKit, type Kit } from './attributes'
@@ -80,7 +82,8 @@ function Grip({ desk, a, info }: Info) {
 function Accessories({ desk, a, info }: Info) {
   const d = desk.v.d,
     cfg = hero(d)
-  const kit = cfg.accessories?.[a.id] ?? { slots: 1, ids: [] }
+  const limit = info.frame?.limit ?? 1
+  const kit = cfg.accessories?.[a.id] ?? { slots: limit, ids: [] }
   const r = rack(d)
   const suggested =
     info.frame &&
@@ -99,29 +102,38 @@ function Accessories({ desk, a, info }: Info) {
   return (
     <div className="accessoryList">
       <label className="settingLine">
-        本场可用槽位
+        本场分配（可用 {limit}）
         <select
           aria-label="可用护符槽位"
           value={kit.slots}
           onChange={(e) => update({ ...kit, slots: +e.target.value })}
         >
           {[1, 2, 3, 4].map((n) => (
-            <option key={n} disabled={n < kit.ids.length} value={n}>
+            <option key={n} disabled={n < kit.ids.length || n > limit} value={n}>
               {n}
             </option>
           ))}
         </select>
       </label>
       <small>
-        只算本场佩戴。首次选中默认本场前取得，可更改全程取得时间。烙印会增加承伤，同名系列不能叠加。
+        击败玛尔基特或蒙葛特、两枚大卢恩后找恩雅、击败葛孚雷金色幻影，各增一槽。首次选择按战前拾取，起点持有为手动声明。烙印会增加承伤。
       </small>
       {suggested && (
         <small className="good">
-          若能在本场前取得，可补齐持握属性 · {suggested.map((t) => t.name).join(' + ')}
+          按当前路线可补齐持握属性 · {suggested.map((t) => t.name).join(' + ')}
         </small>
       )}
       {charms.map((t) => {
         const on = kit.ids.includes(t.id)
+        const rule = access[t.id],
+          reason = info.frame?.blocks[t.id],
+          parent = rule.battle
+        const canAdd =
+          parent &&
+          !a.source &&
+          !r.pins[parent] &&
+          reason === '缺前置战斗' &&
+          allowedAt(desk.v, parent, a.host)
         const next = { ...kit, ids: on ? kit.ids.filter((x) => x !== t.id) : [...kit.ids, t.id] }
         const at = cfg.obtained?.[t.id] ?? '<' + a.id
         return (
@@ -129,7 +141,7 @@ function Accessories({ desk, a, info }: Info) {
             <button
               aria-label={t.name}
               aria-pressed={on}
-              disabled={!validKit(next)}
+              disabled={!validKit(next) || (!on && kit.ids.length >= limit)}
               onClick={() => update(next, { ...cfg.obtained, [t.id]: at })}
             >
               <span>
@@ -140,6 +152,19 @@ function Accessories({ desk, a, info }: Info) {
                 {t.indices.map((i) => fields[i]).join('、')} +{t.bonus}
               </small>
             </button>
+            {reason && (
+              <small className={on ? 'bad' : ''}>
+                {reason} · {rule.path}
+              </small>
+            )}
+            {on && !reason && <small>{at === 'start' ? '起点持有' : rule.path}</small>}
+            {on && canAdd && (
+              <button
+                onClick={() => desk.apply(place(d, parent!, a.host), '已补前置战，请核对原取得时间')}
+              >
+                安排前置战斗
+              </button>
+            )}
             {on && (
               <Acquisition
                 v={desk.v}

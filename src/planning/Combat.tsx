@@ -51,7 +51,7 @@ export function SupplyPoint({ desk, id }: { desk: Desk; id: string }) {
   )
 }
 const ids = Array.from(byId.values())
-  .filter((s) => s.boss)
+  .filter((s) => s.boss && !s.place)
   .map((s) => s.id)
 // A single temporary link follows the selected or hovered supply branch.
 function Thread({ boss }: { boss: Key }) {

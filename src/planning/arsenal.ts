@@ -234,15 +234,23 @@ export function routeGates(id: string): Key[] {
   if (id === 'dynasty') gates.push('altus')
   return gates
 }
-export function allowedAt(v: View, id: string, k: Key) {
+export function allowedAt(v: View, id: string, k: Key): boolean {
   const i = v.d.route.indexOf(k)
   const site = byId.get(id)!
   const pref = v.d.prep ?? rack(v.d).preference
+  const prior = site.requires && rack(v.d).pins[site.requires]
+  const canEnter =
+    !site.requires ||
+    (prior
+      ? v.d.route.indexOf(prior) <= i && allowedAt(v, site.requires, prior)
+      : allowedAt(v, site.requires, k))
   return (
     !!site.boss &&
     i >= 0 &&
     isBattle(k) &&
     !v.d.avoid &&
+    !(id === 'iron' && v.history[i].morgott === true) &&
+    canEnter &&
     (!site.night || pref.night) &&
     !pref.excluded.includes(id) &&
     routeGates(id).every((gate) => engine.value(v.history[i], gate) === true) &&
@@ -251,8 +259,15 @@ export function allowedAt(v: View, id: string, k: Key) {
 }
 export function place(d: Sheet, id: string, host?: Key) {
   const pins = { ...rack(d).pins }
-  if (host) pins[id] = host
-  else delete pins[id]
+  if (host) {
+    const add = (key: string) => {
+      const parent = byId.get(key)?.requires
+      if (parent && !pins[parent]) add(parent)
+      delete pins[key]
+      pins[key] = host
+    }
+    add(id)
+  } else delete pins[id]
   return configure(d, { pins })
 }
 export function needs(d: Sheet) {

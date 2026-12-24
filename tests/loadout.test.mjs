@@ -1,10 +1,21 @@
+import { fieldBattles } from '../src/games/elden-ring/field.ts'
+import { allowedAt } from '../src/planning/arsenal.ts'
 import { attributes, suggestKit } from '../src/planning/attributes.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { makePlan, readPlan, loadPlan } from '../src/storage/plans.ts'
 import { snapshot, freshStart } from '../src/games/elden-ring/progress.ts'
 import { newPrep } from '../src/games/elden-ring/preparation.ts'
-import { setup, assign, configure, enlist, rack, setGrip, forStorage } from '../src/planning/arsenal.ts'
+import {
+  place,
+  setup,
+  assign,
+  configure,
+  enlist,
+  rack,
+  setGrip,
+  forStorage,
+} from '../src/planning/arsenal.ts'
 import { record, results } from '../src/planning/readiness.ts'
 import { book } from '../src/planning/ledger.ts'
 import { initial, inspectPlan } from '../src/planning/plan.ts'
@@ -72,16 +83,16 @@ test('legacy finances and minima cannot change routes, supply fights, upgrades o
 })
 
 test('base values persist by attribute, talismans must be available and equipped for each encounter', () => {
-  const d = record(moon(), {
+  const d = record(place(moon(), 'iron', 'loretta'), {
     panels: { loretta: values(12), wolf: values(null, 18) },
     accessories: {
       loretta: { slots: 2, ids: ['prosthesis', 'stargazer'] },
       wolf: { slots: 1, ids: ['stargazer'] },
     },
-    obtained: { prosthesis: '<loretta', stargazer: '>loretta' },
+    obtained: { prosthesis: 'start', stargazer: '>loretta' },
   })
   assert.deepEqual(row(d, 'loretta').issues, ['智力缺 5', '观星少女的传说尚未取得'])
-  assert.deepEqual(row(d, 'wolf').issues, [])
+  assert.deepEqual(row(d, 'wolf').issues, ['智力缺 5', '观星少女的传说 · 需先交出猎杀指头刀'])
   assert.deepEqual(row(d, 'wolf').sheet.base.slice(1, 4), [12, 18, 18])
   const early = reload(record(d, { obtained: { ...d.hero.obtained, stargazer: 'start' } }))
   assert.deepEqual(row(early, 'loretta').issues, [])
@@ -132,7 +143,9 @@ test('custom weapons check five stats, grip and the talisman bonus, including un
     accessories: { wolf: { slots: 1, ids: ['marika-sore'] } },
     obtained: { 'marika-sore': '<wolf' },
   })
-  assert.deepEqual(row(reload(d), 'wolf').sheet.frame.weapons['custom-1'].issues, [])
+  assert.deepEqual(row(reload(d), 'wolf').sheet.frame.weapons['custom-1'].issues, ['信仰缺 5'])
+  const held = record(d, { obtained: { 'marika-sore': 'start' } })
+  assert.deepEqual(row(reload(held), 'wolf').sheet.frame.weapons['custom-1'].issues, [])
 })
 function offers(d, id, weapon) {
   const v = inspectPlan(d),
@@ -203,4 +216,75 @@ test('suggestions combine free slots for all weapons and never assume a known la
   assert.deepEqual(suggest(profile), ['stargazer', 'radagon-sore'])
   assert.equal(suggest({ ...profile, obtained: { 'radagon-sore': '>wolf' } }), undefined)
   assert.equal(suggest({}), undefined)
+})
+
+test('a planned quest pickup needs the encounter first and never applies to its own fight', () => {
+  const d = record(place(moon(), 'oneil', 'loretta'), {
+    accessories: {
+      'site/oneil': { slots: 1, ids: ['prosthesis'] },
+      loretta: { slots: 1, ids: ['prosthesis'] },
+    },
+    obtained: { prosthesis: '<site/oneil' },
+  })
+  assert.equal(row(d, 'site/oneil').sheet.values[2], 13)
+  assert.equal(row(d, 'loretta').sheet.values[2], 13)
+  const fixed = reload(record(d, { obtained: { prosthesis: '>site/oneil' } }))
+  assert.equal(row(fixed, 'site/oneil').sheet.values[2], 13)
+  assert.equal(row(fixed, 'loretta').sheet.values[2], 18)
+  assert.equal(row(place(fixed, 'oneil', 'wolf'), 'loretta').sheet.values[2], 13)
+  assert.equal(
+    row(fixed, 'loretta').sheet.frame.events.filter((e) => e.source === 'charm/prosthesis').length,
+    1,
+  )
+})
+test('pouches are awarded after fights, not before, and exceeding capacity never yields a bonus', () => {
+  const d = record(place(moon(), 'iron', 'loretta'), {
+    accessories: {
+      'site/iron': { slots: 2, ids: ['starscourge', 'radagon-sore'] },
+      loretta: { slots: 2, ids: ['starscourge', 'radagon-sore'] },
+    },
+    obtained: { starscourge: '<site/iron', 'radagon-sore': '<site/iron' },
+  })
+  assert.equal(row(d, 'site/iron').sheet.values[1], 13)
+  assert.equal(row(d, 'loretta').sheet.values[1], 18)
+  const changed = place(d, 'iron', 'wolf')
+  assert.equal(row(changed, 'loretta').sheet.frame.limit, 1)
+  assert.ok(row(changed, 'loretta').issues.some((x) => x.includes('超出槽位')))
+})
+test('optional battles keep their route gates, transit chain and invalid order diagnostics', () => {
+  const early = place(moon(), 'tree-knight', 'wolf')
+  assert.ok(book(inspectPlan(early)).invalid.includes('tree-knight'))
+  const d = place(setup(initial('supply')), 'godrick', 'wolf')
+  assert.equal(rack(d).pins.iron, 'wolf')
+  const isolated = place(moon(), 'godrick', 'wolf')
+  const plan = inspectPlan(reload(isolated))
+  assert.deepEqual([...book(plan).frames.keys()].slice(-3), ['site/iron', 'site/godrick', 'wolf'])
+  const bad = inspectPlan({ ...isolated, support: { orders: { wolf: ['godrick', 'iron'] } } })
+  assert.ok(book(bad).invalid.includes('godrick'))
+  assert.ok(!book(bad).seen.has('godrick'))
+})
+
+test('each field encounter can enter the shared route, save and replay in order', () => {
+  const sample = initial('many')
+  const start = setup({ ...sample, route: [...sample.route, 'maliketh'] })
+  const d = configure(start, {
+    goals: {},
+    preference: { ...rack(start).preference, night: true, excluded: [] },
+  })
+  const view = inspectPlan(d)
+  for (const site of fieldBattles) {
+    const host = d.route.find((k) => allowedAt(view, site.id, k))
+    assert.ok(host, site.id)
+    const v = inspectPlan(reload(place(d, site.id, host)))
+    const frames = [...book(v).frames.keys()]
+    const i = frames.indexOf('site/' + site.id)
+    assert.ok(i >= 0 && i < frames.indexOf(host), site.id)
+    if (site.requires)
+      assert.ok(
+        book(v)
+          .frames.get('site/' + site.id)
+          .collected.has(site.requires),
+        site.id,
+      )
+  }
 })

@@ -1,7 +1,9 @@
+import { fieldBattles } from '../games/elden-ring/field.ts'
 import { type Stage, type StopEvent } from '../games/elden-ring/preparation.ts'
 import { type Key, type Sheet } from './model.ts'
 
 export const enemy: Record<string, string> = {
+  ...Object.fromEntries(fieldBattles.map((s) => [s.id, s.name])),
   greyoll: '桂奥尔',
   bellum: '湖区黑夜骑兵',
   iron: '恶兆玛尔基特',

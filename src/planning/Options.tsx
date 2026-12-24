@@ -36,7 +36,7 @@ export function Options({
       detail: '进入瑟利亚结晶坑道',
       tier: undefined,
     })),
-    ...sites,
+    ...sites.filter((s) => !s.place || s.tier || used.has(s.id) || p.excluded.includes(s.id)),
   ]
   const group = all.filter((s) => !area || s.region === area)
   const visible = group.filter(

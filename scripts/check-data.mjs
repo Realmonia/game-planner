@@ -48,7 +48,17 @@ export function auditData() {
     if (site.tier)
       assert.ok(site.qty > 0 && site.tier <= (site.somber ? 10 : 9), site.id + ' 矿石数量或等级无效')
     if (site.gate) assert.ok(keys.includes(site.gate), site.id + ' 缺通行条件')
+    if (site.place) assert.ok(ids.includes(site.place))
     if (site.boss) {
+      assert.ok(!keys.includes(site.id), site.id + ' 重复占用主线 ID')
+      const path = new Set([site.id])
+      let parent = site.requires
+      while (parent) {
+        const prereq = sites.find((s) => s.id === parent)
+        assert.ok(prereq?.boss && !path.has(parent), site.id + ' 战斗前置无效或成环')
+        path.add(parent)
+        parent = prereq.requires
+      }
       assert.ok(enemy[site.id], site.id + ' 未登记战斗')
       assert.ok(point(site.id).every(Number.isFinite), site.id + ' 未排入全网')
       for (const gate of routeGates(site.id)) assert.ok(keys.includes(gate))

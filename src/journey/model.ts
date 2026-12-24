@@ -1,3 +1,4 @@
+import { access } from '../planning/charmAccess.ts'
 import { charmById } from '../planning/attributes.ts'
 import {
   engine,
@@ -69,6 +70,7 @@ export function prepared(plan: Plan, d: Sheet): Plan {
 
 export const optKeys: Key[] = ['scheme', 'amber', 'charm', 'bolt', 'intel']
 export const placeOf: Record<string, Id> = {
+  ...Object.fromEntries(sites.flatMap((s) => (s.place ? [[s.id, s.place]] : []))),
   bellum: 'lake',
   iron: 'storm',
   greyoll: 'dragon',
@@ -178,6 +180,7 @@ const region: Record<string, Id> = {
 }
 const specific: Record<string, Id> = {
   ...placeOf,
+  ...Object.fromEntries(Object.entries(access).map(([id, t]) => ['charm/' + id, t.place])),
   road: 'caelid',
   trap: 'start',
   'manor-wall': 'caria',
@@ -274,6 +277,15 @@ function battleVisits(items: Visit[], battle: Battle, sub: Battle[], phase: numb
     })
   }
   add(battle)
+  for (const e of battle.sheet.frame!.after)
+    items.push({
+      id: 'supply-' + e.source,
+      focus: host,
+      phase,
+      step,
+      place: specific[e.source!],
+      label: e.label,
+    })
 }
 // Reconstruct old example-only saves before the first goal edit.
 function sampleOrder(plan: Plan) {

@@ -1,3 +1,4 @@
+import { createPickupLog, pouchLimit } from './charmAccess.ts'
 import { attributes, weaponStats as stats, panelIndex } from './attributes.ts'
 import { byId, isBattle, label, type View, type Key } from './model.ts'
 import { normalRecipe, normalName, schedule } from '../games/elden-ring/campaign.ts'
@@ -11,6 +12,7 @@ import { rack, gripNeeds, usesBothHands, somber, allowedAt, type Session, type A
 export type Shortage = { tier: number; somber: boolean; need: number; name: string }
 type Result = { owned: boolean; actual: number; issues: string[]; gap?: Shortage; before: number }
 type Frame = ReturnType<typeof attributes> & {
+  after: StopEvent[]
   collected: Set<string>
   heavy: boolean
   weapons: Record<string, Result>
@@ -98,13 +100,24 @@ export function replay(v: View) {
     }
     pinMap.set(k, [...(pinMap.get(k) ?? []), id])
   }
+  const pickup = createPickupLog(hero)
+  let eniaVisited = false
   const completed = new Set<string>()
   function resolve(index: number, id: string, source?: string) {
-    const panel = attributes(hero, id, base, completed)
+    const state = v.history[index]
+    const { limit, enia } = pouchLimit(state, seen)
+    if (
+      enia &&
+      !eniaVisited &&
+      Object.values(hero?.accessories ?? {}).some((kit) => kit.ids.length >= 2)
+    ) {
+      record('圆桌厅堂 · 向恩雅领取护符皮袋', 'pouch/enia')
+      eniaVisited = true
+    }
+    const panel = attributes(hero, id, base, completed, limit, pickup('<' + id, state, seen, record))
     base = panel.base
     const row = r.goals[id] ?? {}
     const weapons: Record<string, Result> = {}
-    const state = v.history[index]
     for (const w of r.list) {
       const name = w.name,
         isRare = somber(w)
@@ -205,6 +218,7 @@ export function replay(v: View) {
     }
     const frame = {
       ...panel,
+      after: [] as StopEvent[],
       collected: new Set(seen),
       heavy,
       weapons,
@@ -307,6 +321,12 @@ export function replay(v: View) {
           if (e.label.startsWith('铁匠 ·') || e.label.includes(' · 购入')) continue
           if (e.boss && e.source && !seen.has(e.source)) {
             const id = e.source
+            const parent = byId.get(id)?.requires
+            if (parent && !seen.has(parent)) {
+              invalid.push(id)
+              error = '需先击败' + enemy[parent] + '再安排' + enemy[id]
+              continue
+            }
             const snap = resolve(index, 'site/' + id, id)
             const glaive = snap.weapons.glaive
             rows.push({
@@ -323,11 +343,15 @@ export function replay(v: View) {
             })
           }
           acquire(e)
+          if (e.boss && e.source) pickup('>site/' + e.source, v.history[index], seen, record)
         }
         groups.set(k, temp)
         projections.set(temp, { rows, error })
       }
       const snap = resolve(index, k)
+      pickup('>' + k, v.history[index + 1], seen, (label, source) =>
+        snap.after.push({ label, source, delta: 0, balance: 0 }),
+      )
       if (s) {
         const g = snap.weapons[pref.weapon]
         s.opening = opening
