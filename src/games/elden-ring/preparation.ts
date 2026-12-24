@@ -2,7 +2,7 @@ import { post, type Ledger } from '../../core/resources.ts'
 import { engine, routeBattles, steps, type Key, type RecordState } from './progress.ts'
 import { bosses, normalRecipe, rewards, veilFees, weapons, stats } from './campaign.ts'
 import { fmt, tiers } from './build.ts'
-import { byId, prices, routes, sites, sourceIds, type Site } from './sources.ts'
+import { byId, prices, routes, sites, yieldCount, sourceIds, type Site } from './sources.ts'
 import { sellia } from './early.ts'
 
 export const origins = {
@@ -151,9 +151,12 @@ export function preconditions(c: Prep, check: Check): Key[] {
         .reduce((a, x) => a + x.amount, 0) - c.stock[i],
   )
   if (
-    needs[2] > (c.excluded.includes('lucaria-yellow') || c.path === 'buy' ? 0 : 8) ||
+    needs[2] > (c.path === 'buy' ? 0 : yieldCount(byId.get('lucaria-yellow')!, c.excluded)) ||
     needs[3] > 0 ||
-    needs[4] > 8 ||
+    needs[4] >
+      (['road', 'trap'].every((k) => c.excluded.includes(k))
+        ? 0
+        : yieldCount(byId.get('sellia-yellow')!, c.excluded)) ||
     needs[5] > 0
   )
     wanted.push('altus')
@@ -260,6 +263,8 @@ export function prepare(
   }
   const allowed = (s: Site) =>
     !banned.has(s.id) &&
+    !s.manual &&
+    (!s.tier || yieldCount(s, c.excluded) > 0) &&
     (!s.boss || !avoid) &&
     (!s.night || c.night) &&
     (!s.extended || c.extended) &&
@@ -278,7 +283,7 @@ export function prepare(
       if (seen.has(s.id)) return true
       if (!allowed(s)) return false
       const delta: Record<string, number> = { runes: s.income ?? 0 }
-      if (s.tier) delta['t' + s.tier] = s.qty!
+      if (s.tier) delta['t' + s.tier] = yieldCount(s, c.excluded)
       if (s.mine) {
         const access = (c.path === 'trap' && !banned.has('trap')) || banned.has('road') ? 'trap' : 'road'
         if (used.has('trap') || used.has('road')) log('传送回瑟利亚结晶坑道入口赐福')
@@ -291,7 +296,7 @@ export function prepare(
       if (!transact(delta, s.id)) throw new Error('来源重复')
       used.add(s.id)
       seen.add(s.id)
-      const loot = s.tier ? ' · ' + material(c, s.tier) + ' ×' + s.qty : ''
+      const loot = s.tier ? ' · ' + material(c, s.tier) + ' ×' + yieldCount(s, c.excluded) : ''
       log(s.name + loot, s.income ?? 0, s.id, s.boss)
       if (s.mine) {
         log('回到入口赐福休息')

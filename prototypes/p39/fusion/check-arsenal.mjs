@@ -24,7 +24,7 @@ export async function verifyArsenal({
   const income = () =>
     production ? aside.locator('.purse').count() : aside.locator('.purse').innerText()
   const inv = async () => {
-    await press(aside.locator('.stoneSettings summary'))
+    await press(aside.locator('.stoneSettings > summary'))
     if (production && (await aside.locator('.stoneSettings[open]').count())) await click('起始库存')
   }
   await pageFor('gear')

@@ -187,7 +187,11 @@ export function Stones({ desk, a }: { desk: Desk; a?: Fight }) {
   return (
     <Options
       desk={desk}
-      used={new Set((frame?.events ?? []).flatMap((e) => (e.source ? [e.source] : [])))}
+      used={
+        new Set(
+          (frame?.events ?? []).flatMap((e) => (e.source && !e.source.includes('/') ? [e.source] : [])),
+        )
+      }
     >
       <small>输入全程起始库存，档位旁显示本场强化后的余量。</small>
       <form

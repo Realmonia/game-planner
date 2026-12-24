@@ -184,12 +184,18 @@ const specific: Record<string, Id> = {
   road: 'caelid',
   trap: 'start',
   'manor-wall': 'caria',
+  guest: 'manor',
+  'guest-cave': 'manor',
+  'altar-eight': 'moon',
+  gazebos: 'moon',
   'nokron-bridge': 'nokron',
   cloister: 'rot',
   'rot-west': 'rot',
   'rot-east': 'rot',
   'rot-platform': 'rot',
 }
+export const locationOf = (site: { id: string; region: string }) =>
+  specific[site.id] ?? region[site.region]
 type Battle = ReturnType<typeof results>[number]
 function battleVisits(items: Visit[], battle: Battle, sub: Battle[], phase: number, step: number) {
   const { host } = battle
@@ -379,7 +385,7 @@ export function project(plan: Plan) {
         focus: next,
         step: i + 1,
         phase,
-        place: stop.id === 'bellum' ? 'lake' : steps[stop.anchor].place,
+        place: stop.region ?? (stop.id === 'bellum' ? 'lake' : steps[stop.anchor].place),
         label: stop.place + ' · ' + pickupName(stop),
         note: '第 ' + (i + 1) + ' 步后拾取',
         detail:

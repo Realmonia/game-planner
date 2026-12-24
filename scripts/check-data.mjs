@@ -4,7 +4,7 @@ import { atlas, ids, edges, sources } from '../src/games/elden-ring/world.ts'
 import { keys, steps, rules } from '../src/games/elden-ring/progress.ts'
 import { bosses, stops, rewards } from '../src/games/elden-ring/campaign.ts'
 import { reference } from '../docs/p3/checks.mjs'
-import { sourceIds, sites } from '../src/games/elden-ring/sources.ts'
+import { sourceIds, sites, veins } from '../src/games/elden-ring/sources.ts'
 import { positions, point } from '../src/planning/layout.ts'
 import { enemy } from '../src/planning/supplyReplay.ts'
 import { routeGates, catalog } from '../src/planning/arsenal.ts'
@@ -47,6 +47,7 @@ export function auditData() {
     assert.ok(site.region && site.detail, site.id + ' 缺地区或说明')
     if (site.tier)
       assert.ok(site.qty > 0 && site.tier <= (site.somber ? 10 : 9), site.id + ' 矿石数量或等级无效')
+    if (site.closes) assert.ok(keys.includes(site.closes))
     if (site.gate) assert.ok(keys.includes(site.gate), site.id + ' 缺通行条件')
     if (site.place) assert.ok(ids.includes(site.place))
     if (site.boss) {
@@ -82,6 +83,9 @@ export function auditData() {
     supplyBattles: supply.length,
     weaponPresets: catalog.length,
     flaskStops: stops.length,
+    goldenSeeds: stops.filter((s) => s.kind === 'seeds').reduce((n, s) => n + s.qty, 0),
+    sacredTears: stops.filter((s) => s.kind === 'tears').length,
+    minePickups: Object.values(veins).flat().length,
     sources: sites.length,
     areas,
     endingChecks: endingChoices(freshStart, []).options.length,

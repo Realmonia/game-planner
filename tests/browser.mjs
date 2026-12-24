@@ -495,7 +495,7 @@ try {
   await click('清空取材')
   assert.match(await page.locator('.cashCards').innerText(), /4 次 \/ \+0/)
   await click('选中本路线点位')
-  assert.match(await page.locator('.cashCards').innerText(), /9 次 \/ \+6/)
+  assert.match(await page.locator('.cashCards').innerText(), /14 次 \/ \+12/)
   await snap('flasks')
   for (const width of [390, 320]) {
     await page.setViewportSize({ width, height: 800 })

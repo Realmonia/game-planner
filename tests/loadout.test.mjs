@@ -1,3 +1,5 @@
+import { stops } from '../src/games/elden-ring/campaign.ts'
+import { veins, byId, yieldCount } from '../src/games/elden-ring/sources.ts'
 import { fieldBattles } from '../src/games/elden-ring/field.ts'
 import { allowedAt } from '../src/planning/arsenal.ts'
 import { attributes, suggestKit } from '../src/planning/attributes.ts'
@@ -174,7 +176,13 @@ test('blocked sources explain gates, exhausted self drops and restoring a vendor
   assert.match(iji.action, /恢复/)
   assert.equal(row(iji.next, 'loretta').sheet.frame.weapons.veil.actual, 3)
   const early = assign(d, 'wolf', 'veil', 5)
-  assert.ok(offers(early, 'wolf', 'veil').every((x) => !x.next && x.reason.includes('先完成')))
+  const detours = offers(early, 'wolf', 'veil')
+  assert.ok(detours.every((x) => x.reason.includes('先完成')))
+  const altus = detours.find((x) => x.site.id === 'altus-somber-five').next
+  assert.ok(altus.route.includes('lift') || altus.route.includes('cliff'))
+  assert.equal(row(reload(altus), 'wolf').sheet.frame.weapons.veil.actual, 5)
+  const locked = offers({ ...early, excluded: ['cliff', 'lift'] }, 'wolf', 'veil')
+  assert.ok(!locked.find((x) => x.site.id === 'altus-somber-five').next)
   const sword = assign(setup(initial('supply')), 'wolf', 'glaive', 21)
   const stones = offers(sword, 'wolf', 'glaive')
   assert.match(stones.find((x) => x.site.id === 'bell4').reason, /神皮双人组/)
@@ -287,4 +295,67 @@ test('each field encounter can enter the shared route, save and replay in order'
         site.id,
       )
   }
+})
+
+test('six partial mines share their parent claim with auto-gather and survive a round trip', () => {
+  assert.equal(Object.keys(veins).length, 6)
+  for (const [id, keys] of Object.entries(veins)) {
+    const s = byId.get(id)
+    assert.equal(yieldCount(s, [id]), 0)
+    assert.equal(yieldCount(s, keys), 0)
+    assert.equal(yieldCount(s, [keys[0]]), s.qty - 1)
+  }
+  const d = setup({ ...initial('fresh'), route: ['loretta'] })
+  const r = rack(d)
+  const extra = assign(enlist(d, { id: 'uchi', name: '打刀', recipe: 'uchi' }), 'loretta', 'uchi', 3)
+  const plan = reload(
+    configure(extra, {
+      flask: { ...r.flask, tunnel: true },
+      gather: { 'limgrave-tunnels': 'loretta' },
+      preference: { ...r.preference, excluded: veins['limgrave-tunnels'].slice(0, 3) },
+    }),
+  )
+  const frame = row(plan, 'loretta').sheet.frame
+  assert.equal(frame.weapons.uchi.gap.need, 7)
+  assert.equal(frame.events.filter((e) => e.source === 'limgrave-tunnels').length, 1)
+  const anvil = offers(plan, 'loretta', 'uchi').find((s) => s.site.id === 'elleh-anvil')
+  assert.equal(row(anvil.next, 'loretta').sheet.frame.weapons.uchi.gap.need, 6)
+})
+test('a full flask route reaches both caps, and rewinding removes later pickups', () => {
+  const sample = initial('many')
+  const d = setup({ ...sample, base: freshStart, route: ['left', 'right', ...sample.route] })
+  const saved = reload(
+    configure(d, { goals: {}, flask: { ...rack(d).flask, pickups: stops.map((s) => s.id) } }),
+  )
+  const line = book(inspectPlan(saved)).timeline
+  assert.equal(line.at(-1).flask.charges, 14)
+  assert.equal(line.at(-1).flask.potency, 12)
+  assert.equal(line.flatMap((s) => s.picked).length, stops.length)
+  assert.equal(line[0].flask.charges, 4)
+  assert.equal(line[0].flask.potency, 0)
+})
+test('capital pickups can be moved before the ash transition but cannot be taken afterwards', () => {
+  const sample = initial('many')
+  const d = setup({ ...sample, route: [...sample.route, 'maliketh', 'gideon'] })
+  const owned = (k) =>
+    book(inspectPlan(configure(d, { goals: {}, gather: { 'capital-east': k } }))).seen.has(
+      'capital-east',
+    )
+  assert.equal(owned('wolf'), false)
+  assert.equal(owned('maliketh'), true)
+  assert.equal(owned('gideon'), false)
+})
+
+test('Haligtree stone is scheduled after both gatekeepers and never credited to either', () => {
+  const d = setup(initial('many'))
+  const path = place(
+    configure(d, { goals: {}, gather: { 'halig-ancient': 'giant' } }),
+    'tree-knight',
+    'giant',
+  )
+  const v = inspectPlan(reload(path))
+  assert.ok(!book(v).frames.get('site/tree-knight').collected.has('halig-ancient'))
+  assert.ok(book(v).frames.get('giant').collected.has('halig-ancient'))
+  const lost = inspectPlan(place(path, 'niall'))
+  assert.ok(!book(lost).seen.has('halig-ancient'))
 })
