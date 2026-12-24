@@ -1,3 +1,4 @@
+import {fieldBattles} from '../../../src/games/elden-ring/field.ts'
 import assert from 'node:assert/strict'
 export async function verifyArsenal({
   production,
@@ -133,7 +134,7 @@ export async function verifyArsenal({
   await snap('earlier')
   await open('many')
   assert.equal(await page.locator('[data-edge="mimic-roots"]').count(), 1)
-  assert.equal(await page.locator('[data-site]').count(), 9)
+  assert.equal(await page.locator('[data-site]').count(), 9 + (production ? fieldBattles.length : 0))
   await press(site('roots'))
   assert.match(await aside.innerText(), /仿身泪滴/)
   assert.equal(await aside.getByLabel('选择后续战斗').locator('option[value=wolf]').count(), 0)

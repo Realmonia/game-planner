@@ -9,7 +9,7 @@ import { Flag, Info, Minus, Plus, Scan, Search, Swords, TriangleAlert, ArrowRigh
 import { Terrain } from '../art'
 import { engine, isBattle } from '../games/elden-ring/progress'
 import { label, steps, keys, type Key } from './model'
-import { positions, center, link, point, rewardHint, regions } from './layout'
+import { boardHeight as height, positions, center, link, point, rewardHint, regions } from './layout'
 import type { Desk } from './logic'
 type Props = {
   desk: Desk
@@ -55,9 +55,11 @@ export function Mesh({
   }, [])
 
   const natural = Math.min(1390, Math.max(1110, size.w))
-  const ratio = overview ? Math.min(size.w / natural, (size.h * width) / (1232 * natural)) * 0.985 : zoom
+  const ratio = overview
+    ? Math.min(size.w / natural, (size.h * width) / (height * natural)) * 0.985
+    : zoom
   const boardWidth = natural * ratio
-  const boardHeight = (boardWidth * 1232) / width
+  const boardHeight = (boardWidth * height) / width
 
   const lastSource = useRef<string | undefined>(undefined)
   useLayoutEffect(() => {
@@ -74,7 +76,7 @@ export function Mesh({
     function show(px: number, py: number) {
       el.scrollTo(
         (px * boardWidth) / width - (size.w - right) / 2,
-        (py * boardHeight) / 1232 - (size.h - bottom) / 2,
+        (py * boardHeight) / height - (size.h - bottom) / 2,
       )
     }
     const retained = lastSource.current
@@ -87,7 +89,7 @@ export function Mesh({
     else if (v.d.route.length) {
       const el = scroller.current!
       el.scrollLeft = ((v.supply ? 835 : 752) * boardWidth) / width - el.clientWidth / 2
-      el.scrollTop = Math.max(0, (500 * boardHeight) / 1232 - el.clientHeight)
+      el.scrollTop = Math.max(0, (500 * boardHeight) / height - el.clientHeight)
     } else scroller.current!.scrollTo(0, 0)
   }, [move, source, active, selected, overview, size.w, size.h, zoom])
   useLayoutEffect(() => {
@@ -143,11 +145,11 @@ export function Mesh({
               width: natural,
               transform: 'scale(' + ratio + ')',
               transformOrigin: 'top left',
-              aspectRatio: width + '/1232',
+              aspectRatio: width + '/' + height,
             }}
           >
             <Terrain />
-            <svg className="links" viewBox={'0 0 ' + width + ' 1232'} aria-hidden>
+            <svg className="links" viewBox={'0 0 ' + width + ' ' + height} aria-hidden>
               {['done', 'open'].map((id) => (
                 <marker
                   id={'arrow-' + id}
@@ -176,7 +178,7 @@ export function Mesh({
                 }),
               )}
               {sourceNodes.flatMap((site) =>
-                routeGates(site.id).map((from) => {
+                (site.place && focus !== 'site/' + site.id ? [] : routeGates(site.id)).map((from) => {
                   const id = v.done(from) ? 'done' : 'open'
                   const key = from + '-' + site.id
                   return (
@@ -233,9 +235,9 @@ export function Mesh({
                   }
                   style={{
                     left: (px / width) * 100 + '%',
-                    top: (py / 1232) * 100 + '%',
+                    top: (py / height) * 100 + '%',
                     width: (146 / width) * 100 + '%',
-                    height: (56 / 1232) * 100 + '%',
+                    height: (56 / height) * 100 + '%',
                   }}
                 >
                   <button
@@ -342,9 +344,9 @@ export function Mesh({
                     .join(' ')}
                   style={{
                     left: (px / width) * 100 + '%',
-                    top: (center(row) / 1232) * 100 + '%',
+                    top: (center(row) / height) * 100 + '%',
                     width: (146 / width) * 100 + '%',
-                    height: (56 / 1232) * 100 + '%',
+                    height: (56 / height) * 100 + '%',
                   }}
                 >
                   <button

@@ -1,3 +1,4 @@
+import { fieldBattles } from '../games/elden-ring/field.ts'
 import { byId, keys, type Key } from './model.ts'
 import { positions as original } from './positions.ts'
 
@@ -46,6 +47,10 @@ const local: Record<string, [number, number, string?]> = {
   dynasty: [440, 5],
   roots: [837, 7, '深根底层 · 可选'],
 }
+fieldBattles.forEach((site, i) => {
+  local[site.id] = [92 + 166 * (i % 7), 14 + Math.floor(i / 7), site.region]
+})
+export const boardHeight = 1232 + 86 * Math.ceil(fieldBattles.length / 7)
 export const point = (id: string): [number, number] => [local[id][0], center(local[id][1])]
 export function rewardHint(id: string) {
   const site = byId.get(id)!

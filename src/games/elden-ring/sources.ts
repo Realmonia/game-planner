@@ -1,3 +1,5 @@
+import { fieldBattles } from './field.ts'
+import type { Id } from './world.ts'
 import type { Key } from './progress.ts'
 import { sellia } from './early.ts'
 import { tiers } from './build.ts'
@@ -5,6 +7,8 @@ import { tiers } from './build.ts'
 export type Site = {
   id: string
   region: string
+  place?: Id
+  requires?: string
   name: string
   detail: string
   gate?: Key
@@ -419,6 +423,7 @@ export const sites: Site[] = [
     qty: 1,
     optional: true,
   },
+  ...fieldBattles,
   ...tiers.map((t) => ({
     id: t.id,
     region: t.level <= 4 ? '湖区' : t.level === 10 ? '天空城' : '地下',

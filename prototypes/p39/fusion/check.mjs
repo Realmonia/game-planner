@@ -187,7 +187,7 @@ try {
       assert.equal(await chip(), '11/12')
       assert.equal(
         await page.locator('.orb').count(),
-        keys.length + (g5 ? sites.filter((s) => s.boss).length : 0),
+        keys.length + (g5 ? sites.filter((s) => s.boss && (production || !s.place)).length : 0),
       )
       assert.equal(await page.locator('.combat').count(), battleKeys.length)
       assert.equal(await page.locator('header button').count(), 4)
@@ -605,7 +605,7 @@ try {
           assert.deepEqual(
             [...seen].sort(),
             sites
-              .filter((s) => s.boss)
+              .filter((s) => s.boss && !s.place)
               .map((s) => s.id)
               .sort(),
           )

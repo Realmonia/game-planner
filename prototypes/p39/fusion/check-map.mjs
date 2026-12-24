@@ -1,19 +1,21 @@
+import { fieldBattles } from '../../../src/games/elden-ring/field.ts'
 import assert from 'node:assert/strict'
 
 const geometry = () => {
   const box = document.querySelector('.paper').getBoundingClientRect()
+  const height = document.querySelector('.paper .links').viewBox.baseVal.height
   const regions = Array.from(document.querySelectorAll('.regionCaption'), (el) => el.innerText)
   const nodes = Array.from(document.querySelectorAll('.paper .orb'), (el) => {
     const r = el.getBoundingClientRect()
     return {
       id: el.dataset.node || el.dataset.site,
       x: ((r.x - box.x) / box.width) * 1190,
-      y: ((r.y - box.y) / box.height) * 1232,
+      y: ((r.y - box.y) / box.height) * height,
     }
   })
   const faults = new Set()
   for (const a of nodes) {
-    if (a.x < -0.1 || a.y < -0.1 || a.x + 146 > 1190.1 || a.y + 56 > 1232.1)
+    if (a.x < -0.1 || a.y < -0.1 || a.x + 146 > 1190.1 || a.y + 56 > height + 0.1)
       faults.add(a.id + ' outside')
     for (const b of nodes)
       if (a !== b && Math.abs(a.x - b.x) < 152 && Math.abs(a.y - b.y) < 62)
@@ -37,7 +39,7 @@ const geometry = () => {
 export async function checkMap(page) {
   const got = await page.evaluate(geometry)
   assert.deepEqual(got.faults, [])
-  assert.equal(got.count, 53)
+  assert.equal(got.count, 53 + (process.argv.includes('--production') ? fieldBattles.length : 0))
   assert.deepEqual(got.regions, ['宁姆格福', '龙墓与盖利德', '湖之利耶尼亚'])
   assert.deepEqual(got.gates, ['altus-altus-beast', 'altus-dynasty', 'mimic-roots', 'radahn-dynasty'])
   assert.equal(await page.locator('.sideCaption').count(), 0)
