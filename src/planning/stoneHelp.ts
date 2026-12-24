@@ -1,4 +1,6 @@
-import { sites, type Site } from '../games/elden-ring/sources.ts'
+import { enemy } from './supplyReplay.ts'
+import { approach } from './approach.ts'
+import { sites, yieldCount, type Site } from '../games/elden-ring/sources.ts'
 import { engine } from '../games/elden-ring/progress.ts'
 import { atFight, type Shortage } from './ledger.ts'
 import { inspectPlan } from './plan.ts'
@@ -18,11 +20,29 @@ export function stoneOptions(v: View, a: Fight, weapon: string, gap: Shortage): 
   function offer(site: Site): Option {
     const id = site.id
     const blocked = (reason: string) => ({ site, reason })
+    let host = a.host
+    if (site.closes && state[site.closes] === true) {
+      if (!d.route.includes(site.closes)) return blocked('已错过 · 需在' + label(site.closes) + '前拾取')
+      host = site.closes
+    }
+    if (site.tier) {
+      const qty = yieldCount(
+        site,
+        p.excluded.filter((key) => key !== id),
+      )
+      if (!qty) return blocked('矿点已全部排除，请在材料来源中恢复')
+      site = { ...site, qty }
+    }
     if (id === a.source?.id) return blocked('本场战后才掉落')
     if (id !== 'iji' && now.collected.has(id))
       return blocked(site.trade != null ? '已经解锁' : '本场前已计入，不能重复拾取')
-    const gate = routeGates(id).find((k) => engine.value(state, k) !== true)
-    if (gate)
+    const parent = site.requires && !now.collected.has(site.requires) ? site.requires : undefined
+    const gates = [...routeGates(id), ...(parent ? routeGates(parent) : [])]
+    if (parent && (d.avoid || p.excluded.includes(parent) || a.source?.id === parent))
+      return blocked('需先击败' + enemy[parent] + '，请检查排除或战斗顺序')
+    const gate = gates.find((k) => engine.value(state, k) !== true)
+    const extra = gate ? approach(d, host, gates) : undefined
+    if (gate && !extra)
       return blocked(
         (d.excluded?.includes(gate) ? '已排除前置 · ' : '先完成 ') + label(gate) + '，再安排本场',
       )
@@ -39,10 +59,12 @@ export function stoneOptions(v: View, a: Fight, weapon: string, gap: Shortage): 
     }
     const sources = [...r.sources]
     if (gap.somber) sources[gap.tier - 1] = id === 'iji' ? 'shop' : 'field'
-    const gather = site.boss || id === 'iji' ? r.gather : { ...r.gather, [id]: a.host }
-    let next = configure(d, { preference, sources, gather })
+    const gather = site.boss || id === 'iji' ? r.gather : { ...r.gather, [id]: host }
+    let next = configure(extra?.next ?? d, { preference, sources, gather })
     if (site.boss) next = place(next, id, a.host)
-    const frame = atFight(inspectPlan(next), a.id)
+    if (parent && !r.pins[parent]) next = place(next, parent, host)
+    const trial = inspectPlan(next)
+    const frame = atFight(trial, a.id)
     const entry = frame?.weapons[weapon]
     const improved =
       entry &&
@@ -50,6 +72,8 @@ export function stoneOptions(v: View, a: Fight, weapon: string, gap: Shortage): 
         (entry.gap?.tier === gap.tier && entry.gap.need < gap.need))
     if (!improved) return blocked(excluded ? '已排除' : '单独加入无法补足本场，检查取材顺序与武器优先级')
     const action =
+      (extra ? '补前置并' : '') +
+      (host === a.host ? '' : label(host) + '前') +
       (excluded ? '恢复并' : '') +
       (extend ? '允许绕行并' : '') +
       (id === 'iji' ? '改向伊吉购买' : site.boss ? '加入取材战' : site.trade ? '安排交铃珠' : '安排拾取')
@@ -57,7 +81,15 @@ export function stoneOptions(v: View, a: Fight, weapon: string, gap: Shortage): 
       entry.actual > now.weapons[weapon].actual
         ? '可至 +' + entry.actual
         : '还缺 ' + entry.gap!.need + ' 块'
-    return { site, reason: excluded ? '已排除' : extend ? '需允许绕行' : '', action, next, effect }
+    const reason = [
+      parent ? '先安排战斗 · ' + enemy[parent] : '',
+      excluded ? '已排除' : '',
+      extend ? '需允许绕行' : '',
+      extra ? '先完成或提前 · ' + extra.path.map(label).join(' → ') : '',
+    ]
+      .filter(Boolean)
+      .join(' · ')
+    return { site, reason, action, next, effect }
   }
   const vendor = gap.somber ? (gap.tier <= 4 ? 'iji' : '') : 'bell' + Math.ceil(gap.tier / 2)
   return sites

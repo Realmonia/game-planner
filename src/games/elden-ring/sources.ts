@@ -22,9 +22,11 @@ export type Site = {
   trade?: number
   night?: boolean
   optional?: boolean
+  closes?: Key
+  manual?: boolean
 }
 
-// A bundled mine is one sweep. Partial or already consumed sweeps must be marked unavailable.
+// A deposit has one claim ID, even when the player skips part of the mine.
 export const sites: Site[] = [
   {
     id: 'bellum',
@@ -423,6 +425,179 @@ export const sites: Site[] = [
     qty: 1,
     optional: true,
   },
+
+  {
+    manual: true,
+    optional: true,
+    id: 'elleh-anvil',
+    name: '艾雷教堂 · 锻造台',
+    detail: '从漂流墓地出发往北，在商人旁的锻造台上拾取。',
+    place: 'start',
+    region: '宁姆格福',
+    tier: 1,
+    qty: 1,
+  },
+  {
+    manual: true,
+    optional: true,
+    id: 'siofra-entry',
+    name: '希芙拉河井底 · 石阶',
+    detail: '雾林下井，向前方建筑走，检查左侧台阶旁的遗体。',
+    place: 'siofra',
+    region: '地下',
+    tier: 2,
+    qty: 1,
+  },
+  {
+    manual: true,
+    optional: true,
+    id: 'crystal-floor',
+    name: '湖旁结晶洞窟 · 底层',
+    detail: '沿紫色结晶向下，检查洞底遗体。',
+    place: 'lake',
+    region: '湖区',
+    tier: 2,
+    qty: 1,
+  },
+  {
+    manual: true,
+    optional: true,
+    id: 'siofra-waterfall',
+    name: '希芙拉河井底 · 瀑布',
+    detail: '从井底沿水路到瀑布，检查台阶边的遗体。',
+    place: 'siofra',
+    region: '地下',
+    tier: 4,
+    qty: 1,
+  },
+  {
+    manual: true,
+    optional: true,
+    id: 'ravine-hut',
+    name: '谷底 · 水中小屋',
+    detail: '从湖区沿峡谷水道向北，在尽头的小屋内拾取。',
+    place: 'lake',
+    region: '湖区',
+    tier: 5,
+    qty: 1,
+  },
+  {
+    manual: true,
+    optional: true,
+    id: 'capital-east',
+    name: '王城东边城墙 · 庭院',
+    detail: '乘升降机后进入三岔建筑，折返至庭院检查遗体。灰城后不可用。',
+    place: 'city',
+    region: '王城罗德尔',
+    tier: 6,
+    gate: 'capital',
+    closes: 'maliketh',
+    qty: 1,
+  },
+  {
+    manual: true,
+    optional: true,
+    id: 'sewer-scarab',
+    name: '地底大道旁 · 管道粪金龟',
+    detail: '从罗德尔进入弃置恶兆的地底，沿通往恶兆之子蒙格的管道击杀粪金龟。',
+    place: 'city',
+    region: '王城罗德尔',
+    tier: 6,
+    somber: true,
+    gate: 'capital',
+    qty: 1,
+  },
+  {
+    manual: true,
+    optional: true,
+    id: 'dragon-tower',
+    name: '盖利德神授塔 · 爆炸粪金龟',
+    detail: '从龙墓西方往神授塔方向走，在塔前高地击杀粪金龟后躲开爆炸。',
+    place: 'dragon',
+    region: '龙墓',
+    tier: 8,
+    somber: true,
+    qty: 1,
+  },
+  {
+    manual: true,
+    optional: true,
+    id: 'dragon-chairs',
+    name: '盖利德神授塔 · 塔底椅群',
+    detail: '沿神授塔基部绕行，检查围成一圈的椅子旁的遗体。',
+    place: 'dragon',
+    region: '龙墓',
+    tier: 9,
+    somber: true,
+    qty: 1,
+  },
+  {
+    manual: true,
+    optional: true,
+    id: 'farum-start',
+    name: '逐渐崩毁的法姆·亚兹拉 · 落点',
+    detail: '大锅剧情后，检查落点前方的第一具遗体。',
+    place: 'farum',
+    region: '天空城',
+    tier: 8,
+    gate: 'forge',
+    qty: 1,
+  },
+
+  {
+    manual: true,
+    optional: true,
+    id: 'sewer-pipe',
+    name: '地底大道旁 · 龙虾池管口',
+    detail: '下到双龙虾区域，寻找西南侧管口内的粪金龟。',
+    place: 'city',
+    region: '王城罗德尔',
+    tier: 7,
+    somber: true,
+    gate: 'capital',
+    qty: 1,
+  },
+  {
+    manual: true,
+    optional: true,
+    id: 'yelough-ancient',
+    name: '耶罗亚尼斯坑道 · 深处',
+    detail: '击败老将尼奥，取齐两半秘密符节后从洛德前往雪原。到西南坑道下层洞室北角拾取。',
+    place: 'snow',
+    region: '化圣雪原',
+    tier: 9,
+    gate: 'rold',
+    requires: 'niall',
+    qty: 1,
+  },
+  {
+    manual: true,
+    optional: true,
+    id: 'halig-ancient',
+    name: '艾布雷菲尔 · 祈祷室外宝箱',
+    detail: '圣树骑士战后从祈祷室往外，跳到斜梁并沿梁向上，到小房间开箱。',
+    place: 'halig',
+    region: '米凯拉的圣树',
+    tier: 10,
+    gate: 'rold',
+    requires: 'tree-knight',
+    somber: true,
+    qty: 1,
+  },
+  {
+    manual: true,
+    optional: true,
+    id: 'mohg-ancient',
+    name: '王朝灵庙中段 · 宝箱',
+    detail: '走梵雷路线，抵达王朝灵庙中段，在通往蒙格的升降机前开箱。',
+    place: 'mohg',
+    region: '地下',
+    tier: 10,
+    gate: 'radahn',
+    requires: 'dynasty',
+    somber: true,
+    qty: 1,
+  },
   ...fieldBattles,
   ...tiers.map((t) => ({
     id: t.id,
@@ -438,4 +613,19 @@ export const sites: Site[] = [
 export const byId = new Map(sites.map((s) => [s.id, s]))
 export const prices = [200, 400, 600, 900, 1200, 1500, 2400, 3600]
 export const routes = { trap: '龙息废墟 · 传送陷阱', road: '瑟利亚西北 · 正门步入' }
-export const sourceIds = [...byId.keys(), ...Object.keys(routes)]
+// Ordinals are player-local pickup slots, not claims about surveyed coordinates.
+export const veins: Record<string, string[]> = Object.fromEntries(
+  [
+    'limgrave-tunnels',
+    'lucaria-yellow',
+    'sellia-yellow',
+    'altus-yellow',
+    'sealed-yellow',
+    'gael-yellow',
+  ].map((id) => [id, Array.from({ length: byId.get(id)!.qty! }, (_, i) => id + '#' + (i + 1))]),
+)
+export function yieldCount(site: Site, excluded: string[]) {
+  if (excluded.includes(site.id)) return 0
+  return veins[site.id]?.filter((id) => !excluded.includes(id)).length ?? site.qty ?? 0
+}
+export const sourceIds = [...byId.keys(), ...Object.keys(routes), ...Object.values(veins).flat()]

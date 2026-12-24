@@ -1,3 +1,5 @@
+import { approach } from './approach'
+import { label } from './model'
 import { access } from './charmAccess'
 import { allowedAt, place } from './arsenal'
 import { useState } from 'react'
@@ -128,8 +130,13 @@ function Accessories({ desk, a, info }: Info) {
         const rule = access[t.id],
           reason = info.frame?.blocks[t.id],
           parent = rule.battle
+        const detour =
+          on && rule.gate && reason && cfg.obtained?.[t.id] === '<' + a.id
+            ? approach(d, a.host, [rule.gate])
+            : undefined
         const canAdd =
           parent &&
+          cfg.obtained?.[t.id] === '<' + a.id &&
           !a.source &&
           !r.pins[parent] &&
           reason === '缺前置战斗' &&
@@ -158,6 +165,14 @@ function Accessories({ desk, a, info }: Info) {
               </small>
             )}
             {on && !reason && <small>{at === 'start' ? '起点持有' : rule.path}</small>}
+            {!!detour?.path.length && (
+              <>
+                <small>{detour.path.map(label).join(' → ')}</small>
+                <button onClick={() => desk.apply(detour.next, '已按取得时间补齐前置')}>
+                  补齐或提前上述步骤
+                </button>
+              </>
+            )}
             {on && canAdd && (
               <button
                 onClick={() => desk.apply(place(d, parent!, a.host), '已补前置战，请核对原取得时间')}

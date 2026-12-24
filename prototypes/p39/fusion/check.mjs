@@ -478,7 +478,7 @@ try {
         await close()
         await open('gear')
         await hit('lakeRot')
-        await press(aside.locator('.stoneSettings summary'))
+        await press(aside.locator('.stoneSettings > summary'))
         if (production) await click('起始库存')
         await click('失色石 7')
         assert.match(await node('morgott').innerText(), /\+4 \/ \+6/)

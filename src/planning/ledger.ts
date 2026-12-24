@@ -4,7 +4,7 @@ import { byId, isBattle, label, type View, type Key } from './model.ts'
 import { normalRecipe, normalName, schedule } from '../games/elden-ring/campaign.ts'
 import { type Stage, type StopEvent } from '../games/elden-ring/preparation.ts'
 import { tiers } from '../games/elden-ring/build.ts'
-import { sites } from '../games/elden-ring/sources.ts'
+import { sites, yieldCount } from '../games/elden-ring/sources.ts'
 import { engine } from '../games/elden-ring/progress.ts'
 import { enemy, sequence, settings, projections, type Encounter } from './supplyReplay.ts'
 import { rack, gripNeeds, usesBothHands, somber, allowedAt, type Session, type Arm } from './arsenal.ts'
@@ -84,7 +84,7 @@ export function replay(v: View) {
       if (seen.has(e.source)) return
       seen.add(e.source)
       const site = byId.get(e.source)
-      if (site?.tier) (site.somber ? rare : normal)[site.tier - 1] += site.qty!
+      if (site?.tier) (site.somber ? rare : normal)[site.tier - 1] += yieldCount(site, pref.excluded)
     }
     record(e.label, e.source, e.boss)
     if (e.label.startsWith('关卡前废墟')) heavy = true
@@ -158,6 +158,7 @@ export function replay(v: View) {
             for (const site of sites) {
               if (
                 site.tier !== tier + 1 ||
+                !yieldCount(site, pref.excluded) ||
                 site.boss ||
                 site.somber ||
                 site.mine ||
@@ -169,7 +170,7 @@ export function replay(v: View) {
                 continue
               if (site.gate && engine.value(state, site.gate) !== true) continue
               acquire({
-                label: site.name + ' · ' + material + ' ×' + site.qty,
+                label: site.name + ' · ' + material + ' ×' + yieldCount(site, pref.excluded),
                 source: site.id,
                 balance: 0,
                 delta: 0,
@@ -247,46 +248,59 @@ export function replay(v: View) {
         record(t.place + ' · ' + t.material + ' ×1', t.id)
       }
     }
-    if (r.flask.tunnel && !seen.has('limgrave-tunnels') && !pref.excluded.includes('limgrave-tunnels')) {
+    const tunnelCount = yieldCount(byId.get('limgrave-tunnels')!, pref.excluded)
+    if (
+      tunnelCount &&
+      r.flask.tunnel &&
+      !seen.has('limgrave-tunnels') &&
+      !pref.excluded.includes('limgrave-tunnels')
+    ) {
       acquire({
         source: 'limgrave-tunnels',
-        label: '宁姆格福坑道 · 普通石 [1] ×8',
+        label: '宁姆格福坑道 · 普通石 [1] ×' + tunnelCount,
         delta: 0,
         balance: 0,
       })
     }
     if (isBattle(k)) {
-      for (const [id, host] of Object.entries(r.gather ?? {})) {
-        if (host !== k || seen.has(id)) continue
-        const site = byId.get(id)!
-        if (
-          pref.excluded.includes(id) ||
-          (site.somber && site.tier && r.sources[site.tier - 1] !== 'field') ||
-          (site.gate && engine.value(v.history[index], site.gate) !== true) ||
-          (site.extended && !pref.extended) ||
-          (site.mine && ['road', 'trap'].every((x) => pref.excluded.includes(x)))
-        )
-          continue
-        if (site.mine && !seen.has('road') && !seen.has('trap')) {
-          const entry =
-            pref.excluded.includes('road') || (pref.path === 'trap' && !pref.excluded.includes('trap'))
-              ? 'trap'
-              : 'road'
-          acquire({
-            source: entry,
-            label: entry === 'trap' ? '龙息废墟 · 传送陷阱' : '瑟利亚西北 · 正门步入',
-            delta: 0,
-            balance: 0,
-          })
+      const gather = (after?: string) => {
+        for (const [id, host] of Object.entries(r.gather ?? {})) {
+          if (host !== k || seen.has(id)) continue
+          const site = byId.get(id)!
+          if (
+            (site.requires && !seen.has(site.requires)) ||
+            (after && site.requires !== after) ||
+            pref.excluded.includes(id) ||
+            (site.closes && v.history[index][site.closes] === true) ||
+            (site.tier && !yieldCount(site, pref.excluded)) ||
+            (site.somber && site.tier && r.sources[site.tier - 1] !== 'field') ||
+            (site.gate && engine.value(v.history[index], site.gate) !== true) ||
+            (site.extended && !pref.extended) ||
+            (site.mine && ['road', 'trap'].every((x) => pref.excluded.includes(x)))
+          )
+            continue
+          if (site.mine && !seen.has('road') && !seen.has('trap')) {
+            const entry =
+              pref.excluded.includes('road') || (pref.path === 'trap' && !pref.excluded.includes('trap'))
+                ? 'trap'
+                : 'road'
+            acquire({
+              source: entry,
+              label: entry === 'trap' ? '龙息废墟 · 传送陷阱' : '瑟利亚西北 · 正门步入',
+              delta: 0,
+              balance: 0,
+            })
+          }
+          const loot = site.tier
+            ? ' · ' +
+              (site.somber ? tiers[site.tier - 1].material : normalName(site.tier - 1)) +
+              ' ×' +
+              yieldCount(site, pref.excluded)
+            : ' · 圆桌交付'
+          acquire({ source: id, label: site.name + loot, delta: 0, balance: 0 })
         }
-        const loot = site.tier
-          ? ' · ' +
-            (site.somber ? tiers[site.tier - 1].material : normalName(site.tier - 1)) +
-            ' ×' +
-            site.qty
-          : ' · 圆桌交付'
-        acquire({ source: id, label: site.name + loot, delta: 0, balance: 0 })
       }
+      gather()
       const s = supply?.report.get(k)
       const pins = pinMap.get(k) ?? []
       const extra = pins.map((id) => {
@@ -343,6 +357,7 @@ export function replay(v: View) {
             })
           }
           acquire(e)
+          if (e.boss && e.source) gather(e.source)
           if (e.boss && e.source) pickup('>site/' + e.source, v.history[index], seen, record)
         }
         groups.set(k, temp)

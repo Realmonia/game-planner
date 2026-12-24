@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { paths, affinities, type Prep } from '../games/elden-ring/preparation'
-import { sites, routes } from '../games/elden-ring/sources'
+import { sites, routes, veins, byId, yieldCount } from '../games/elden-ring/sources'
 import { configure, rack } from './arsenal'
 import { label, toggle } from './model'
 import type { Desk } from './logic'
@@ -41,7 +41,10 @@ export function Options({
   const group = all.filter((s) => !area || s.region === area)
   const visible = group.filter(
     (s) =>
-      (mode === '全部' || (mode === '本场' ? used.has(s.id) : p.excluded.includes(s.id))) &&
+      (mode === '全部' ||
+        (mode === '本场'
+          ? used.has(s.id)
+          : p.excluded.includes(s.id) || veins[s.id]?.some((k) => p.excluded.includes(k)))) &&
       (s.name + s.region + s.detail + (s.tier ? '[' + s.tier + ']' : '')).includes(query.trim()),
   )
   return (
@@ -127,7 +130,11 @@ export function Options({
                   </button>
                   <button
                     onClick={() =>
-                      update({ excluded: p.excluded.filter((id) => !group.some((s) => s.id === id)) })
+                      update({
+                        excluded: p.excluded.filter(
+                          (id) => !group.some((s) => s.id === id || veins[s.id]?.includes(id)),
+                        ),
+                      })
                     }
                   >
                     恢复该区
@@ -141,6 +148,21 @@ export function Options({
                     update({ excluded: toggle(p.excluded, s.id) }),
                   )}
                   <small>{s.detail}</small>
+                  {veins[s.id] && (
+                    <details className="mineDetail">
+                      <summary>
+                        计划采集 {yieldCount(byId.get(s.id)!, p.excluded)} / {veins[s.id].length} 块
+                      </summary>
+                      <small>按自己的拾取顺序编号，取消已拿过或想跳过的矿点。整洞排除优先。</small>
+                      {veins[s.id].map((key, i) => (
+                        <div key={key}>
+                          {input('第 ' + (i + 1) + ' 块', !p.excluded.includes(key), () =>
+                            update({ excluded: toggle(p.excluded, key) }),
+                          )}
+                        </div>
+                      ))}
+                    </details>
+                  )}
                   {rack(d).gather?.[s.id] && (
                     <button
                       onClick={() => {

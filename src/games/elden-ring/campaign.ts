@@ -1,3 +1,4 @@
+import type { Id } from './world.ts'
 import { keys, steps, engine, type Key, type RecordState } from './progress.ts'
 
 // NG, solo, no rune bonuses. Only apply the reward on the transition to done.
@@ -43,7 +44,14 @@ export const normalRecipe = Array.from({ length: 25 }, (_, i) => ({
 export const veilFees = [360, 540, 720, 900, 1080, 1260, 1440, 1620, 1800, 2160]
 
 // An anchor is when the detour is planned. No automatic credit for past detours.
-export type Stop = { id: string; anchor: Key; place: string; kind: 'seeds' | 'tears'; qty: number }
+export type Stop = {
+  region?: Id
+  id: string
+  anchor: Key
+  place: string
+  kind: 'seeds' | 'tears'
+  qty: number
+}
 function seed(id: string, anchor: Key, place: string, qty = 1): Stop {
   return { id, anchor, place, qty, kind: 'seeds' }
 }
@@ -51,7 +59,7 @@ function tear(id: string, anchor: Key, place: string): Stop {
   return { id, anchor, place, qty: 1, kind: 'tears' }
 }
 export const pickupName = (s: Stop) => (s.kind === 'seeds' ? '黄金种子' : '圣杯露滴') + ' ×' + s.qty
-export const stops = [
+export const stops: Stop[] = [
   seed('haight', 'left', '海德要塞外'),
   tear('third', 'left', '玛莉卡第三教堂'),
   seed('manor', 'loretta', '卡利亚城寨上部'),
@@ -67,6 +75,31 @@ export const stops = [
   seed('forbidden', 'rold', '禁域'),
   tear('first', 'rold', '玛莉卡第一教堂'),
   tear('repose', 'rold', '安歇教堂'),
+  seed('stormgate', 'left', '风暴关卡上坡主路'),
+  { ...seed('morne-road', 'left', '摩恩城城墙前方 · 南侧道路'), region: 'weep' },
+  { ...seed('woods', 'left', '信仰者森林 · 西北石桥尽头'), region: 'siofra' },
+  seed('ravine', 'academyKey', '谷底 · 水道尽头小屋前'),
+  { ...seed('sanctum', 'right', '野兽神殿 · 南侧道路'), region: 'dragon' },
+  { ...seed('caelid-road', 'right', '盖利德大道南方'), region: 'caelid' },
+  { ...seed('sellia-stairs', 'right', '瑟利亚镇 · 长阶平台'), region: 'caelid' },
+  seed('hill', 'altus', '近黄金树的山丘'),
+  { ...seed('seethewater', 'altus', '沸滚河 · 往格密尔山的河道'), region: 'gelmir' },
+  seed('windmill', 'altus', '风车村南侧'),
+  seed('minor-altus', 'altus', '亚坛小黄金树西北方'),
+  seed('outer-north', 'altus', '城外幻影树东北方 · 第二棵树', 2),
+  { ...seed('iniquity', 'altus', '移送罪人之路 · 从第九休息站绕过坠星兽'), region: 'gelmir' },
+  { ...seed('shack', 'altus', '风暴山丘破屋 · 罗德莉卡离开后回访，已领过则跳过'), region: 'start' },
+  seed('valley', 'rold', '古遗迹降雪谷东北方'),
+  seed('forge-foot', 'rold', '火焰大锅下方北侧'),
+  { ...seed('eternal', 'doll', '诺克史黛拉 · 西侧升降机下方'), region: 'nokstella' },
+  seed('temple-lift', 'duo', '龙教堂升降机 · 需两把石剑钥匙'),
+  seed('temple-roof', 'duo', '龙教堂屋顶 · 东南方向'),
+  { ...tear('pilgrimage', 'left', '巡礼教堂'), region: 'weep' },
+  { ...tear('fourth', 'left', '玛莉卡第四教堂'), region: 'weep' },
+  { ...tear('callu', 'left', '卡尔洗礼教堂'), region: 'weep' },
+  { ...tear('plague', 'right', '腐败病教堂 · 从龙墓沿山路下行'), region: 'caelid' },
+  { ...tear('inhibition', 'academyKey', '镇静教堂'), region: 'lake' },
+  tear('stormcaller', 'altus', '唤雷教堂'),
 ]
 export type Campaign = {
   side: 'none' | 'veil' | 'uchi'
