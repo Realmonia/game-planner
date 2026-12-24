@@ -1,15 +1,15 @@
 {
   "name": "game-planner-elden-ring",
   "private": true,
-  "version": "0.2.0-alpha.2",
+  "version": "0.2.0-beta.1",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "data:check": "node scripts/check-data.mjs && node scripts/coverage.mjs",
     "coverage:write": "node scripts/coverage.mjs --write",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build && node scripts/observe.mjs",
     "test": "node --test docs/p0/probe.test.mjs tests/*.test.mjs",
-    "check:ui": "node tests/browser.mjs && npm run check:workspace",
+    "check:ui": "node tests/observe-browser.mjs && node tests/browser.mjs && npm run check:workspace",
     "check:workspace": "node prototypes/p39/fusion/check.mjs --production && node tests/workspace-browser.mjs && node tests/journey-browser.mjs"
   },
   "dependencies": {
@@ -25,5 +25,6 @@
     "typescript": "^5.9.3",
     "vite": "^7",
     "vite-plugin-singlefile": "^2.3.0"
-  }
+  },
+  "license": "MIT"
 }

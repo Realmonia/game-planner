@@ -6,7 +6,7 @@
 
 玩家选择目标，规划器解释前置条件、替代路线和可能错过的奖励。可编辑、保存、复制周目方案，用 JSON 文件分享。实玩进度单独确认。
 
-**当前主线为 [P4 剧情与结局](docs/roadmap.md#p4-status)。** [P3.9 规划网](docs/roadmap.md#p39)已正式接入。已收录 28 个地点、33 条连接、44 个进度节点和 54 条资源来源，含 9 场取材战。图中位置只表示逻辑关系。详见[本体数据范围和缺项](docs/p4/data.md)、[P3 装备与资源](docs/roadmap.md#p3-status)和 [P2 自主规划](docs/roadmap.md#p2-status)。
+**当前为 P3 预发布版。** [版本日志](CHANGELOG.md) · [参与贡献](CONTRIBUTING.md) · [如何记录一条实测](docs/p3/verification.md#怎样对照实机)。已收录 28 个地点、33 条连接、44 个进度节点、[131 条来源](docs/p3/coverage.md)，包含 72 场可单独安排的战斗，另有 40 处圣杯补给。当前均为参考资料，未做实机版本认证。图中位置只表示逻辑关系。详见[本体数据范围和缺项](docs/p4/data.md)、[P3 装备与资源](docs/roadmap.md#p3-status)和 [P2 自主规划](docs/roadmap.md#p2-status)。
 
 ## 运行
 
@@ -21,7 +21,7 @@ npm ci
 npm run dev
 ```
 
-- `npm run build` 检查类型并生成可单独复制的 HTML，运行时依赖声明随构建内嵌。
+- `npm run build` 检查类型并生成可单独复制的 HTML，运行时依赖声明随构建内嵌。主程序为 `dist/index.html`，离线记录工具为 `dist/observe.html`。
 - `npm test` 运行 P0 规则探针、模型与文档测试。
 - `npm run data:check` 检查正式数据的引用和数量。
 - `npm run check:ui` 在构建后用本机 Chrome 离线检查交互、连线和窄屏，截图写入 `.test-output/`。可设置环境变量 `TEST_CHANNEL=msedge` 改用 Edge。
