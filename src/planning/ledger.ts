@@ -1,13 +1,21 @@
+import { inspectOutfit, armId, equipment } from '../games/elden-ring/equipment.ts'
 import { createPickupLog, pouchLimit } from './charmAccess.ts'
-import { attributes, weaponStats as stats, panelIndex } from './attributes.ts'
+import { attributes, charms, weaponStats as stats, panelIndex } from './attributes.ts'
 import { byId, isBattle, label, type View, type Key } from './model.ts'
 import { normalRecipe, normalName, schedule } from '../games/elden-ring/campaign.ts'
 import { type Stage, type StopEvent } from '../games/elden-ring/preparation.ts'
 import { tiers } from '../games/elden-ring/build.ts'
-import { sites, yieldCount } from '../games/elden-ring/sources.ts'
+import { sites, yieldCount, ijiStock } from '../games/elden-ring/sources.ts'
 import { engine } from '../games/elden-ring/progress.ts'
 import { enemy, sequence, settings, projections, type Encounter } from './supplyReplay.ts'
 import { rack, gripNeeds, usesBothHands, somber, allowedAt, type Session, type Arm } from './arsenal.ts'
+
+const charmWeights = new Map(
+  charms.map(({ id, name }) => [
+    id,
+    equipment.find((t) => t.kind === 'charm' && t.name === name)?.kg ?? 0,
+  ]),
+)
 
 export type Shortage = { tier: number; somber: boolean; need: number; name: string }
 type Result = { owned: boolean; actual: number; issues: string[]; gap?: Shortage; before: number }
@@ -19,6 +27,8 @@ type Frame = ReturnType<typeof attributes> & {
   events: StopEvent[]
   stones: number[]
   rare: number[]
+  outfit?: ReturnType<typeof inspectOutfit>
+  ijiRemaining: number[]
   flask: ReturnType<typeof schedule>[number]['flask']
 }
 type Replay = {
@@ -54,9 +64,10 @@ export function replay(v: View) {
   const { d, supply } = v,
     r = rack(d),
     pref = d.prep ?? r.preference
+  const remaining: number[] = [...ijiStock]
   const normal = [...r.normal],
     rare = [...r.stock]
-  const hero = (d as Session).hero
+  const { hero, outfit } = d as Session
   let base = [pref.level, ...pref.stats, ...(hero?.values?.slice(4) ?? Array(5).fill(null))]
   let heavy = false
   const seen = new Set<string>(),
@@ -84,10 +95,24 @@ export function replay(v: View) {
       if (seen.has(e.source)) return
       seen.add(e.source)
       const site = byId.get(e.source)
+      if (site?.somberDrop) rare[site.somberDrop - 1]++
       if (site?.tier) (site.somber ? rare : normal)[site.tier - 1] += yieldCount(site, pref.excluded)
     }
     record(e.label, e.source, e.boss)
     if (e.label.startsWith('关卡前废墟')) heavy = true
+  }
+  function enterSellia() {
+    if (seen.has('road') || seen.has('trap')) return
+    const entry =
+      pref.excluded.includes('road') || (pref.path === 'trap' && !pref.excluded.includes('trap'))
+        ? 'trap'
+        : 'road'
+    acquire({
+      source: entry,
+      label: entry === 'trap' ? '龙息废墟 · 传送陷阱' : '瑟利亚西北 · 正门步入',
+      delta: 0,
+      balance: 0,
+    })
   }
   const recipe = (w: Arm, n: number) =>
     somber(w) ? { tier: n, count: 1 } : { tier: Math.floor(n / 3), count: normalRecipe[n].amount }
@@ -109,23 +134,46 @@ export function replay(v: View) {
     if (
       enia &&
       !eniaVisited &&
-      Object.values(hero?.accessories ?? {}).some((kit) => kit.ids.length >= 2)
+      (Object.values(hero?.accessories ?? {}).some((kit) => kit.ids.length >= 2) ||
+        Object.keys(outfit?.parts ?? {}).filter((slot) => slot.startsWith('charm')).length >= 2)
     ) {
       record('圆桌厅堂 · 向恩雅领取护符皮袋', 'pouch/enia')
       eniaVisited = true
     }
     const panel = attributes(hero, id, base, completed, limit, pickup('<' + id, state, seen, record))
     base = panel.base
+    const gear =
+      outfit &&
+      inspectOutfit(outfit, panel.values, {
+        state,
+        seen,
+        limit,
+        manual: hero?.accessories?.[id] != null,
+        manualWeight: panel.kit.ids.reduce((weight, key) => weight + (charmWeights.get(key) ?? 0), 0),
+        both: r.list
+          .filter((w) => usesBothHands(w, pref))
+          .map((w) => Object.values(outfit.parts).find((x) => armId(x) === w.id) ?? ''),
+      })
+    if (gear && outfit?.by === id) {
+      panel.values = gear.values
+      panel.unavailable.push(...gear.warnings)
+    }
+
     const row = r.goals[id] ?? {}
     const weapons: Record<string, Result> = {}
     for (const w of r.list) {
       const name = w.name,
         isRare = somber(w)
-      const owned = w.catalyst
-        ? w.at === 'start' || w.at === '<' + id || (!!w.at && completed.has(w.at.slice(1)))
-        : w.custom ||
-          w.id === 'uchi' ||
-          (w.id === 'glaive' ? seen.has('bellum') : engine.value(state, w.id as Key) === true)
+      const chosen = gear?.entries.find((e) => armId(e.item.id) === w.id)
+      const owned = chosen
+        ? !chosen.missing
+        : w.id.startsWith('gear-')
+          ? false
+          : w.catalyst
+            ? w.at === 'start' || w.at === '<' + id || (!!w.at && completed.has(w.at.slice(1)))
+            : w.custom ||
+              w.id === 'uchi' ||
+              (w.id === 'glaive' ? seen.has('bellum') : engine.value(state, w.id as Key) === true)
       let level = levels[w.id] ?? 0
       const before = level,
         target = row[w.id]
@@ -179,8 +227,10 @@ export function replay(v: View) {
             }
           }
           const short = Math.max(0, count - stock[tier])
+          const unlimited = isRare && tier < 9 && seen.has('somber-bell-' + (Math.floor(tier / 2) + 1))
           const canBuy = isRare
-            ? tier < 4 && r.sources[tier] === 'shop' && !pref.excluded.includes('iji')
+            ? unlimited ||
+              (remaining[tier] >= short && r.sources[tier] === 'shop' && !pref.excluded.includes('iji'))
             : tier < 8 && seen.has('bell' + (Math.floor(tier / 2) + 1))
           if (short && !canBuy) {
             let need = short
@@ -197,15 +247,17 @@ export function replay(v: View) {
             let message = source
               ? '升到 +' + (level + 1) + ' 还缺 ' + short + ' 块' + material
               : material + ' 缺 ' + short + ' 块'
+            if (isRare && remaining[tier] === 0) message += ' · 伊吉本档已售罄'
             if (others.length) message += ' · 已用于' + others.join('、')
             if (!isRare && tier === 6 && !state.duo && !source) message += ' · 商店需先击败神皮双人组'
             issues.push(message)
             break
           }
           if (short) {
-            if (isRare && !seen.has('iji'))
+            if (isRare && !unlimited) remaining[tier] -= short
+            if (isRare && !unlimited && !seen.has('iji'))
               acquire({ source: 'iji', label: byId.get('iji')!.name, delta: 0, balance: 0 })
-            record((isRare ? '伊吉' : '孪生老妪') + ' · 购入' + material + ' ×' + short)
+            record((isRare && !unlimited ? '伊吉' : '孪生老妪') + ' · 购入' + material + ' ×' + short)
             stock[tier] += short
           }
           stock[tier] -= count
@@ -219,6 +271,7 @@ export function replay(v: View) {
     }
     const frame = {
       ...panel,
+      outfit: gear,
       after: [] as StopEvent[],
       collected: new Set(seen),
       heavy,
@@ -226,6 +279,7 @@ export function replay(v: View) {
       events: [...log],
       stones: [...normal],
       rare: [...rare],
+      ijiRemaining: [...remaining],
       flask: flask[index].flask,
     }
     frames.set(id, frame)
@@ -269,28 +323,21 @@ export function replay(v: View) {
           const site = byId.get(id)!
           if (
             (site.requires && !seen.has(site.requires)) ||
+            (id === 'ancient-21' &&
+              outfit &&
+              Object.values(outfit.parts).includes('200004E2') &&
+              !outfit.owned.includes('200004E2')) ||
             (after && site.requires !== after) ||
             pref.excluded.includes(id) ||
             (site.closes && v.history[index][site.closes] === true) ||
             (site.tier && !yieldCount(site, pref.excluded)) ||
-            (site.somber && site.tier && r.sources[site.tier - 1] !== 'field') ||
+            (site.somber && site.tier && r.sources[site.tier - 1] === 'stock') ||
             (site.gate && engine.value(v.history[index], site.gate) !== true) ||
             (site.extended && !pref.extended) ||
             (site.mine && ['road', 'trap'].every((x) => pref.excluded.includes(x)))
           )
             continue
-          if (site.mine && !seen.has('road') && !seen.has('trap')) {
-            const entry =
-              pref.excluded.includes('road') || (pref.path === 'trap' && !pref.excluded.includes('trap'))
-                ? 'trap'
-                : 'road'
-            acquire({
-              source: entry,
-              label: entry === 'trap' ? '龙息废墟 · 传送陷阱' : '瑟利亚西北 · 正门步入',
-              delta: 0,
-              balance: 0,
-            })
-          }
+          if (site.mine) enterSellia()
           const loot = site.tier
             ? ' · ' +
               (site.somber ? tiers[site.tier - 1].material : normalName(site.tier - 1)) +
@@ -341,6 +388,7 @@ export function replay(v: View) {
               error = '需先击败' + enemy[parent] + '再安排' + enemy[id]
               continue
             }
+            if (byId.get(id)?.mine) enterSellia()
             const snap = resolve(index, 'site/' + id, id)
             const glaive = snap.weapons.glaive
             rows.push({

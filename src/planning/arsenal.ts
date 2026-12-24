@@ -1,3 +1,4 @@
+import type { Outfit } from '../games/elden-ring/equipment.ts'
 import type { StoredDraft } from '../storage/plans.ts'
 import type { Profile } from './readiness.ts'
 import type { Settings } from './supplyReplay.ts'
@@ -51,7 +52,13 @@ export type Rack = {
   preference: Prep
   charm?: Key
 }
-export type Session = Sheet & { rack?: Rack; hero?: Profile; support?: Settings }
+export type Session = Sheet & {
+  outfit?: Outfit
+  autoGear?: Record<string, Key>
+  rack?: Rack
+  hero?: Profile
+  support?: Settings
+}
 export function rack(d: Session): Rack {
   if (!d.rack) throw Error('缺少周目武器清单')
   return d.rack
@@ -114,7 +121,15 @@ export function forStorage(d: Session, stars: Key[]): StoredDraft {
     excluded,
     avoid,
     blade,
-    workspace: { ending: d.ending, stars, rack: { ...r, preference: settings }, hero, support },
+    workspace: {
+      outfit: d.outfit,
+      autoGear: d.autoGear,
+      ending: d.ending,
+      stars,
+      rack: { ...r, preference: settings },
+      hero,
+      support,
+    },
   }
 }
 // Legacy format 5 stored casting tools alongside spells. Only the spell is required per fight.
@@ -148,7 +163,15 @@ export function setup(input: Sheet & StoredDraft, example = ''): Session {
   if (workspace) {
     const { rack: r, hero, support } = workspace
     const preference = { ...newPrep(r.preference.weapon), ...r.preference }
-    return importLoadout({ ...d, ending: workspace.ending, hero, support, rack: { ...r, preference } })
+    return importLoadout({
+      ...d,
+      outfit: workspace.outfit,
+      autoGear: workspace.autoGear,
+      ending: workspace.ending,
+      hero,
+      support,
+      rack: { ...r, preference },
+    })
   }
   const b = d.build,
     preset = b?.campaign,

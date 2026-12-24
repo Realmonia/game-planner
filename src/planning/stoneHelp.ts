@@ -25,13 +25,17 @@ export function stoneOptions(v: View, a: Fight, weapon: string, gap: Shortage): 
       if (!d.route.includes(site.closes)) return blocked('已错过 · 需在' + label(site.closes) + '前拾取')
       host = site.closes
     }
+    if (id === 'iji' && now.ijiRemaining[gap.tier - 1] === 0) return blocked('伊吉本档已售罄')
     if (site.tier) {
       const qty = yieldCount(
         site,
         p.excluded.filter((key) => key !== id),
       )
       if (!qty) return blocked('矿点已全部排除，请在材料来源中恢复')
-      site = { ...site, qty }
+      site =
+        gap.somber && site.somberDrop
+          ? { ...site, tier: site.somberDrop, somber: true, qty: 1 }
+          : { ...site, qty }
     }
     if (id === a.source?.id) return blocked('本场战后才掉落')
     if (id !== 'iji' && now.collected.has(id))
@@ -58,7 +62,10 @@ export function stoneOptions(v: View, a: Fight, weapon: string, gap: Shortage): 
       extended: p.extended || extend,
     }
     const sources = [...r.sources]
-    if (gap.somber) sources[gap.tier - 1] = id === 'iji' ? 'shop' : 'field'
+    // A pickup can supplement a sold-out shop without cancelling earlier purchases.
+    if (id === 'iji') sources[gap.tier - 1] = 'shop'
+    else if (gap.somber && !site.boss && sources[gap.tier - 1] === 'stock')
+      sources[gap.tier - 1] = 'field'
     const gather = site.boss || id === 'iji' ? r.gather : { ...r.gather, [id]: host }
     let next = configure(extra?.next ?? d, { preference, sources, gather })
     if (site.boss) next = place(next, id, a.host)
@@ -72,6 +79,7 @@ export function stoneOptions(v: View, a: Fight, weapon: string, gap: Shortage): 
         (entry.gap?.tier === gap.tier && entry.gap.need < gap.need))
     if (!improved) return blocked(excluded ? '已排除' : '单独加入无法补足本场，检查取材顺序与武器优先级')
     const action =
+      (site.conditional ? '确认条件并' : '') +
       (extra ? '补前置并' : '') +
       (host === a.host ? '' : label(host) + '前') +
       (excluded ? '恢复并' : '') +
@@ -82,6 +90,7 @@ export function stoneOptions(v: View, a: Fight, weapon: string, gap: Shortage): 
         ? '可至 +' + entry.actual
         : '还缺 ' + entry.gap!.need + ' 块'
     const reason = [
+      site.conditional ? '仅在确认满足说明中的额外条件后安排' : '',
       parent ? '先安排战斗 · ' + enemy[parent] : '',
       excluded ? '已排除' : '',
       extend ? '需允许绕行' : '',
@@ -93,7 +102,13 @@ export function stoneOptions(v: View, a: Fight, weapon: string, gap: Shortage): 
   }
   const vendor = gap.somber ? (gap.tier <= 4 ? 'iji' : '') : 'bell' + Math.ceil(gap.tier / 2)
   return sites
-    .filter((s) => s.id === vendor || (!!s.somber === gap.somber && s.tier === gap.tier))
+    .filter(
+      (s) =>
+        s.id === vendor ||
+        (gap.somber && gap.tier <= 9 && s.id === 'somber-bell-' + Math.ceil(gap.tier / 2)) ||
+        (gap.somber && s.somberDrop === gap.tier) ||
+        (!!s.somber === gap.somber && s.tier === gap.tier),
+    )
     .map(offer)
     .sort((a, b) => Number(!!b.next) - Number(!!a.next))
 }

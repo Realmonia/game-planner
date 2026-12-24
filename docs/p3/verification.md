@@ -4,17 +4,39 @@
 
 ## 范围和证据
 
-目前只做了公开资料交叉检查和离线模拟。实机观测为 **0 条**。文件保留 `patch=unverified`。准备校验的条件为本体、首周目、单人、无额外卢恩倍率。以[官方 1.16.1 公告](https://en.bandainamcoent.eu/elden-ring/news/elden-ring-patch-notes-version-1161)作为一个可选对照版本。公告分别给出 App 和 Regulation 版本，不能据此推定玩家的安装版本，也不能证明下表数值与该版本一致。
+本轮以可追溯的公开资料核对本体战前规划。见[170 项数值和三处矿点分歧](network.md)。其中 79 项可用固定提交重复比对，其余按攻略、清单和规则人工查对。308 个参考字段还包括 25 个内部编号和 113 个历史经济字段，正式回放已移除卢恩。附加实机观测为 **0 条**，保留 `patch=unverified`。对照游戏仅在补证或声明具体版本时需要。
+
+## 数据源如何取舍
+
+| 资料 | 用途 | 不能据此判定 |
+| --- | --- | --- |
+| [Thomas Clark 的武器表](https://github.com/ThomasJClark/elden-ring-weapon-calculator/blob/3539d87e446f3b9d5b94157f8a2023e28ffea7d2/public/regulation-vanilla-v1.17.js) | 固定到标注为 1.17 的数据。逐名核对四把武器的 11 个持握字段，打刀无智力要求按 0 处理 | 玩家安装版本、持握方式和临时属性增益 |
+| [Roundtable Hold 清单](https://github.com/RoundtableHold/roundtablehold.github.io/tree/94e3d6db37b51db0b68665dda45b8f3d88d6c52b/data/checklists) | 解析七件护符的加成。将 30 条黄金种子映射到 28 处地点，另查 12 处圣杯露滴、21 处古龙岩和三条护符皮袋记录 | 清单行的地点配对由人工审阅，核对器检查行是否存在和数量。三条皮袋记录只对照名称，不算进 79 项。清单不能验证任务顺序或进场前可用性 |
+| [Eldenpedia](https://eldenring.wiki.gg/wiki/Iji)、[Neoseeker](https://www.neoseeker.com/elden-ring/Bosses/Fallingstar_Beast) 及分区攻略 | 交叉检查伊吉限购、战后掉落和位置。遇到不同数量先区分整洞、矿脉和单点 | 页面会更新，同源转载不增加可信度。[Fextralife](https://eldenring.wiki.fextralife.com/Elden_Ring_Wiki) 和 [Fandom](https://eldenring.fandom.com/wiki/Elden_Ring_Wiki) 本次未取得可复核正文，未作数值依据 |
+| [万代南梦宫补丁说明](https://en.bandainamcoent.eu/elden-ring/news/elden-ring-patch-notes-version-1172) | 区分 App 和 Regulation。例如 App 1.17.2 对应 Regulation 1.17.3 | 无法从公告推断 1.17 武器表已适配该组合，或当前玩家正在用该版本 |
+
+[武器计算器的包声明](https://github.com/ThomasJClark/elden-ring-weapon-calculator/blob/3539d87e446f3b9d5b94157f8a2023e28ffea7d2/package.json)和 [Roundtable Hold 的许可](https://github.com/RoundtableHold/roundtablehold.github.io/blob/94e3d6db37b51db0b68665dda45b8f3d88d6c52b/LICENSE)分别标注 MIT 和 GPL-3.0。这里仅保留核对所需的数值、条目标识和链接。未引入上游代码、整表或图片。项目的 MIT 许可不替代各来源的条款。
+
+## 如何复核
+
+1. 运行 `npm run data:web`。脚本只向 GitHub 请求两份指定提交的五个文件，按 JSON 和清单文本读取，不执行下载内容，不写入游戏或本地计划。上游字段变化、缺行、重复 ID、数值不符或网络异常均须人工检查。
+2. 人工逐条核对 [映射表](evidence.mjs) 的地点、数量、普通与失色档位及来源范围。数量冲突保留双方出处与采用理由。更新固定提交时也要重新检查清单 ID 和地点的对应关系。
+3. 变更后运行 `npm run evidence:write`、`npm run coverage:write` 和 `npm run data:check`，检查生成差异并补充正反例。离线检查只将规划器和本仓库的核验记录比较，不访问网站。
+4. 若要解决冲突，可按下方方法补充游戏内读数。用实测标注单独的地点和版本，不能将首次比对通过推广为全部路线已验证。
+
+## 补充资料与历史试算
+
+下表保留内部编号、早期卢恩试算和补给上限的出处。当前战前数值以[逐项网络清单](network.md)为准。
 
 | 核验项 | 当前建模 | 资料及限制 |
 | --- | --- | --- |
 | 武器与护符 | 暗月大剑 3090000，名刀月隐 9060000，打刀 9000000，魔力对蝎 0x200007D0 | [物品 ID 对照](https://github.com/veeenu/eldenring-practice-tool/blob/main/xtask/src/codegen/item_ids.yml)使用含物品类别的编号，与单张参数表的行号分开。标识只供交叉检查 |
 | 材料 | 种子 0x4000271A，露滴 0x40002724。普通石 [1–8] 从 0x40002774 起，末档 0x4000279C。失色 [1–8] 从 0x400027B0 起，**[9] 为 0x400027D8**，古龙岩失色为 0x400027B8 | 同上。最后两档不能顺推编号。共检查 25 个不同标识，未使用外部程序操作游戏 |
 | 单手面板和逐级强化费 | 按力气、灵巧、智力排列。暗月大剑 16/11/38，月隐 12/18/23，打刀 11/15/无智力门槛。各自升满预估 18,810、11,880、26,350 卢恩 | [暗月大剑](https://rankedboost.com/elden-ring/dark-moon-greatsword/)、[月隐](https://rankedboost.com/elden-ring/moonveil/)、[打刀](https://rankedboost.com/elden-ring/uchigatana/)、[属性对照](https://mobalytics.gg/gamebase/guides/elden-ring-best-weapons)。强化费用依赖同一数据站，优先实测 |
-| 配方和商店 | 普通每档 2、4、6 块，+25 另用 1 块。失色各 1 块。伊吉前四档单价 2,000、3,000、4,000、6,000 | [普通石配方](https://eldenring.wiki.gg/wiki/Smithing_Stones)、[伊吉库存](https://primagames.com/tips/where-to-find-smithing-master-iji-the-war-counselor-in-elden-ring)。默认可交易且有货，两件武器每档合计至多买 2 块。没有模拟伊吉状态变化或先前购买记录 |
+| 配方和商店 | 普通每档 2、4、6 块，+25 另用 1 块。失色各 1 块。伊吉前四档单价 2,000、3,000、4,000、6,000 | [普通石配方](https://eldenring.wiki.gg/wiki/Smithing_Stones)、[伊吉库存](https://primagames.com/tips/where-to-find-smithing-master-iji-the-war-counselor-in-elden-ring)。正式规划按伊吉可交易估算，前两档不限量，第三、四档各限购 3 块。开局前的购买历史和 NPC 状态变化未知 |
 | 武器与矿点 | 盖尔坑道熔岩土龙掉落月隐，首周目计 7,500。打刀假设起点已有。宁姆格福坑道可选 8 块锻造石 [1] | [月隐](https://www.gameskinny.com/tips/elden-ring-where-to-find-the-moonveil-katana-location/)、[打刀初始持有](https://eldenring.wiki.gg/wiki/Uchigatana)、[坑道矿点](https://www.gamepur.com/guides/elden-ring-all-smithing-stone-locations-in-limgrave-tunnels)。失色取材位置见[强化样例](../build.md) |
 | 首周目基础卢恩 | 覆盖规划网标为 Boss 的 17 个节点。组合战按一次结算。灾厄影子、杂兵、卖出物品等未计入 | [卢恩表](https://eldenring.wiki.gg/wiki/Runes)、[Boss 对照](https://www.eldenringcompass.com/bosses)。基甸有冲突，见下文 |
-| 圣杯 | 初始 4 次，每两次升级增加 1 颗费用，共需 30 颗到 14 次。露滴逐级升到 +12 | [次数与费用](https://eldenring.wiki.gg/wiki/Flask_of_Cerulean_Tears)、[露滴](https://eldenring.wiki.gg/wiki/Sacred_Tear)、[种子点位](https://www.powerpyx.com/elden-ring-all-golden-seed-locations/)、[露滴点位](https://www.powerpyx.com/elden-ring-all-sacred-tear-locations/)。只选取 15 处绕行，未覆盖全图，不含敌人随机掉落 |
+| 圣杯 | 初始 4 次，每两次升级增加 1 颗费用，共需 30 颗到 14 次。露滴逐级升到 +12 | [次数与费用](https://eldenring.wiki.gg/wiki/Flask_of_Cerulean_Tears)、[露滴](https://eldenring.wiki.gg/wiki/Sacred_Tear)、[种子点位](https://www.powerpyx.com/elden-ring-all-golden-seed-locations/)、[露滴点位](https://www.powerpyx.com/elden-ring-all-sacred-tear-locations/)。收录 40 处绕行，未覆盖全图，不含敌人随机掉落 |
 
 ## 战前路线参考值
 
@@ -31,9 +53,9 @@
 | 桂奥尔 | [Millenium](https://www.millenium.org/guide/389180.html)和[龙墓攻略](https://tarnishedtraveler.com/elden-ring-caelid-guide-part-3-into-the-dragonbarrow/)涉及本体和小龙的不同口径。暂只收本体 50,000，排除增益、小龙和重复结算。需分开观察每次到账 |
 | 红狼前冲 +21 | 核对[火山官邸](https://eip.gg/elden-ring/guides/volcano-manor-walkthrough/)、[深根](https://www.neoseeker.com/elden-ring/walkthrough/Deeproot_Depths)、[蒙格温王朝](https://www.gamerguides.com/elden-ring/database/locations/mohgwyn-palace/mohgwyn-palace)和[梵雷的线下路线](https://eldenring.wiki.gg/wiki/White_Mask_Varr%C3%A9)。王朝、深根仅在允许长线时纳入。道具位置、NPC 存活、离线入侵及战后可达性须逐项验证 |
 
-先复现[短样例](../../examples/glaive-checkpoints.json)，保留每一档强化前后的面板和卢恩差额。另开周目排除白龙，单独记录龙墓桥与亚坛战斗。对照[长样例](../../examples/glaive-journey.json)前先确认没有提前领过矿点或杀过同一敌人。不要将两份样例的模拟输出填入观测表。
+如需追查历史卢恩试算，可先复现[短样例](../../examples/glaive-checkpoints.json)，保留每一档强化前后的面板和卢恩差额。另开周目排除白龙，单独记录龙墓桥与亚坛战斗。对照[长样例](../../examples/glaive-journey.json)前先确认没有提前领过矿点或杀过同一敌人。不要将两份样例的模拟输出填入观测表。
 
-## 已发现的分歧
+## 历史卢恩参考值的分歧
 
 [卢恩汇总表](https://eldenring.wiki.gg/wiki/Runes)列出基甸 180,000。[Prima Games](https://primagames.com/gaming/elden-ring-how-to-beat-sir-gideon-ofnir-the-all-knowing) 与 [EIP Gaming](https://eip.gg/elden-ring/guides/how-to-beat-sir-gideon-ofnir-the-all-knowing/) 的单场攻略均列 150,000。样例暂用后者，差额 30,000 不影响更早的蒙葛特战前检查。实测时优先排除增益、多人和周目差异。现阶段没有实机数据，不能把这个差异写成特定补丁改动。
 
@@ -55,7 +77,7 @@
 
 记录页只列可从背包和属性界面观察的拾取与加成。下面的开发检查还包含 ID、历史费用等旧版参考字段。正式战前规划不使用卢恩。页面及脚本测试均用合成读数，实测计数保持为零。
 
-[脚本](checks.mjs)提供 288 个数值检查项。空值表示未观察，不能将参考值直接用作实测证据。运行以下命令不会访问游戏或联网。
+[脚本](checks.mjs)提供 308 个数值检查项。空值表示未观察，不能将参考值直接用作实测证据。运行以下命令不会访问游戏或联网。
 
 ```powershell
 node docs/p3/checks.mjs

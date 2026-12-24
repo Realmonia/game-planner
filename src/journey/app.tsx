@@ -176,7 +176,7 @@ export default function JourneyApp({ workspace }: { workspace: (bridge: Bridge) 
             selected:
               !v.draft?.fresh && j.seq.length && projected.position(v.selected)
                 ? v.selected
-                : projected.seq[0],
+                : (projected.seq[0] ?? 'left'),
           }
         : {}),
     }))
@@ -244,7 +244,12 @@ export default function JourneyApp({ workspace }: { workspace: (bridge: Bridge) 
           const keep = old.targets.filter(
             (t) => t.mode === 'wish' && !d.excluded?.includes(t.key) && !d.goals.includes(t.key),
           )
-          let intent = { ...old, avoid: d.avoid, targets: keep }
+          let intent: import('./goals').Intent = {
+            ...old,
+            outfit: (d as import('../planning/arsenal').Session).outfit,
+            avoid: d.avoid,
+            targets: keep,
+          }
           for (const k of d.goals) intent = upsert(intent, k, 'must')
           for (const k of d.excluded ?? []) intent = upsert(intent, k, 'exclude')
           const next = prepared(
@@ -382,7 +387,7 @@ export default function JourneyApp({ workspace }: { workspace: (bridge: Bridge) 
           update={(draft) => set((v) => ({ ...v, draft }))}
           sample={sample}
           open={() => setPage('plan')}
-          submit={(next) => (j.seq.length ? preview(next) : apply(next, true))}
+          submit={(next) => (j.items.length ? preview(next) : apply(next, true))}
         />
       ) : !j.items.length ? (
         <main className="emptyJourney">
@@ -394,7 +399,18 @@ export default function JourneyApp({ workspace }: { workspace: (bridge: Bridge) 
           </button>
         </main>
       ) : s.page === 'plan' ? (
-        <Planner {...desk} />
+        j.seq.length ? (
+          <Planner {...desk} />
+        ) : (
+          <main className="emptyJourney">
+            <h2>开局配装</h2>
+            <p>没有需要推进的主线步骤。按地点查看装备来源。</p>
+            <button className="primary" onClick={() => setPage('run')}>
+              查看执行清单
+              <ArrowRight />
+            </button>
+          </main>
+        )
       ) : (
         <Run {...desk} />
       )}
@@ -514,7 +530,7 @@ function RouteImpact({ before, after, fresh }: { before: Journey; after: Journey
     </div>
   )
 }
-function Run({ j, p, current, select, edit, apply }: Desk) {
+function Run({ j, p, current, select, edit, apply, page }: Desk) {
   const phases = j.phases
   const stage = current.phase
   const done = (v: Visit) => p.checked.includes(v.id)
@@ -630,11 +646,11 @@ function Run({ j, p, current, select, edit, apply }: Desk) {
                     </button>
                     <button
                       className="editStep"
-                      title={v.pickup ? '调整圣杯补给' : '在规划网调整'}
+                      title={v.gear ? '调整目标配装' : v.pickup ? '调整圣杯补给' : '在规划网调整'}
                       aria-label={'调整' + v.label}
                       onClick={() => {
                         select(v.id)
-                        edit(v.focus)
+                        v.gear ? page('goals') : edit(v.focus)
                       }}
                     >
                       <Network />
@@ -646,10 +662,10 @@ function Run({ j, p, current, select, edit, apply }: Desk) {
                       <button
                         onClick={() => {
                           select(v.id)
-                          edit(v.focus)
+                          v.gear ? page('goals') : edit(v.focus)
                         }}
                       >
-                        {v.pickup ? '调整圣杯补给' : '在规划网调整'}
+                        {v.gear ? '调整目标配装' : v.pickup ? '调整圣杯补给' : '在规划网调整'}
                         <ArrowRight />
                       </button>
                     </div>

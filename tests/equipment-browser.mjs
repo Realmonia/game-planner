@@ -1,0 +1,85 @@
+import assert from 'node:assert/strict'
+import { chromium } from 'playwright-core'
+import { mkdir } from 'node:fs/promises'
+const browser = await chromium.launch({ channel: process.env.TEST_CHANNEL || 'chrome', headless: true })
+const out = '.test-output/equipment/'
+await mkdir(out, { recursive: true })
+try {
+  for (const width of [1366, 390, 320]) {
+    const page = await browser.newPage({
+      offline: true,
+      viewport: { width, height: width === 1366 ? 920 : 750 },
+    })
+    page.setDefaultTimeout(4300)
+    const errors = []
+    page.on('pageerror', (e) => {
+      errors.push(e.message)
+      console.log(e.message)
+    })
+    const click = (name) => page.getByRole('button', { name, exact: true }).click()
+    const inspect = async (name) => {
+      const overflow = await page
+        .locator(
+          '.outfitCard,.kitGrid,.kitTile,.kitSettings,.kitDialog[open],.kitResults,.kitOption,.goals,.kitFoot,.run,.kitBattle',
+        )
+        .evaluateAll((es) =>
+          es.filter((e) => e.clientWidth && e.scrollWidth > e.clientWidth + 2).map((e) => e.className),
+        )
+      assert.deepEqual(overflow, [], width + name + ' ' + overflow)
+      await page.screenshot({ path: out + width + '-' + name + '.png' })
+    }
+    const pick = async (s, name, owned = false) => {
+      await click(s === '法术' ? '添加法术' : '选择' + s)
+      await page.getByLabel('搜索装备', { exact: true }).fill(name)
+      const hit = page.locator('.kitOption').filter({ hasText: name }).first()
+      await hit.waitFor()
+      if (s === '左手') await inspect('search')
+      await hit
+        .getByRole('button')
+        .nth(owned ? 1 : 0)
+        .click()
+      await page.locator('.kitDialog[open]').waitFor({ state: 'hidden' })
+    }
+    try {
+      await page.goto(new URL('../dist/index.html', import.meta.url).href)
+      await pick('右手', '打刀', true)
+      await pick('右手战灰', '居合')
+      await pick('左手', '陨石杖')
+      await pick('头部', '双贤辉石头罩')
+      await pick('身体', '骑士铠甲')
+      await pick('手部', '骑士臂甲')
+      await pick('腿部', '骑士腿甲')
+      await pick('护符 1', '拉达冈的糜烂烙印')
+      await pick('法术', '辉石魔砾')
+      await page.getByLabel('配装成型时点').selectOption('wolf')
+      await page.reload()
+      await page.getByRole('button', { name: '选择右手 · 打刀', exact: true }).waitFor()
+      await inspect('goals')
+      await click('生成路线')
+      await page.locator('[data-node=wolf]').click()
+      await page.locator('.kitBattle').waitFor()
+      assert.match(await page.locator('.kitBattle').innerText(), /陨石杖/)
+      await inspect('kit')
+      await click('执行清单')
+      await page.locator('.taskName').filter({ hasText: '陨石杖' }).first().waitFor()
+      await click('周目目标')
+      await click('选择左手 · 陨石杖')
+      await page.locator('.kitChosen button').click()
+      assert.match(await page.locator('.kitProblem').textContent(), /法杖/)
+      await click('预览改线')
+      await click('应用改线')
+      await page.reload()
+      await click('周目目标')
+      await page.getByRole('button', { name: '选择左手', exact: true }).waitFor()
+      assert.deepEqual(errors, [])
+      console.log(width + ' equipment, draft, deadline, execution, replan passed')
+    } catch (e) {
+      await page.screenshot({ path: out + width + '-failure.png' })
+      throw e
+    } finally {
+      await page.close()
+    }
+  }
+} finally {
+  await browser.close()
+}

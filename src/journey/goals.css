@@ -285,3 +285,314 @@
     gap: 14px;
   }
 }
+
+.goals .outfitCard {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+  margin-top: 18px;
+  padding: 18px 24px;
+  background: linear-gradient(110deg, #202f2b, #182724 66%);
+  border-color: #485348;
+}
+.kitTop,
+.kitFoot,
+.kitCaption,
+.kitSettings,
+.kitSpells,
+.kitSettings label,
+.kitSource label,
+.kitChosen,
+.kitFilters label,
+.kitOption,
+.kitTitle,
+.kitPair,
+.kitArm {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.kitTop,
+.kitFoot,
+.kitCaption,
+.kitOption,
+.kitChosen {
+  justify-content: space-between;
+}
+.kitTop,
+.kitFoot,
+.kitSpells,
+.kitSettings,
+.kitFilters {
+  flex-wrap: wrap;
+}
+.kitTitle {
+  padding: 0;
+  color: var(--gold);
+}
+.kitTop small {
+  font-variant-numeric: tabular-nums;
+}
+.kitGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
+}
+.kitGrid section {
+  min-width: 0;
+}
+.kitCaption {
+  height: 26px;
+  color: #b6c5bd;
+  font-size: 13px;
+  margin-bottom: 6px;
+}
+.kitCaption button {
+  font-size: 12px;
+  color: var(--gold);
+  min-height: 24px;
+}
+.kitPair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+}
+.kitArm {
+  flex-direction: column;
+  align-items: stretch;
+}
+.kitTile {
+  border: 1px solid #40534d;
+  background: #11201e8f;
+  min-width: 0;
+  min-height: 44px;
+  padding: 5px 10px;
+  justify-content: flex-start;
+  color: #bfd0c6;
+  font-size: 13px;
+  text-align: left;
+  line-height: 1.38;
+}
+.kitTile svg {
+  flex: none;
+  color: #c9b284;
+}
+.kitTile svg:last-child {
+  margin-left: auto;
+  color: #869c90;
+}
+.kitTile span {
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.kitTile small {
+  display: block;
+  color: #c9b284;
+  font-size: 11px;
+}
+.kitTile.filled {
+  background: #30382c;
+  border-color: #857449;
+  color: #ffedc7;
+}
+.kitTile:hover,
+.kitOption:hover,
+.kitTile:focus-visible {
+  background: #374138;
+  border-color: #c5ad77;
+}
+.kitArm > small {
+  text-align: center;
+  padding: 6px 0;
+}
+.kitArm .smallTile {
+  font-size: 12px;
+  min-height: 34px;
+}
+.kitFoot {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.kitSpells {
+  flex: 1 1 190px;
+}
+.kitSettings {
+  gap: 10px 20px;
+}
+.kitSettings label {
+  font-size: 13px;
+  color: #b9cdc2;
+}
+.kitSettings select,
+.kitDialog select {
+  min-width: 0;
+  max-width: 186px;
+  text-overflow: ellipsis;
+  padding: 6px 9px;
+  background: #101f1d;
+  border-radius: 5px;
+  border: 1px solid #41524d;
+  color: #e9e8d9;
+}
+.kitSpells .addSpell {
+  padding: 4px 12px;
+  border: 1px dashed #756949;
+  color: var(--gold);
+}
+.kitProblem,
+.kitSources,
+.kitBattle {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+  font-size: 13px;
+}
+.kitProblem {
+  color: #f8c28f;
+}
+.kitBattle {
+  padding: 10px;
+  background: #25312e;
+  border: 1px solid #516258;
+  border-radius: 7px;
+  margin-top: 10px;
+  overflow-wrap: anywhere;
+}
+.kitBattle summary,
+.kitProblem summary,
+.kitSources summary {
+  cursor: pointer;
+}
+.kitBattle summary,
+.kitSources summary,
+.kitSource button,
+.kitChosen button {
+  color: var(--gold);
+}
+.kitProblem summary svg {
+  vertical-align: middle;
+  margin-right: 7px;
+}
+.kitBattle p,
+.kitProblem p {
+  margin: 6px 0;
+}
+.kitSource {
+  border-top: 1px solid #374a43;
+  padding: 7px 0;
+  margin-top: 7px;
+}
+.kitSource label {
+  margin: 4px 0;
+  align-items: flex-start;
+}
+.kitSource input,
+.kitFilters input {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  margin: 3px 0;
+  accent-color: var(--mint);
+}
+.kitDialog[open] {
+  width: min(602px, 95vw);
+  height: min(720px, 90dvh);
+  max-height: 92dvh;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px;
+}
+.kitDialog::backdrop {
+  background: #040c0bc9;
+}
+.kitChosen {
+  background: #2f3a30;
+  border-radius: 6px;
+  padding: 9px 12px;
+  flex-wrap: wrap;
+}
+.kitChosen > div {
+  flex: 1 1 140px;
+}
+.kitChosen small,
+.kitOption small {
+  display: block;
+}
+.kitResults {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.kitOption {
+  border-bottom: 1px solid var(--line);
+  padding: 2px 7px;
+  gap: 10px;
+}
+.kitOption > button:first-child {
+  display: block;
+  text-align: left;
+  padding: 10px 6px;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.kitOption > button:first-child small:last-child {
+  color: #ccd7cc;
+}
+.kitOption .ownItem {
+  flex: none;
+  border: 1px solid #516257;
+  color: var(--gold);
+  font-size: 12px;
+  padding: 4px 10px;
+}
+@media (max-width: 910px) {
+  .kitGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 13px;
+  }
+  .kitGrid > section:first-child {
+    grid-column: 1/-1;
+  }
+  .kitArm {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+  .kitArm button {
+    flex: 1 1 103px;
+  }
+}
+@media (max-width: 560px) {
+  .goals .outfitCard {
+    padding: 13px;
+  }
+  .kitGrid {
+    grid-template-columns: 1fr;
+  }
+  .kitGrid .kitArm {
+    flex-direction: column;
+  }
+  .kitArm button {
+    flex: auto;
+  }
+  .kitDialog[open] {
+    padding: 14px;
+  }
+  .kitSettings label {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .kitSettings select {
+    max-width: 68%;
+  }
+  .kitSettings {
+    width: 100%;
+  }
+  .kitTop {
+    gap: 2px;
+  }
+  .kitGrid .kitTile {
+    padding: 6px 8px;
+  }
+}

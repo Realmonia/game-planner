@@ -3,7 +3,7 @@ import { charms } from '../../src/planning/attributes.ts'
 import { readFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 import { tiers } from '../../src/games/elden-ring/build.ts'
-import { sites, prices } from '../../src/games/elden-ring/sources.ts'
+import { sites, prices, ijiStock } from '../../src/games/elden-ring/sources.ts'
 import { glaiveFees, glaiveRequires, levelFee } from '../../src/games/elden-ring/preparation.ts'
 import {
   normalRecipe,
@@ -26,7 +26,11 @@ export function reference() {
     values['normal.' + (i + 1) + '.price'] = price
   })
   for (const n of [1, 9, 11, 12, 20, 50, 100]) values['level.' + n + '.next'] = levelFee(n)
+  ijiStock.forEach((n, i) => {
+    if (Number.isFinite(n)) values['iji.' + (i + 1) + '.stock'] = n
+  })
   for (const s of sites) {
+    if (s.somberDrop) values['site.' + s.id + '.somber' + s.somberDrop] = 1
     if (s.qty) values['site.' + s.id + '.count'] = s.qty
     if (s.income) values['site.' + s.id + '.runes'] = s.income
   }

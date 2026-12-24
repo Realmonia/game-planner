@@ -1,3 +1,4 @@
+import { OutfitEditor } from './OutfitEditor'
 import { useMemo, useState, useRef } from 'react'
 import { ArrowRight, Check, Flag, Plus, X, Search, MapPin, Swords, Route, PenLine } from 'lucide-react'
 import { Panorama } from '../art'
@@ -50,7 +51,7 @@ export default function Goals({ p, j, draft, update, submit, open, sample }: Pro
   const e = draft ?? editorFor(p),
     { intent, text } = e
   const base = useMemo(() => (e.fresh ? blank() : p), [e.fresh, p])
-  const active = !!j.seq.length
+  const active = !!j.items.length
   const [error, report] = useState('')
   const [filter, categoryFilter] = useState('全部')
   const [query, search] = useState('')
@@ -131,6 +132,15 @@ export default function Goals({ p, j, draft, update, submit, open, sample }: Pro
             {draft && <button onClick={reset}>{e.fresh ? '返回原周目' : '放弃修改'}</button>}
           </div>
         </section>
+        <OutfitEditor
+          value={intent.outfit}
+          onChange={(outfit) => change({ intent: { ...intent, outfit } })}
+          warning={
+            intent.outfit?.by
+              ? future?.battles.find((b) => b.id === intent.outfit?.by)?.sheet.frame?.outfit?.warnings
+              : undefined
+          }
+        />
         <div className="columns">
           <section className="block goalEditor">
             <div className="spread">
@@ -236,7 +246,7 @@ export default function Goals({ p, j, draft, update, submit, open, sample }: Pro
                 <>
                   <div className="routeNumbers">
                     <div>
-                      <strong>{counts.steps}</strong> 步
+                      <strong>{counts.steps + future.items.filter((x) => x.gear).length}</strong> 步
                     </div>
                     <div>
                       <strong>{counts.boss}</strong> Boss
@@ -250,7 +260,9 @@ export default function Goals({ p, j, draft, update, submit, open, sample }: Pro
                       ? '亚坛 · 大升降机'
                       : future.seq.includes('cliff')
                         ? '亚坛 · 古遗迹断崖'
-                        : '起步 · ' + label(future.seq[0])}
+                        : future.seq.length
+                          ? '起步 · ' + label(future.seq[0])
+                          : '开局获取 · 详见执行清单'}
                     {result.plan.via && future.seq.includes(result.plan.via) ? '（沿用手选）' : ''}
                     {future.seq.includes('intel') ? '　/　布莱泽调查' : ''}
                   </p>
@@ -294,7 +306,8 @@ export default function Goals({ p, j, draft, update, submit, open, sample }: Pro
           </section>
         </div>
         <small>
-          已收录 {keys.length} 个进度目标。文字输入使用本地关键词匹配，选择和草稿只保存在本机。
+          已收录 {keys.length} 个进度目标和 1,313
+          件装备与法术。文字输入使用本地关键词匹配，选择和草稿只保存在本机。
         </small>
       </div>
       <dialog ref={picker} className="goalPicker" aria-label="选择周目目标">

@@ -12,6 +12,12 @@ const choices = [
       'site.' + s.id + '.count',
       s.region + ' · ' + s.name + ' · ' + (s.somber ? '失色' : '普通') + '石 [' + s.tier + ']',
     ]),
+  ...sites
+    .filter((s) => s.somberDrop)
+    .map((s) => [
+      'site.' + s.id + '.somber' + s.somberDrop,
+      s.name + ' · 失色石 [' + s.somberDrop + ']',
+    ]),
   ...stops.map((s) => ['site.' + s.id + '.' + s.kind, s.place + ' · ' + pickupName(s).split(' ×')[0]]),
   ...charms.map((t) => ['talisman.' + t.id + '.bonus', t.name + ' · 单项面板加成']),
 ]

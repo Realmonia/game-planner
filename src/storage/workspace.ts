@@ -1,3 +1,4 @@
+import { validOutfit, itemsById, type Outfit } from '../games/elden-ring/equipment.ts'
 import { validKit, charmById } from '../planning/attributes.ts'
 import { flames, runeKeys, type EndingInput } from '../games/elden-ring/endings.ts'
 import type { Rack } from '../planning/arsenal.ts'
@@ -10,6 +11,8 @@ import { byId } from '../games/elden-ring/sources.ts'
 
 // Store inputs only. The main weapon's checkpoints, and stock are derived from the rack.
 export type WorkspaceData = {
+  outfit?: Outfit
+  autoGear?: Record<string, Key>
   rack: Omit<Rack, 'preference'> & { preference: Omit<Rack['preference'], 'checks' | 'stock' | 'runes'> }
   hero?: Profile
   support?: Settings
@@ -36,8 +39,15 @@ const date = (at: unknown) =>
 const panel = (v: unknown) =>
   Array.isArray(v) && v.length === 9 && v.every((x, i) => x === null || count(x, i ? 99 : 713, 1))
 export function validWorkspace(value: unknown): value is WorkspaceData {
-  if (!only(value, ['stars', 'rack', 'hero', 'support', 'ending'])) return false
-  const { stars, rack: r, hero, support, ending } = value as WorkspaceData
+  if (!only(value, ['stars', 'rack', 'hero', 'support', 'ending', 'outfit', 'autoGear'])) return false
+  const { stars, rack: r, hero, support, ending, outfit } = value as WorkspaceData
+  const auto = (value as WorkspaceData).autoGear
+  if (
+    auto !== undefined &&
+    (!object(auto) || !Object.entries(auto).every(([id, k]) => site(id) && battle(k)))
+  )
+    return false
+  if (outfit !== undefined && !validOutfit(outfit)) return false
   if (
     ending !== undefined &&
     (!only(ending, ['flame', 'runes']) ||
@@ -124,7 +134,19 @@ export function validWorkspace(value: unknown): value is WorkspaceData {
       !named(w.name, 32)
     )
       return false
-    if (w.custom === true) {
+    if (w.id.startsWith('gear-')) {
+      const item = itemsById.get(w.id.slice(5))
+      if (
+        !item ||
+        !['weapon', 'shield'].includes(item.kind) ||
+        !w.custom ||
+        w.name !== item.name ||
+        w.recipe !== (item.mat === 10 ? 'veil' : 'uchi') ||
+        !!w.fixed !== (item.mat === 0) ||
+        (!w.fixed && JSON.stringify(w.minimum) !== JSON.stringify(item.req))
+      )
+        return false
+    } else if (w.custom === true) {
       if (
         !/^custom-[1-9]\d*$/.test(w.id) ||
         Number(w.id.slice(7)) >= r.next ||

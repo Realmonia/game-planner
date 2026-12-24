@@ -1,16 +1,18 @@
 {
   "name": "game-planner-elden-ring",
   "private": true,
-  "version": "0.2.0-beta.1",
+  "version": "0.3.0-beta.1",
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "data:check": "node scripts/check-data.mjs && node scripts/coverage.mjs",
+    "data:check": "node scripts/check-data.mjs && node scripts/coverage.mjs && node scripts/check-evidence.mjs",
+    "evidence:write": "node scripts/check-evidence.mjs --write",
+    "data:web": "node scripts/web-sources.mjs",
     "coverage:write": "node scripts/coverage.mjs --write",
     "build": "tsc --noEmit && vite build && node scripts/observe.mjs",
     "test": "node --test docs/p0/probe.test.mjs tests/*.test.mjs",
     "check:ui": "node tests/observe-browser.mjs && node tests/browser.mjs && npm run check:workspace",
-    "check:workspace": "node prototypes/p39/fusion/check.mjs --production && node tests/workspace-browser.mjs && node tests/journey-browser.mjs"
+    "check:workspace": "node prototypes/p39/fusion/check.mjs --production && node tests/workspace-browser.mjs && node tests/journey-browser.mjs && node tests/equipment-browser.mjs"
   },
   "dependencies": {
     "lucide-react": "^0.562.0",

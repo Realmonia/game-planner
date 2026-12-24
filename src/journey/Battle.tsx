@@ -55,6 +55,7 @@ export default function Battle({ p, j, selected: n, apply, look, branches, show,
     apply: save,
     edit: (prep) => save(configure({ ...v.d, prep }, { preference: prep })),
   }
+  const kit = j.battles.find((b) => (b.source?.id ?? b.id) === n.id)?.sheet.frame?.outfit
   const marked = p.workspace.stars.includes(selected)
   useLayoutEffect(() => {
     if (trial) modal.current?.showModal()
@@ -72,6 +73,23 @@ export default function Battle({ p, j, selected: n, apply, look, branches, show,
             <p role="alert" className="bad">
               {error}
             </p>
+          )}
+          {!branches && kit && (
+            <details className="kitBattle" open={p.workspace.outfit?.by === n.id}>
+              <summary>
+                目标配装 · {kit.warnings.length ? kit.warnings.length + ' 项待处理' : '条件满足'}
+              </summary>
+              <small>
+                {p.workspace.outfit?.by === n.id ? '已用于本场校验' : '假设本场穿戴'} · 重量{' '}
+                {kit.weight.toFixed(1)} · {kit.load} · 记忆 {kit.memory}/{kit.maxMemory}
+              </small>
+              <p>{kit.entries.map((x) => x.item.name).join('、')}</p>
+              {kit.warnings.map((w, i) => (
+                <p key={i} className="warn">
+                  {w}
+                </p>
+              ))}
+            </details>
           )}
           {branches ? (
             <Branches

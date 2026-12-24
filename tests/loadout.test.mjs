@@ -359,3 +359,92 @@ test('Haligtree stone is scheduled after both gatekeepers and never credited to 
   const lost = inspectPlan(place(path, 'niall'))
   assert.ok(!book(lost).seen.has('halig-ancient'))
 })
+
+test('Iji limits are shared and a pickup supplements sold-out stock', () => {
+  let d = setup({ ...initial('fresh'), route: ['loretta', 'academyKey', 'wolf'] })
+  for (let i = 1; i <= 4; i++) {
+    const id = 'custom-' + i
+    d = assign(
+      enlist(d, { id, name: '试验武器' + i, custom: true, recipe: 'veil', minimum: [1, 1, 1, 0, 0] }),
+      i === 4 ? 'wolf' : 'loretta',
+      id,
+      4,
+    )
+  }
+  d = configure(d, { sources: Array(4).fill('shop').concat(Array(6).fill('field')) })
+  const before = row(d, 'wolf').sheet.frame
+  assert.equal(before.weapons['custom-4'].actual, 2)
+  assert.match(before.weapons['custom-4'].issues.join(''), /售罄/)
+  assert.deepEqual(before.ijiRemaining, [Infinity, Infinity, 0, 0])
+  const choice = offers(d, 'wolf', 'custom-4')
+  assert.match(choice.find((o) => o.site.id === 'iji').reason, /售罄/)
+  const extra = reload(choice.find((o) => o.site.id === 'manor-wall').next)
+  assert.equal(row(extra, 'loretta').sheet.frame.weapons['custom-3'].actual, 4)
+  assert.equal(row(extra, 'wolf').sheet.frame.weapons['custom-4'].actual, 3)
+  const final = reload(offers(extra, 'wolf', 'custom-4').find((o) => o.site.id === 'lucaria-vein').next)
+  assert.equal(row(final, 'wolf').sheet.frame.weapons['custom-4'].actual, 4)
+  assert.equal(row(place(final, 'iron', 'wolf'), 'wolf').sheet.frame.ijiRemaining[3], 0)
+})
+test('both fallingstar beasts grant normal and somber drops once, after their own fight', () => {
+  const start = setup({
+    ...initial('fresh'),
+    route: ['left', 'right', 'lift', 'loretta', 'academyKey', 'wolf'],
+  })
+  for (const [id, t] of [
+    ['altus-beast', 5],
+    ['sellia-beast', 6],
+  ]) {
+    const d = reload(place(start, id, 'loretta'))
+    const frames = book(inspectPlan(d)).frames
+    assert.equal(frames.get('site/' + id).rare[t - 1], 0)
+    assert.equal(frames.get('loretta').rare[t - 1], 1)
+    assert.equal(frames.get('wolf').rare[t - 1], 1)
+    assert.equal(frames.get('wolf').stones[t], 5)
+    if (id === 'sellia-beast')
+      assert.ok(frames.get('site/' + id).events.some((e) => ['road', 'trap'].includes(e.source)))
+  }
+})
+test('revised mine counts still accept earlier format 5 exclusions', () => {
+  const d = moon()
+  const reloaded = reload(
+    configure(d, { preference: { ...d.prep, excluded: ['gael-yellow#8', 'sealed-yellow#5'] } }),
+  )
+  for (const [id, qty] of [
+    ['gael-yellow', 7],
+    ['sealed-yellow', 4],
+  ])
+    assert.equal(yieldCount(byId.get(id), reloaded.prep.excluded), qty)
+})
+
+test('a missing somber six can be filled by the Sellia encounter', () => {
+  const d = configure(assign(moon(), 'wolf', 'veil', 6), { stock: [0, 0, 0, 0, 1, 0, 0, 0, 0, 0] })
+  const choice = offers(d, 'wolf', 'veil').find((o) => o.site.id === 'sellia-beast')
+  assert.ok(choice?.next, choice?.reason)
+  assert.equal(choice.site.tier, 6)
+  const next = reload(choice.next)
+  assert.equal(row(next, 'wolf').sheet.frame.weapons.veil.actual, 6)
+  assert.equal(book(inspectPlan(next)).frames.get('site/sellia-beast').rare[5], 0)
+})
+
+test('somber bell two opens both tiers after the fight without using Iji stock', () => {
+  const start = setup({
+    ...initial('fresh'),
+    route: ['left', 'right', 'lift', 'loretta', 'academyKey', 'wolf'],
+  })
+  const id = 'custom-1'
+  const weapon = { id, name: '试验武器', custom: true, recipe: 'veil', minimum: [1, 1, 1, 0, 0] }
+  const d = configure(assign(enlist(start, weapon), 'wolf', id, 4), {
+    stock: [1, 1, 0, 0, 0, 0, 0, 0, 0, 0],
+    sources: Array(10).fill('stock'),
+  })
+  const option = offers(d, 'wolf', id).find((o) => o.site.id === 'somber-bell-2')
+  assert.ok(option?.next, option?.reason)
+  const result = reload(option.next)
+  const frames = book(inspectPlan(result)).frames
+  assert.equal(frames.get('site/altus-tunnel').collected.has('somber-bell-2'), false)
+  const wolf = frames.get('wolf')
+  assert.equal(wolf.collected.has('somber-bell-2'), true)
+  assert.equal(wolf.weapons[id].actual, 4)
+  assert.equal(wolf.ijiRemaining[2], 3)
+  assert.equal(wolf.ijiRemaining[3], 3)
+})
