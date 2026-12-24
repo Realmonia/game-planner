@@ -1,0 +1,31 @@
+{
+  "format": 4,
+  "game": "elden-ring",
+  "pack": "base-3",
+  "patch": "unverified",
+  "id": "example-glaive-checkpoints",
+  "name": "先碎星后红狼 · 两场战前检查",
+  "start": "empty",
+  "goals": ["radahn", "wolf"],
+  "excluded": [],
+  "avoid": false,
+  "blade": false,
+  "route": ["left", "right", "lift", "grace", "radahn", "academyKey", "wolf"],
+  "prep": {
+    "weapon": "glaive",
+    "checks": [{"boss":"radahn","target":16},{"boss":"wolf","target":20}],
+    "level": 9,
+    "stats": [14,13,9],
+    "extra": 0,
+    "twoHand": false,
+    "affinity": "iron",
+    "runes": 0,
+    "keep": 0,
+    "stock": [0,0,0,0,0,0,0,0,0],
+    "path": "gather",
+    "excluded": [],
+    "night": true,
+    "extended": false,
+    "funding": true
+  }
+}

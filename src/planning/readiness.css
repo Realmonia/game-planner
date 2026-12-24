@@ -1,0 +1,546 @@
+.readiness {
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.character {
+  margin: 10px 0;
+  padding: 3px 0;
+  border-block: 1px solid #42524c;
+}
+.sectionRow,
+.armory,
+.slotLine,
+.actual,
+.statsLine,
+.itemName,
+.itemState,
+.choice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sectionRow,
+.armory {
+  width: 100%;
+  padding: 6px 1px;
+  justify-content: flex-start;
+  min-height: 38px;
+}
+.sectionRow {
+  font-size: 13px;
+}
+.sectionRow b,
+.armory b {
+  color: var(--ink);
+  white-space: nowrap;
+}
+.sectionRow svg:first-child,
+.armory > svg {
+  color: var(--gold);
+}
+.sectionRow svg:last-child {
+  color: var(--dim);
+  width: 14px;
+}
+.sectionRow[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+.sectionRow span,
+.statsLine b {
+  color: var(--green);
+}
+.character .sectionRow[aria-label='人物等级与属性'] svg:last-child,
+.kitSummary {
+  margin-left: auto;
+}
+
+.sectionRow .kitSummary {
+  font-size: 12px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.statsLine {
+  font-size: 12px;
+  color: var(--dim);
+  gap: 6px 15px;
+  padding: 0 0 8px 26px;
+  flex-wrap: wrap;
+}
+.statsLine b {
+  font-size: 14px;
+  font-weight: 500;
+}
+.sectionRow + .statsLine + .sectionRow {
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+}
+.character > small {
+  display: block;
+  margin: 0 0 5px 26px;
+}
+.character form,
+.inventory,
+.possession,
+.editStats {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.inventory,
+.editStats {
+  background: #101e1d;
+  border: 1px solid var(--line);
+  padding: 12px;
+  border-radius: 8px;
+  margin: 2px 0 10px;
+}
+.character input:not([type='checkbox']),
+.character select {
+  font: inherit;
+  font-size: 13px;
+  min-width: 0;
+  width: 100%;
+  border: 1px solid #435450;
+  border-radius: 5px;
+  padding: 7px;
+  color: var(--ink);
+  background: #1b2929;
+  min-height: 35px;
+}
+.character input[type='checkbox'] {
+  accent-color: var(--green);
+  height: 16px;
+  width: 16px;
+}
+.character input::placeholder {
+  color: #94aaa3;
+}
+.statGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.statGrid label {
+  display: block;
+  color: var(--dim);
+  font-size: 12px;
+}
+.statGrid b {
+  color: var(--green);
+  float: right;
+}
+.statGrid input {
+  margin-top: 3px;
+}
+.choice button {
+  flex: 1;
+  padding: 6px;
+  font-size: 13px;
+}
+.possession {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 12px;
+}
+.itemState {
+  justify-content: space-between;
+  font-size: 13px;
+}
+.itemState label {
+  gap: 4px;
+}
+.itemName small {
+  flex-shrink: 0;
+}
+.itemName button {
+  margin-left: auto;
+  color: var(--dim);
+  padding: 4px;
+}
+.itemName select {
+  max-width: 88px;
+}
+.armory {
+  padding-block: 0;
+}
+.armory .weapon {
+  width: auto;
+  font-size: 12px;
+  margin-left: auto;
+  gap: 3px;
+}
+.weaponCard {
+  margin: 4px 0 10px;
+  padding: 10px 13px;
+}
+.slotLine {
+  justify-content: space-between;
+}
+.slotLine b {
+  font-size: 15px;
+  font-weight: 500;
+}
+.actual {
+  gap: 5px;
+}
+.actual strong {
+  font: 24px Georgia;
+  color: var(--gold);
+}
+.actual strong:lang(zh-CN) {
+  font-size: 20px;
+}
+.targetLine {
+  margin: 6px 0;
+  gap: 5px;
+  color: var(--dim);
+  font-size: 12px;
+}
+.targetLine select {
+  font-size: 14px;
+  padding: 3px;
+  color: var(--gold);
+  width: 62px;
+}
+.targetLine .slider {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  gap: 5px;
+}
+.targetLine .slider button {
+  height: 31px;
+  width: 31px;
+  padding: 5px;
+  color: var(--ink);
+}
+.weaponCard .good,
+.weaponCard .bad {
+  font-size: 12px;
+}
+.weaponCard .save {
+  margin: 6px 0 0;
+}
+.weaponCard .save button {
+  padding-block: 6px;
+}
+.stoneSettings label {
+  margin: 10px 0;
+}
+.trialDetail > h2 {
+  font-size: 23px;
+  margin-top: 7px;
+}
+.trialDetail .slotLine,
+.trialDetail .statsLine {
+  margin-inline: 0;
+}
+.trialDetail .row {
+  justify-content: space-between;
+}
+.trialSummary button.bad {
+  max-width: 49%;
+  text-align: right;
+}
+@media (max-width: 480px) {
+  .actual small {
+    display: none;
+  }
+  .statsLine {
+    gap: 4px 12px;
+  }
+  .weaponCard {
+    padding: 9px;
+  }
+  .character .sectionRow {
+    font-size: 12px;
+    gap: 5px;
+  }
+  .inventory,
+  .editStats {
+    padding: 9px;
+  }
+  .armory {
+    gap: 5px;
+  }
+  .trialPage .fightName span {
+    font-size: 13px;
+  }
+}
+
+.storyNote {
+  border-left: 2px solid var(--gold);
+  padding-left: 12px;
+  font-size: 13px;
+  color: var(--gold);
+}
+@media (max-width: 480px) {
+  .actual small {
+    display: inline;
+    font-size: 11px;
+  }
+  .actual strong:lang(zh-CN) {
+    font-size: 17px;
+  }
+}
+
+.encounterJump {
+  display: flex;
+  align-items: stretch;
+  background: #1b302c;
+  border: 1px solid #45645c;
+  border-radius: 7px;
+  overflow: hidden;
+}
+.encounterJump button {
+  padding: 6px 4px;
+  font-size: 12px;
+  line-height: 1.35;
+  border-radius: 0;
+}
+.encounterJump button:first-child {
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+  color: var(--green);
+}
+.encounterJump button:last-child {
+  width: 31px;
+  color: var(--dim);
+  border-left: 1px solid var(--line);
+  flex: none;
+}
+.encounterJump button:last-child:hover {
+  background: #402f28;
+  color: var(--red);
+}
+.encounterJump small {
+  display: flex;
+  font-size: 11px;
+  align-items: center;
+  justify-content: center;
+  color: var(--dim);
+}
+.encounterJump small svg {
+  width: 12px;
+}
+.supportGap {
+  text-align: left;
+  background: #372923;
+  font-size: 13px;
+  width: 100%;
+  justify-content: space-between;
+}
+@media (max-width: 375px) {
+  .branch .supplies {
+    padding-left: 6px;
+    margin-left: 1px;
+    gap: 5px;
+  }
+  .encounterJump button {
+    padding: 5px 2px;
+  }
+}
+
+.diffNote {
+  display: block;
+  color: var(--gold);
+  background: #2d3328;
+  padding: 6px 10px;
+  border-radius: 6px;
+}
+
+/* Local choices share the available width in both the sidebar and the trial. */
+.grip,
+.gripArm,
+.sourceFilter,
+.flaskCounts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.gripArm {
+  padding-block: 8px;
+  border-bottom: 1px solid var(--line);
+}
+.gripArm b {
+  font-weight: 500;
+  color: var(--gold);
+}
+.gripCheck,
+.originLine,
+.grip label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+.character .grip label input,
+.originLine select {
+  flex: 1;
+}
+.flaskCounts,
+.sourceFilter {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.flaskCounts label {
+  display: grid;
+  gap: 4px;
+  color: var(--dim);
+  font-size: 12px;
+}
+.stoneSettings > .choice {
+  margin-bottom: 12px;
+}
+.stoneSettings .planOptions input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+  accent-color: var(--green);
+}
+.stoneSettings .planOptions input:not([type='checkbox']) {
+  width: 100%;
+  min-width: 0;
+  flex: 1;
+}
+.planOptions > small {
+  display: block;
+  margin: 8px 0;
+}
+.originSource {
+  border-top: 1px solid var(--line);
+  padding-block: 3px;
+}
+.originSource small {
+  display: block;
+  margin-left: 24px;
+}
+.originSource label {
+  justify-content: flex-start;
+  text-align: left;
+  font-size: 13px;
+}
+.customArm [name='at'] {
+  grid-column: 1/-1;
+}
+.toolArm > summary {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.toolArm > summary small {
+  margin-left: 10px;
+}
+.toolArm select,
+.customArm select {
+  min-width: 0;
+  width: 100%;
+  font-size: 13px;
+}
+.character .choice,
+.stoneSettings .choice,
+.roster .choice {
+  gap: 3px;
+  background: #101919;
+  border-radius: 6px;
+  padding: 3px;
+}
+.character .choice button,
+.stoneSettings .choice button,
+.roster .choice button {
+  font-size: 12px;
+  padding: 4px 2px;
+  min-width: 0;
+  white-space: nowrap;
+}
+@media (max-width: 365px) {
+  .customArm {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.accessoryList,
+.accessory,
+.stoneHelp > div,
+.stoneHelp > div > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+.accessoryList .settingLine {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+}
+.accessoryList .settingLine select {
+  width: 70px;
+}
+.accessory button,
+.stoneHelp button {
+  min-width: 0;
+  justify-content: flex-start;
+  text-align: left;
+  white-space: normal;
+  height: auto;
+  line-height: 1.5;
+  font-size: 13px;
+  padding: 6px 8px;
+}
+.accessory button {
+  display: grid;
+  gap: 1px;
+}
+.accessory button[aria-pressed='true'] {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+.accessory select {
+  min-width: 0;
+  width: 100%;
+}
+.stoneHelp button {
+  color: var(--gold);
+  width: 100%;
+}
+.stoneHelp > button[aria-expanded='true'] svg {
+  transform: rotate(90deg);
+}
+.stoneHelp > div {
+  margin: 8px 0 4px;
+}
+.stoneHelp > div > div {
+  border-top: 1px solid var(--line);
+  padding: 8px 0;
+  font-size: 13px;
+}
+.stoneHelp > div > div b {
+  font-weight: 500;
+}
+@media (max-width: 380px) {
+  .character .editStats > .choice {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.manualGrip {
+  font-size: 12px;
+  color: var(--dim);
+}
+.manualGrip input {
+  width: 100%;
+  min-width: 0;
+  color: var(--ink);
+  background: #111c1c;
+  border: 1px solid var(--line);
+  padding: 5px 1px;
+}
+.manualGrip label {
+  display: grid;
+  min-width: 0;
+}
+.manualGrip form {
+  display: grid;
+  gap: 6px;
+}

@@ -1,0 +1,127 @@
+.branchTabs,
+.flaskSummary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  border-radius: 8px;
+  background: #101919;
+  padding: 4px;
+  margin: 12px 0;
+}
+.branchTabs button {
+  border: 0;
+  min-height: 36px;
+  font-size: 14px;
+  color: var(--dim);
+  border-radius: 5px;
+}
+.branchTabs button[aria-pressed='true'] {
+  background: #2b443c;
+  color: var(--green);
+  font-weight: 600;
+}
+.branchTabs button:disabled {
+  opacity: 0.55;
+}
+.flaskSummary {
+  background: #12201e;
+  border: 1px solid var(--line);
+  gap: 0;
+  padding: 12px 0;
+}
+.flaskSummary > div {
+  display: grid;
+  grid-row: span 3;
+  grid-template-rows: subgrid;
+  align-items: center;
+  padding: 0 10px;
+}
+.flaskSummary > div + div {
+  border-left: 1px solid var(--line);
+}
+.flaskSummary strong {
+  font-size: 20px;
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.75;
+}
+.flaskSummary small {
+  font-size: 12px;
+}
+.content .flaskSupplies p {
+  font-size: 13px;
+  color: var(--dim);
+  line-height: 1.65;
+  margin: 8px 0;
+}
+.content .flaskSupplies h4 {
+  font-size: 14px;
+  letter-spacing: 0.04em;
+  color: var(--green);
+  margin: 18px 0 6px;
+}
+.pickupGroup {
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+.pickupTime {
+  font-size: 12px;
+  color: var(--dim);
+  margin-bottom: 4px;
+}
+.flaskPick,
+.stoneSettings .planOptions .checkLine,
+.stoneSettings .planOptions .settingLine {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  align-items: center;
+  column-gap: 8px;
+  text-align: left;
+  min-height: 36px;
+  cursor: pointer;
+}
+.stoneSettings .planOptions .settingLine {
+  grid-template-columns: 5em minmax(0, 1fr);
+  cursor: default;
+}
+.stoneSettings .planOptions .settingLine select {
+  min-width: 0;
+  width: 100%;
+}
+.flaskPick {
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  min-height: 38px;
+  border-radius: 5px;
+  font-size: 14px;
+  padding: 5px 4px;
+  line-height: 1.5;
+}
+.flaskPick small {
+  font-size: 12px;
+  white-space: nowrap;
+}
+.flaskPick input[type='checkbox'],
+.stoneSettings .checkLine input[type='checkbox'] {
+  width: 16px;
+  min-width: 16px;
+  height: 16px;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--green);
+  cursor: inherit;
+}
+.flaskPick:has(:checked) small {
+  color: var(--green);
+}
+.flaskPick:has(:disabled) {
+  opacity: 0.58;
+  cursor: default;
+}
+.flaskPick[data-current='true'],
+.flaskPick:focus-within,
+.flaskPick:has(:enabled):hover {
+  background: #263b35;
+}
+.flaskPick[data-current='true'] {
+  outline: 1px solid #9e865a;
+}

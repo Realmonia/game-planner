@@ -1,0 +1,199 @@
+.planTools,
+.insert,
+.dialogActions,
+.saveLine,
+.fileLine,
+.editRow,
+.savedRow {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.planTools {
+  margin: 12px 0;
+}
+.planTools button,
+.planDialog .primary,
+.dialogActions button,
+.insert button,
+.fileLine button {
+  border: 1px solid #52655e;
+  color: #b5dbcc;
+  background: #21312f;
+  border-radius: 6px;
+  white-space: nowrap;
+  padding: 7px 11px;
+  font-size: 13px;
+}
+.planTools button {
+  flex: 1;
+}
+.planningSide h3 {
+  overflow-wrap: anywhere;
+}
+.planningSide h3 small {
+  flex: none;
+}
+.planDialog {
+  width: min(680px, 94vw);
+  max-height: 90dvh;
+  padding: 22px;
+  overflow: auto;
+}
+.planDialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+.planDialog > * {
+  flex-shrink: 0;
+}
+.planDialog h3 {
+  font: 600 22px var(--serif);
+  color: var(--gold);
+  margin: 0 0 5px;
+}
+.planDialog h4 {
+  font-size: 16px;
+  color: #f0d6a3;
+  margin: 10px 0 4px;
+  overflow-wrap: anywhere;
+}
+.planDialog p {
+  font-size: 13px;
+  color: #c2cecc;
+  margin-top: 7px;
+}
+.planDialog .insert select,
+.planDialog .saveLine input {
+  flex: 1;
+  min-width: 0;
+  background: #101c1c;
+  border: 1px solid #425654;
+  color: var(--ink);
+  border-radius: 5px;
+  font-size: 13px;
+  padding: 9px;
+}
+.planDialog .primary {
+  background: #a9d6c3;
+  color: #102824;
+  font-weight: 600;
+}
+.planDialog .primary:hover {
+  color: #102824;
+  filter: brightness(1.1);
+}
+.insert,
+.saveLine,
+.fileLine {
+  margin-top: 14px;
+}
+.fileLine {
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.fileLine label {
+  margin-left: auto;
+}
+.verdict {
+  padding: 10px 13px;
+  border-left: 2px solid var(--green);
+  background: #85dbbc12;
+  margin: 12px 0 6px;
+  color: #acd7c8;
+  font-size: 13px;
+}
+.verdict.invalid,
+.editRow.invalid {
+  color: var(--red);
+  border-left: 2px solid var(--red);
+  background: #f09b8012;
+}
+.planDialog .editRows {
+  flex-shrink: 1;
+  overflow: auto;
+  min-height: 70px;
+  max-height: 50dvh;
+  scrollbar-width: thin;
+  scrollbar-color: #455d57 transparent;
+}
+.editRow,
+.savedRow {
+  min-height: 42px;
+  border-bottom: 1px solid #364240;
+  padding: 5px 4px 5px 6px;
+  font-size: 13px;
+  gap: 6px;
+}
+.editRow[draggable] {
+  cursor: grab;
+}
+.editRow.drop {
+  box-shadow: inset 0 2px var(--gold);
+  background: #e3bf7f12;
+}
+.editRow > svg {
+  color: #84908f;
+}
+.editRow small {
+  width: 23px;
+  text-align: center;
+}
+.editRow span,
+.savedRow > button:first-child {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.editRow button,
+.savedRow button {
+  padding: 7px;
+  color: #c1d1ce;
+}
+.savedRow > button:first-child {
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  gap: 3px;
+}
+.savedRow strong {
+  max-width: 100%;
+}
+.libraryNote {
+  color: var(--gold) !important;
+}
+.dialogActions {
+  padding-top: 14px;
+  justify-content: flex-end;
+}
+.dialogActions button:first-child {
+  margin-right: auto;
+}
+@media (max-width: 570px) {
+  .planDialog {
+    padding: 14px;
+  }
+  .planDialog .insert {
+    flex-wrap: wrap;
+  }
+  .planDialog .insert select:first-child {
+    flex: 1 1 100%;
+  }
+  .editRow {
+    gap: 1px;
+    padding-inline: 1px;
+  }
+  .fileLine label {
+    margin-left: 0;
+  }
+  .dialogActions {
+    gap: 5px;
+  }
+  .dialogActions button {
+    padding: 7px;
+    font-size: 12px;
+  }
+  .dialogActions button svg {
+    display: none;
+  }
+}
