@@ -200,9 +200,11 @@ export function createEngine<K extends string>(rules: Record<K, Rule<K>>) {
       // another encounter. A candidate may itself need this gate (e.g. a
       // late alternative entrance), so never ban the other witnesses.
       const alternatives = new Set<K>()
+      const pendingCounts = new Set<K>()
       for (const g of required) {
         const c = rules[g].count
         if (!c || !c.of.some((k) => required.has(k))) continue
+        pendingCounts.add(g)
         for (const k of c.of) if (!required.has(k)) alternatives.add(k)
       }
       const closes = new Set([...required].flatMap((k) => rules[k].before ?? []))
@@ -211,6 +213,7 @@ export function createEngine<K extends string>(rules: Record<K, Rule<K>>) {
       const rank = (k: K) =>
         (rules[k].terminal ? 100000 : 0) +
         (alternatives.has(k) ? 4000 : 0) +
+        (pendingCounts.has(k) ? 3000 : 0) +
         (closes.has(k)
           ? 1000
           : urgent(k)
