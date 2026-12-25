@@ -9,6 +9,7 @@ const checks = [
   ['tests/saving-browser.mjs'],
   ['tests/save-controls-browser.mjs'],
   ['tests/save-progress-browser.mjs'],
+  ['tests/collection-browser.mjs'],
   ['tests/equipment-browser.mjs'],
   ['tests/route-readiness-browser.mjs'],
   ['tests/trial-browser.mjs'],

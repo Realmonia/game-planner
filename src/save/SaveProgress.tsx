@@ -10,10 +10,16 @@ import { readSave, type SaveSlot } from './reader'
 import { readEvents } from './events'
 import { continueRoute, sameCharacter } from './continue'
 import { inventoryFor } from './inventory'
+import { atlas, ids } from '../games/elden-ring/world'
+import { CollectionPanel } from './CollectionPanel'
+import { collectionFor, countRegions } from './collection'
+import { collectionRoute, outstanding } from './collectionRoute'
+import { BuildSuggestions } from './BuildSuggestions.tsx'
+import { Scaling } from './Scaling.tsx'
 import styles from './progress.css?inline'
 
 const names = ['生命力', '集中力', '耐力', '力气', '灵巧', '智力', '信仰', '感应']
-const pages = ['剩余路线', '游戏进度', '装备与材料'] as const
+const pages = ['剩余路线', '查漏补缺', '流派推荐', '属性收益', '游戏进度', '装备与材料'] as const
 function readCharacter(slot: SaveSlot) {
   const events = readEvents(slot)
   const inventory = inventoryFor(slot)
@@ -43,20 +49,62 @@ export function SaveProgress({
   const [tab, setTab] = useState<(typeof pages)[number]>(pages[0])
   const [target, pick] = useState<Key>()
   const [manual, mark] = useState<Key[]>([])
+  const [scope, collect] = useState<{ ids: string[]; title: string }>()
+  const [marked, setMarked] = useState(new Set<string>())
+  const [limit, showMore] = useState(40)
+  const body = useRef<HTMLDivElement>(null)
+  function go(page: (typeof pages)[number]) {
+    setTab(page)
+    body.current?.scrollTo(0, 0)
+  }
+  function toggle(id: string) {
+    setMarked((previous) => {
+      const updated = new Set(previous)
+      if (!updated.delete(id)) updated.add(id)
+      return updated
+    })
+  }
+  function generate(ids: string[], title: string) {
+    // 流派缺件按实际库存计算。明确要收集时，撤掉这些物品之前的手动标记。
+    if (ids.some((id) => marked.has(id))) {
+      const updated = new Set(marked)
+      ids.forEach((id) => updated.delete(id))
+      setMarked(updated)
+    }
+    collect({ ids, title })
+    pick(undefined)
+    showMore(40)
+    go('剩余路线')
+  }
   const active = slots.find((s) => s.slot === selected)
   const data = useMemo(() => active && readCharacter(active), [active])
   const focused = useMemo(
     () => (target ? { ...blank(), intent: upsert(emptyIntent(), target, 'must') } : plan),
     [target, plan],
   )
+  const catalog = useMemo(
+    () => data && collectionFor(data.events, data.inventory, manual),
+    [data, manual],
+  )
+  const collectionPlan = useMemo(
+    () =>
+      data?.slot.cycle === 1 && scope && catalog
+        ? collectionRoute(catalog, scope.ids, data.events, data.inventory, marked)
+        : undefined,
+    [scope, catalog, data, marked],
+  )
   const report = useMemo(() => {
     if (!data || data.slot.cycle !== 1) return
+    if (collectionPlan) return collectionPlan
     return continueRoute(focused, data.events, data.inventory, data.slot.stats, manual)
-  }, [focused, data, manual])
+  }, [focused, data, manual, collectionPlan])
   const reset = (id?: number) => {
     select(id)
     pick(undefined)
     mark([])
+    setMarked(new Set())
+    collect(undefined)
+    showMore(40)
     setTab(pages[0])
     setNote('')
   }
@@ -101,9 +149,19 @@ export function SaveProgress({
     }
     setSlots(list)
   }
-  const hasPlan = !!target || !!journey.items.length || !!journey.seq.length
-  const title = target ? targetName(target) : plan.name
+  const hasPlan = !!scope || !!target || !!journey.items.length || !!journey.seq.length
+  const title = scope?.title ?? (target ? targetName(target) : plan.name)
   const remaining = journey.items.filter((v) => !plan.checked.includes(v.id))
+  const next = active
+    ? ids.find((id) => atlas[id].name === report?.actions[0]?.place)
+    : remaining[0]?.place
+  const counts = useMemo(() => {
+    if (!catalog) return
+    const wanted = scope && new Set(scope.ids)
+    return countRegions(
+      catalog.rows.filter((r) => (!wanted || wanted.has(r.id)) && outstanding(r, marked)),
+    )
+  }, [catalog, scope, marked])
   const lines = active
     ? [
         error
@@ -156,7 +214,7 @@ export function SaveProgress({
         {error ? <AlertTriangle /> : sync ? <RefreshCw /> : <Database />}
         <span>{sync ? '同步中' : active ? '剩余路线' : '游戏存档'}</span>
       </button>
-      <FloatingGuide title={title} lines={lines} />
+      <FloatingGuide title={title} lines={lines} next={next} counts={counts} />
       {createPortal(
         <dialog ref={ref} className="saveProgress" aria-label="游戏存档与剩余路线">
           <div className="saveTitle">
@@ -168,7 +226,7 @@ export function SaveProgress({
               <X />
             </button>
           </div>
-          <div className="saveBody">
+          <div className="saveBody" ref={body}>
             <SaveFileControl
               active={!!active}
               onFile={load}
@@ -230,57 +288,84 @@ export function SaveProgress({
                 )}
               </div>
             )}
-            {data && (
+            {data && catalog && (
               <>
                 <div className="saveTabs">
                   {pages.map((page) => (
-                    <button key={page} aria-pressed={tab === page} onClick={() => setTab(page)}>
+                    <button key={page} aria-pressed={tab === page} onClick={() => go(page)}>
                       {page}
                     </button>
                   ))}
                 </div>
-                {tab === pages[0] &&
+                {tab === '剩余路线' &&
                   (report ? (
                     <>
-                      <div className="saveTarget">
-                        <label>
-                          按什么目标继续
-                          <select
-                            aria-label="按什么目标继续"
-                            value={target ?? ''}
-                            onChange={(e) => pick((e.target.value || undefined) as Key | undefined)}
+                      {scope ? (
+                        <div className="saveCollectTarget">
+                          <h3>收集路线 · {scope.title}</h3>
+                          <button onClick={() => go('查漏补缺')}>查看收集清单</button>
+                          <button
+                            onClick={() => {
+                              collect(undefined)
+                              showMore(40)
+                            }}
                           >
-                            <option value="">当前方案 · {plan.name}</option>
-                            <optgroup label="临时目标 · 首领、支线或结局">
-                              {targets?.map((k) => (
-                                <option key={k} value={k}>
-                                  {targetName(k)}
-                                </option>
-                              ))}
-                            </optgroup>
-                          </select>
-                        </label>
-                        <small>
-                          {target
-                            ? '只排这个目标，不覆盖原方案。'
-                            : editing
-                              ? '使用上次已应用的目标。'
-                              : '原路线与手动勾选保持不变。'}
-                        </small>
-                      </div>
-                      {!hasPlan && <p>请选择临时目标，或回到「周目目标」生成路线。</p>}
+                            返回原方案
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="saveTarget">
+                          <label>
+                            按什么目标继续
+                            <select
+                              aria-label="按什么目标继续"
+                              value={target ?? ''}
+                              onChange={(e) => pick((e.target.value || undefined) as Key | undefined)}
+                            >
+                              <option value="">当前方案 · {plan.name}</option>
+                              <optgroup label="临时目标 · 首领、支线或结局">
+                                {targets?.map((k) => (
+                                  <option key={k} value={k}>
+                                    {targetName(k)}
+                                  </option>
+                                ))}
+                              </optgroup>
+                            </select>
+                          </label>
+                          <small>
+                            {target
+                              ? '只排这个目标，不覆盖原方案。'
+                              : editing
+                                ? '使用上次已应用的目标。'
+                                : '原路线与手动勾选保持不变。'}
+                          </small>
+                        </div>
+                      )}
+                      {!hasPlan && (
+                        <p>
+                          可在「查漏补缺」直接生成收集路线，也可选择临时目标或回到「周目目标」生成路线。
+                        </p>
+                      )}
                       <div className="saveSummary">
                         <span>
                           <b>
                             {target ? Number(data.events.done.includes(target)) : report.finished.length}
                           </b>
-                          {target ? '已完成目标' : '原路线已完成'}
+                          {scope ? '已确认收集' : target ? '已完成目标' : '原路线已完成'}
                         </span>
                         <span>
                           <b>{report.actions.length}</b>剩余行动
                         </span>
                         <span>
-                          <b>{report.owned.length}</b>目标装备已持有
+                          {collectionPlan ? (
+                            <>
+                              <b>{collectionPlan.planned}</b>安排收集
+                            </>
+                          ) : (
+                            <>
+                              <b>{report.owned.length}</b>目标装备已持有
+                            </>
+                          )}
                         </span>
                       </div>
                       {report.owned.length > 0 && (
@@ -289,7 +374,15 @@ export function SaveProgress({
                           <p>{report.owned.join('、')}</p>
                         </details>
                       )}
-                      {data.events.notes.length > 0 && (
+                      {collectionPlan && collectionPlan.skipped.length > 0 && (
+                        <details>
+                          <summary>未排入的目标与原因 · {collectionPlan.skipped.length}</summary>
+                          {collectionPlan.skipped.map((reason, i) => (
+                            <p key={i}>{reason}</p>
+                          ))}
+                        </details>
+                      )}
+                      {!scope && data.events.notes.length > 0 && (
                         <section className="saveNotes">
                           {data.events.notes.map((t) => (
                             <p key={t}>{t}</p>
@@ -301,6 +394,20 @@ export function SaveProgress({
                           {n}
                         </p>
                       ))}
+                      {!!scope && !!marked.size && (
+                        <details>
+                          <summary>手动确认的收集 · {marked.size}</summary>
+                          <div className="saveMarks">
+                            {catalog.rows
+                              .filter((r) => marked.has(r.id))
+                              .map((r) => (
+                                <button key={r.id} onClick={() => toggle(r.id)}>
+                                  {r.name} · 撤销
+                                </button>
+                              ))}
+                          </div>
+                        </details>
+                      )}
                       {!!manual.length && (
                         <div className="saveMarks">
                           手动确认过的行动
@@ -322,7 +429,7 @@ export function SaveProgress({
                             按最近一次存档试排。未识别的行动按尚未完成列出，已做过可手动确认。涉及剧情分歧时请先核对。
                           </p>
                           <ol className="saveList">
-                            {report.actions.map((a, i) => (
+                            {report.actions.slice(0, scope ? limit : undefined).map((a, i) => (
                               <li key={a.id} data-action={a.id}>
                                 {i === 0 ? <ArrowRight /> : <b>{i + 1}</b>}
                                 <div>
@@ -338,6 +445,12 @@ export function SaveProgress({
                                     </p>
                                   ))}
                                 </div>
+                                {a.collectionId && (
+                                  <button className="saveMark" onClick={() => toggle(a.collectionId!)}>
+                                    <Check />
+                                    已收集
+                                  </button>
+                                )}
                                 {a.confirm && (
                                   <button
                                     className="saveMark"
@@ -351,6 +464,11 @@ export function SaveProgress({
                               </li>
                             ))}
                           </ol>
+                          {scope && report.actions.length > limit && (
+                            <button className="saveExpand" onClick={() => showMore(limit + 60)}>
+                              查看更多行动 · {limit} / {report.actions.length}
+                            </button>
+                          )}
                         </>
                       ) : (
                         hasPlan && (
@@ -365,8 +483,30 @@ export function SaveProgress({
                   ) : (
                     <p>目前只为本体第一周目重算路线。可在其他页签查看读取结果。</p>
                   ))}
-                {tab === pages[1] && <World data={data} />}
-                {tab === pages[2] && <Items data={data} />}
+                {tab === '查漏补缺' && (
+                  <CollectionPanel
+                    catalog={catalog}
+                    marked={marked}
+                    toggle={toggle}
+                    onCollect={generate}
+                    next={next}
+                    canPlan={data.slot.cycle === 1}
+                  />
+                )}
+                {tab === '流派推荐' &&
+                  (data.slot.cycle === 1 ? (
+                    <BuildSuggestions
+                      inventory={data.inventory}
+                      stats={data.slot.stats}
+                      blocked={catalog.blocked}
+                      onCollect={generate}
+                    />
+                  ) : (
+                    <p>目前只按首周目进度推荐组合和缺件路线。</p>
+                  ))}
+                {tab === '属性收益' && <Scaling inventory={data.inventory} stats={data.slot.stats} />}
+                {tab === '游戏进度' && <World data={data} />}
+                {tab === '装备与材料' && <Items data={data} />}
               </>
             )}
           </div>

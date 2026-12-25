@@ -1,0 +1,80 @@
+.buildSuggestions .buildControls,
+.buildSuggestions .buildCount,
+.buildSuggestions .buildHeading,
+.buildSuggestions .buildExtra,
+.buildSuggestions .buildParts {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+}
+.buildSuggestions .buildControls {
+  margin: 0 0 10px;
+}
+.buildSuggestions .buildControls label {
+  gap: 5px;
+  cursor: pointer;
+}
+.buildSuggestions .buildControls input[type='search'] {
+  flex: 1 0 160px;
+  min-width: 0;
+}
+.buildSuggestions .buildControls input[type='checkbox'] {
+  accent-color: var(--mint);
+}
+.buildSuggestions .buildCount {
+  margin: 14px 0 8px;
+}
+.buildSuggestions .buildCount strong,
+.buildSuggestions h3,
+.buildSuggestions p.buildCaution {
+  color: var(--gold);
+}
+.buildSuggestions article {
+  border: 1px solid var(--line);
+  background: #182725;
+  border-radius: 8px;
+  padding: 13px 16px;
+  margin-bottom: 10px;
+}
+.buildSuggestions .buildHeading {
+  margin-bottom: 10px;
+  color: var(--dim);
+}
+.buildSuggestions h3 {
+  font: 600 17px var(--serif);
+  margin-right: auto;
+}
+.buildSuggestions .buildParts {
+  gap: 5px 8px;
+  margin-bottom: 6px;
+}
+.buildSuggestions .buildParts > span {
+  background: #101d1d;
+  border-radius: 4px;
+  padding: 4px 10px;
+}
+.buildSuggestions .havePart,
+.buildSuggestions .missingPart {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--mint);
+}
+.buildSuggestions .missingPart {
+  color: #f8bc8f;
+}
+.buildSuggestions .buildExtra,
+.buildSuggestions p {
+  color: var(--dim);
+  font-size: 13px;
+}
+.buildSuggestions p.buildChanges {
+  color: var(--mint);
+}
+.buildSuggestions article button {
+  margin-top: 8px;
+  color: var(--gold);
+  border: 1px solid #65593c;
+  padding-inline: 10px;
+}

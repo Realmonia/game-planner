@@ -1,0 +1,219 @@
+.collect {
+  font-size: 14px;
+  line-height: 1.55;
+}
+.collectTotals,
+.collectSeries {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+}
+.collectTotals button,
+.collectSeries button {
+  display: grid;
+  text-align: left;
+  grid-template-columns: 1fr auto;
+  gap: 6px;
+  align-items: center;
+  background: #1b2c29;
+  color: #bcd2c7;
+  font-size: 13px;
+  border: 1px solid #324940;
+  padding: 12px 14px;
+  border-radius: 7px;
+}
+.collectTotals strong {
+  color: var(--mint);
+  font: 22px var(--serif);
+}
+.collectTotals small {
+  font: 14px system-ui;
+  color: #b4c6ba;
+}
+.collectTotals progress {
+  margin: 0;
+  width: 100%;
+  grid-column: 1/-1;
+  height: 5px;
+  appearance: none;
+  background: #334a44;
+  border: none;
+  border-radius: 2px;
+  overflow: hidden;
+}
+.collectTotals progress::-webkit-progress-bar {
+  background: #334a44;
+}
+.collectTotals progress::-webkit-progress-value {
+  background: var(--mint);
+}
+.collectSeries button {
+  background: transparent;
+  color: var(--gold);
+  font-size: 13px;
+  padding-block: 6px;
+}
+.collectSeries {
+  margin: 8px 0;
+}
+.collectSeries progress {
+  display: none;
+}
+.collectSeries small {
+  font-size: 13px;
+  font-weight: 400;
+}
+.collectHelp,
+.collectArea {
+  margin: 9px 0;
+  color: var(--dim);
+  font-size: 13px;
+}
+.collectArea b {
+  color: var(--gold);
+}
+.collectFilter,
+.collectStates,
+.collectPlan {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.collectFilter {
+  margin-block: 12px;
+}
+.collectFilter label {
+  flex: 1 0 140px;
+  flex-wrap: nowrap;
+  gap: 6px;
+  color: var(--dim);
+}
+.collectFilter input[type='search'] {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+}
+.collectFilter select,
+.collectFilter button,
+.collectFilter input {
+  font-size: 13px;
+}
+.collectFilter button,
+.collectStates button,
+.collectEntry button,
+.collectMore {
+  border: 1px solid var(--line);
+  padding: 6px 9px;
+  border-radius: 5px;
+  color: #c3d1c6;
+  font-size: 13px;
+}
+.collectStates button {
+  border-color: transparent;
+}
+.collect button[aria-pressed='true'],
+.collectMapToggle[aria-expanded='true'],
+.collect button:not(:disabled):hover {
+  border-color: #a99463;
+  background: #332f22;
+  color: var(--gold);
+}
+.collectPlan {
+  position: sticky;
+  top: -20px;
+  z-index: 3;
+  justify-content: space-between;
+  margin-top: 8px;
+  padding: 10px 12px;
+  background: #192d29;
+  border: 1px solid #37544a;
+  border-radius: 6px;
+  color: #bfd1c7;
+}
+.collectPlan span {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.collectPlan button {
+  padding: 7px 10px;
+  gap: 6px;
+}
+.collectPlan span button {
+  color: var(--gold);
+}
+.collectEntry {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 9px;
+  border-bottom: 1px solid var(--line);
+}
+.collectEntry input {
+  accent-color: var(--mint);
+  margin: 15px 0 0;
+}
+.collectEntry summary {
+  display: grid;
+  align-items: center;
+  grid-template-columns: auto minmax(0, 1fr) minmax(120px, 31%) 85px;
+  gap: 8px;
+  list-style: none;
+}
+.collectEntry summary::-webkit-details-marker {
+  display: none;
+}
+.collectEntry summary b {
+  font-weight: 500;
+  color: #eee8d7;
+}
+.collectEntry summary span,
+.collectEntry summary svg {
+  color: var(--dim);
+  font-size: 12px;
+}
+.collectEntry details[open] svg {
+  transform: rotate(180deg);
+}
+.collectEntry summary em {
+  font-style: normal;
+  font-size: 12px;
+}
+.collectEntry .check {
+  color: var(--gold);
+}
+.collectEntry .closed {
+  color: #ffb494;
+}
+.collectEntry .collectOne {
+  margin: 6px 0;
+  color: var(--mint);
+}
+.collectMore {
+  width: 100%;
+  margin-top: 12px;
+}
+@media (max-width: 735px) {
+  .collectTotals button,
+  .collectSeries button {
+    padding: 6px;
+    grid-template-columns: 1fr;
+  }
+  .collectEntry summary {
+    grid-template-columns: auto 1fr auto;
+  }
+  .collectEntry summary span {
+    grid-row: 2;
+    grid-column: 2/-1;
+  }
+  .collectEntry {
+    gap: 5px;
+  }
+  .collectEntry summary em {
+    font-size: 11px;
+  }
+  .collectPlan {
+    top: -13px;
+  }
+}
