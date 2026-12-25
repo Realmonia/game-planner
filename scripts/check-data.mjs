@@ -2,7 +2,7 @@ import { equipment, itemsById } from '../src/games/elden-ring/equipment.ts'
 import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
 import { atlas, ids, edges, sources } from '../src/games/elden-ring/world.ts'
-import { keys, steps, rules } from '../src/games/elden-ring/progress.ts'
+import { keys, steps, rules, routeBattles } from '../src/games/elden-ring/progress.ts'
 import { bosses, stops, rewards } from '../src/games/elden-ring/campaign.ts'
 import { reference } from '../docs/p3/checks.mjs'
 import { sourceIds, sites, veins } from '../src/games/elden-ring/sources.ts'
@@ -36,6 +36,8 @@ export function auditData() {
     const rule = rules[k]
     for (const parent of [
       ...(rule.needs ?? []),
+      ...(rule.count?.of ?? []),
+      ...(rule.via ?? []),
       ...(rule.oneOf ?? []),
       ...(rule.before ?? []),
       ...(rule.pause ? [rule.pause.from, rule.pause.until] : []),
@@ -60,7 +62,7 @@ export function auditData() {
     }
     visit(site.id, new Set([site.id]))
     if (site.boss) {
-      assert.ok(!keys.includes(site.id), site.id + ' 重复占用主线 ID')
+      if (keys.includes(site.id)) assert.equal(steps[site.id].boss, true, site.id + ' 不是战斗')
       if (site.beforeBoss)
         assert.ok(sites.some((s) => s.boss && s.id === site.beforeBoss && s.id !== site.id))
       if (site.incompatible)
@@ -100,12 +102,14 @@ export function auditData() {
     ]),
   )
   return {
-    pack: 'base-3',
+    pack: 'base-4',
     patch: 'unverified',
     locations: ids.length,
     connections: edges.length,
     steps: keys.length,
-    battles: bosses.length,
+    legacyRewardBattles: bosses.length,
+    routeBattles: routeBattles.length,
+    sharedBattles: supply.filter((s) => routeBattles.includes(s.id)).length,
     supplyBattles: supply.length,
     weaponPresets: catalog.length,
     equipment: equipment.length,

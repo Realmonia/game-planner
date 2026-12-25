@@ -1,4 +1,4 @@
-import { engine, type Key, type RecordState } from './progress.ts'
+import { engine, rules, keys, type Key, type RecordState } from './progress.ts'
 
 export const flames = {
   unknown: '尚未核对',
@@ -23,12 +23,22 @@ export const references = [
 
 // Evaluate the prefix at the moment of choice. Later pickups cannot unlock an earlier ending.
 export function endingChoices(base: RecordState, route: readonly Key[], input = unconfirmed) {
-  const at = route.indexOf('mend')
+  const at = route.findIndex((k) => rules[k].terminal)
   const state = (at < 0 ? route : route.slice(0, at)).reduce(engine.apply, base)
+  const confirmed = { order: state.runeOrder, dusk: state.runeDusk, curse: state.runeCurse }
+  const chosen = at >= 0 ? route[at] : undefined
+  const actual = state.cure
+    ? 'cured'
+    : state.frenzy
+      ? route.indexOf('forge') >= 0 && route.indexOf('frenzy') > route.indexOf('forge')
+        ? 'after'
+        : 'before'
+      : input.flame
+  input = { flame: actual, runes: runeKeys.filter((k) => confirmed[k] || input.runes.includes(k)) }
   const locked = input.flame === 'before' || input.flame === 'after'
   const check = (title: string, detail: string, extra?: string, fire = false) => {
     let reason = ''
-    if (base.mend === true) reason = '起点已选择修复法环'
+    if (keys.some((k) => rules[k].terminal && base[k] === true)) reason = '起点已选择结局'
     else if (input.flame === 'unknown') reason = '待确认癫火状态'
     else if (locked && !fire) reason = '癫火锁定'
     else if (fire && !locked) reason = input.flame === 'cured' ? '癫火已解除' : '尚未继承癫火'
@@ -53,7 +63,7 @@ export function endingChoices(base: RecordState, route: readonly Key[], input = 
     ),
     check('癫火之王', '保留癫火，触碰玛莉卡。', undefined, true),
   ]
-  const conflict = locked && base.mend !== true && at >= 0
+  const conflict = !!chosen && locked !== (chosen === 'endFlame')
   return {
     options,
     locked,

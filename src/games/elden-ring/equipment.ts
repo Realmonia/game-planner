@@ -28,10 +28,68 @@ export type Item = {
   aff?: string[]
   memory?: number
 }
+// Stable item IDs and path indices keep localization and old plans independent.
+const questPickups: Record<string, Key> = {
+  '02082C10/0': 'seal',
+  '200004CE/0': 'alexEarly',
+  '200004CF/0': 'alexDuel',
+  '200008A2/0': 'jarBairn',
+  '2000042E/0': 'millicent',
+  '200004E2/0': 'earlyProsthesis',
+  '200004E2/1': 'duel-millicent',
+  '20000821/0': 'aid-millicent',
+  '40001216/0': 'thops',
+  '80007918/0': 'thops',
+  '100FDEE4/0': 'runeOrder',
+  '100FDF48/0': 'runeOrder',
+  '100FDFAC/0': 'runeOrder',
+  '003DF360/0': 'sword',
+  '10029874/0': 'sword',
+  '100298D8/0': 'sword',
+  '1002993C/0': 'sword',
+  '10029C5C/0': 'sword',
+  '1009EEF8/0': 'diallos',
+  '004CC070/0': 'godrick',
+  '40001C20/0': 'prosthesis',
+}
+function progressPath(id: string, path: Acquisition, index: number): Acquisition {
+  const story = questPickups[id + '/' + index]
+  if (story) return { ...path, gate: story }
+  return path
+}
 export const equipment: Item[] = records.map((r) => ({
   ...r,
+  paths: (r.paths as Acquisition[]).map((p, i) => progressPath(r.id, p, i)),
   note: r.paths.map((p: { note: string }) => p.note).join(' / '),
 })) as Item[]
+const normalize = (s: string) =>
+  s
+    .normalize('NFKC')
+    .replace(/[\s'’·:]/g, '')
+    .toLowerCase()
+export function describe(t: Item) {
+  const stats = t.req?.flatMap((n, i) => (n ? [['力', '敏', '智', '信', '感'][i] + n] : []))
+  return [
+    t.group,
+    stats?.join(' '),
+    t.kg != null ? t.kg + ' 重量' : '',
+    t.memory ? t.memory + ' 格' : '',
+    t.mat === 10 ? '失色' : t.mat === 25 ? '普通' : t.mat === 0 ? '不可强化' : '',
+  ]
+    .filter(Boolean)
+    .join(' · ')
+}
+export function searchEquipment(options: Item[], query: string, filter: string) {
+  const term = normalize(query)
+  const exact = (item: Item) =>
+    Number([item.name, item.en, item.name.replace(/^战灰：/, '')].some((s) => normalize(s) === term))
+  return options
+    .filter(
+      (i) =>
+        (!filter || i.group === filter) && normalize(i.name + i.en + i.group + i.note).includes(term),
+    )
+    .sort((a, b) => (term ? exact(b) - exact(a) : 0))
+}
 export const itemsById = new Map(equipment.map((x) => [x.id, x]))
 export const hands = ['right', 'left', 'right2', 'left2', 'right3', 'left3']
 export const clothing = ['head', 'body', 'arms', 'legs']
@@ -176,6 +234,12 @@ export function gearGoals(o?: Outfit) {
     ]),
   ]
 }
+export function pickupIssue(s: Acquisition, confirmed: boolean, state: RecordState, seen: Set<string>) {
+  if (s.gate && engine.value(state, s.gate) !== true) return '进度未到'
+  if (s.boss && !seen.has(s.boss)) return '前置战未完成'
+  if (confirmed) return ''
+  return s.random ? '刷取待确认' : s.conditional ? '取得条件待确认' : ''
+}
 export function equipmentReady(o: Outfit, state: RecordState, seen: Set<string>) {
   return acquisitions(o).map((a) => {
     const { source: s, start } = a
@@ -183,17 +247,7 @@ export function equipmentReady(o: Outfit, state: RecordState, seen: Set<string>)
       ? ''
       : !s
         ? '已排除全部来源'
-        : s.gate && engine.value(state, s.gate) !== true
-          ? '进度未到'
-          : s.boss && !seen.has(s.boss)
-            ? '前置战未完成'
-            : o.confirmed?.includes(s.id)
-              ? ''
-              : s.random
-                ? '刷取待确认'
-                : s.conditional
-                  ? '取得条件待确认'
-                  : ''
+        : pickupIssue(s, !!o.confirmed?.includes(s.id), state, seen)
     return { ...a, missing }
   })
 }

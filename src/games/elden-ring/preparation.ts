@@ -269,7 +269,7 @@ export function prepare(
     (!s.night || c.night) &&
     (!s.extended || c.extended) &&
     (!s.gate || engine.value(state, s.gate) === true) &&
-    (s.id !== 'dynasty' || engine.value(state, 'altus') === true) &&
+    (!s.threshold || engine.count(state, s.threshold)?.met === true) &&
     (!s.mine || !banned.has('trap') || !banned.has('road'))
   function checkpoint(check: Check, index: number) {
     const events: StopEvent[] = [],

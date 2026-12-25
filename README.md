@@ -6,7 +6,7 @@
 
 玩家选择目标，规划器解释前置条件、替代路线和可能错过的奖励。可编辑、保存、复制周目方案，用 JSON 文件分享。实玩进度单独确认。
 
-**当前为 P3 预发布版。** [版本日志](CHANGELOG.md) · [参与贡献](CONTRIBUTING.md) · [材料和属性的出处](docs/p3/network.md) · [如何记录一条实测](docs/p3/verification.md#怎样对照实机)。已收录 28 个地点、33 条连接、44 个进度节点、[197 条来源](docs/p3/coverage.md)，包含 [117 场可单独安排的战斗](docs/p3/encounters.md)，另有 40 处圣杯补给。当前均为参考资料，未做实机版本认证。图中位置只表示逻辑关系。详见[本体数据范围和缺项](docs/p4/data.md)、[P3 装备与资源](docs/roadmap.md#p3-status)和 [P2 自主规划](docs/roadmap.md#p2-status)。
+**当前为 v0.4.0-beta.1 桌面预发布版。** [版本日志](CHANGELOG.md) · [参与贡献](CONTRIBUTING.md) · [材料和属性的出处](docs/p3/network.md) · [如何记录一条实测](docs/p3/verification.md#怎样对照实机)。已收录 28 个地点、33 条连接、147 个进度记录、[197 条来源](docs/p3/coverage.md)，包含 [117 场地区战斗](docs/p3/encounters.md)，另有 40 处圣杯补给。当前均为参考资料，未做实机版本认证。关系图合并同一战斗后共 231 个节点，位置表示地区方位，前置条件由规则求解。支持六种结局和王城替代入口。见[建模与存储](docs/p4/model.md)、[分区和 NPC 核对](docs/p4/coverage.md)。详见[本体数据范围和缺项](docs/p4/data.md)、[P3 装备与资源](docs/roadmap.md#p3-status)和 [P2 自主规划](docs/roadmap.md#p2-status)。
 
 ## 运行
 

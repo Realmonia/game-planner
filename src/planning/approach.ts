@@ -8,14 +8,13 @@ export function approach(d: Sheet, host: Key, gates: Key[]) {
   const at = d.route.indexOf(host)
   if (at < 0) return
   const prefix = d.route.slice(0, at)
-  const path: Key[] = []
-  for (const gate of gates) {
-    const route = [...prefix, ...path]
-    if (engine.value(route.reduce(engine.apply, d.base), gate) === true) continue
-    const extra = preview({ ...d, route, prep: undefined }, d.goals, d.avoid, d.blade).propose(gate).plan
-    if (!extra.length || extra.includes(host)) return
-    path.push(...extra)
-  }
+  // The checkpoint cannot be used as its own prerequisite. A blocked
+  // witness may change the chosen entrance or the subset of rewards.
+  const atPrefix = preview({ ...d, route: prefix, prep: undefined }, d.goals, d.avoid, d.blade)
+  const banned = new Set<Key>([...atPrefix.blocked, host])
+  for (const id of d.prep?.excluded ?? []) banned.add(id as Key)
+  const path = engine.solve(atPrefix.state, gates, banned, d.route)
+  if (!path) return
   const next = {
     ...d,
     route: [...prefix, ...path, ...d.route.slice(at).filter((k) => !path.includes(k))],

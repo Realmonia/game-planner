@@ -1,4 +1,5 @@
 import { ChevronRight, Swords, ArrowRight } from 'lucide-react'
+import { rules } from '../games/elden-ring/progress'
 import { byId, label, type Key, type Sheet } from './model'
 import type { Desk } from './logic'
 import { battleParents, encounters, allowedAt, rack, place, configure, routeGates } from './arsenal'
@@ -99,6 +100,9 @@ export function SourceNode({
             </p>
           )}
         </>
+      )}
+      {site.threshold && (
+        <small>路线前置 · 大卢恩任选 {rules[site.threshold].count!.min} 枚，面见恩雅</small>
       )}
       {gates.map((gate) => (
         <button key={gate} className="jump" onClick={() => desk.select(gate)}>

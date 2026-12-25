@@ -1,4 +1,4 @@
-import { inspectOutfit, armId, equipment } from '../games/elden-ring/equipment.ts'
+import { inspectOutfit, armId, equipment, pickupIssue } from '../games/elden-ring/equipment.ts'
 import { createPickupLog, pouchLimit } from './charmAccess.ts'
 import { attributes, charms, weaponStats as stats, panelIndex } from './attributes.ts'
 import { byId, isBattle, label, type View, type Key } from './model.ts'
@@ -10,6 +10,7 @@ import { engine } from '../games/elden-ring/progress.ts'
 import { enemy, sequence, settings, projections, type Encounter } from './supplyReplay.ts'
 import {
   rack,
+  armPickups,
   battleParents,
   encounters,
   gripNeeds,
@@ -28,7 +29,14 @@ const charmWeights = new Map(
 )
 
 export type Shortage = { tier: number; somber: boolean; need: number; name: string }
-type Result = { owned: boolean; actual: number; issues: string[]; gap?: Shortage; before: number }
+type Result = {
+  pickup?: ReturnType<typeof armPickups>[number] & { missing: string }
+  owned: boolean
+  actual: number
+  issues: string[]
+  gap?: Shortage
+  before: number
+}
 type Frame = ReturnType<typeof attributes> & {
   after: StopEvent[]
   collected: Set<string>
@@ -78,6 +86,7 @@ export function replay(v: View) {
   const normal = [...r.normal],
     rare = [...r.stock]
   const { hero, outfit } = d as Session
+  const extras = new Map(armPickups(r.list, outfit).map((a) => [a.weaponId, a]))
   let base = [pref.level, ...pref.stats, ...(hero?.values?.slice(4) ?? Array(5).fill(null))]
   let extraSeeds = 0
   let heavy = false
@@ -137,6 +146,7 @@ export function replay(v: View) {
       invalid.push(id)
       continue
     }
+    if (d.route.includes(id as Key)) continue
     pinMap.set(k, [...(pinMap.get(k) ?? []), id])
   }
   const pickup = createPickupLog(hero)
@@ -178,7 +188,12 @@ export function replay(v: View) {
     for (const w of r.list) {
       const name = w.name,
         isRare = somber(w)
-      const chosen = gear?.entries.find((e) => armId(e.item.id) === w.id)
+      const extra = extras.get(w.id)
+      const pickup = extra && {
+        ...extra,
+        missing: pickupIssue(extra.source, extra.confirmed, state, seen),
+      }
+      const chosen = gear?.entries.find((e) => armId(e.item.id) === w.id) ?? pickup
       const owned = chosen
         ? !chosen.missing
         : w.id.startsWith('gear-')
@@ -281,7 +296,7 @@ export function replay(v: View) {
         }
       }
       levels[w.id] = level
-      weapons[w.id] = { owned, actual: level, issues, gap, before }
+      weapons[w.id] = { pickup, owned, actual: level, issues, gap, before }
     }
     const frame = {
       ...panel,
@@ -441,6 +456,7 @@ export function replay(v: View) {
         projections.set(temp, { rows, error })
       }
       const snap = resolve(index, k)
+      if (byId.get(k)?.boss) seen.add(k)
       pickup('>' + k, v.history[index + 1], seen, (label, source) =>
         snap.after.push({ label, source, delta: 0, balance: 0 }),
       )

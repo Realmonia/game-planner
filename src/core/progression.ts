@@ -3,6 +3,9 @@ import { all, any, not, type Fact } from './rules.ts'
 // Permanent milestones only. "oneOf" is an automatic result, never an extra click.
 export type Rule<K extends string> = {
   defer?: boolean
+  terminal?: boolean
+  via?: readonly K[]
+  count?: { of: readonly K[]; min: number }
   needs?: readonly K[]
   oneOf?: readonly K[]
   before?: readonly K[]
@@ -12,6 +15,53 @@ export type Snapshot<K extends string> = Readonly<Record<K, Fact>>
 export type Status = 'done' | 'ready' | 'later' | 'restricted' | 'lost' | 'unknown'
 export function createEngine<K extends string>(rules: Record<K, Rule<K>>) {
   const keys = Object.keys(rules) as K[]
+  const ends = keys.filter((k) => rules[k].terminal)
+  // Automatic facts must bottom out in actions. Action choices themselves
+  // may legitimately form cycles with an independent way in.
+  const validated = new Set<K>()
+  function validate(k: K, path: Set<K>) {
+    if (validated.has(k)) return
+    const r = rules[k]
+    if (!r || path.has(k)) throw Error('Invalid automatic fact: ' + k)
+    const refs = [
+      ...(r.needs ?? []),
+      ...(r.via ?? []),
+      ...(r.before ?? []),
+      ...(r.oneOf ?? []),
+      ...(r.pause ? [r.pause.from, r.pause.until] : []),
+    ]
+    if (
+      refs.some((x) => x === k || !Object.hasOwn(rules, x)) ||
+      r.via?.length === 0 ||
+      (r.oneOf && (!r.oneOf.length || r.needs || r.via || r.before || r.pause || r.terminal))
+    )
+      throw Error('Invalid progress rule: ' + k)
+    for (const x of r.oneOf ?? []) validate(x, new Set([...path, k]))
+    validated.add(k)
+  }
+  for (const k of keys) {
+    validate(k, new Set())
+    const c = rules[k].count
+    if (
+      c &&
+      (!Number.isInteger(c.min) ||
+        c.min < 1 ||
+        c.min > c.of.length ||
+        new Set(c.of).size !== c.of.length ||
+        c.of.some((x) => !keys.includes(x) || x === k) ||
+        rules[k].oneOf)
+    )
+      throw Error('Invalid count rule: ' + k)
+  }
+  function count(s: Snapshot<K>, k: K) {
+    const c = rules[k].count
+    if (!c) return null
+    const have = c.of.filter((x) => value(s, x) === true)
+    const unknown = c.of.filter((x) => value(s, x) == null)
+    const met: Fact = have.length >= c.min ? true : have.length + unknown.length >= c.min ? null : false
+    return { ...c, have, unknown, met }
+  }
+  const closures = new Set(keys.flatMap((k) => rules[k].before ?? []))
   function value(s: Snapshot<K>, k: K): Fact {
     if (s[k] !== false) return s[k]
     const choices = rules[k].oneOf
@@ -25,11 +75,26 @@ export function createEngine<K extends string>(rules: Record<K, Rule<K>>) {
       parents.push(r.pause.until)
     return parents
   }
+  function entrances(s: Snapshot<K>, k: K) {
+    const via = rules[k].via
+    return via ? any(...via.map((x) => value(s, x))) : true
+  }
+  function candidates(s: Snapshot<K>, k: K) {
+    const c = count(s, k)
+    return [
+      ...parents(s, k),
+      ...(entrances(s, k) === true ? [] : (rules[k].via ?? [])),
+      ...(c && !c.met ? c.of : []),
+    ]
+  }
   function gate(s: Snapshot<K>, k: K): Fact {
     const r = rules[k]
     if (r.oneOf) return false
     return all(
       not(value(s, k)),
+      ...ends.map((x) => not(value(s, x))),
+      entrances(s, k),
+      rules[k].count ? count(s, k)!.met : true,
       ...parents(s, k).map((x) => value(s, x)),
       ...(r.before ?? []).map((x) => not(value(s, x))),
       r.pause ? any(not(value(s, r.pause.from)), value(s, r.pause.until)) : true,
@@ -44,22 +109,49 @@ export function createEngine<K extends string>(rules: Record<K, Rule<K>>) {
     function visit(k: K) {
       if (wanted.has(k) || value(s, k) === true) return
       wanted.add(k)
-      parents(s, k).forEach(visit)
+      candidates(s, k).forEach(visit)
     }
     goals.forEach(visit)
     return wanted
   }
   // Work backwards to prune irrelevant actions, forwards to verify each hypothetical step.
   // Memoize complete states, including alternate routes to the same area.
+  // Many designs differ only in equipment. Cache decisions by the full planning
+  // state and return copies so callers may edit a proposed sequence independently.
+  const memo = new Map<string, K[] | null>()
   function solve(
     initial: Snapshot<K>,
     goals: readonly K[],
     blocked: ReadonlySet<K> = new Set(),
     prefer: readonly K[] = [],
   ) {
+    const id = JSON.stringify([keys.map((k) => initial[k]), goals, [...blocked], prefer])
+    if (!memo.has(id)) {
+      if (memo.size >= 384) memo.delete(memo.keys().next().value!)
+      memo.set(id, search(initial, goals, blocked, prefer))
+    }
+    return memo.get(id)?.slice() ?? null
+  }
+  function search(
+    initial: Snapshot<K>,
+    goals: readonly K[],
+    blocked: ReadonlySet<K> = new Set(),
+    prefer: readonly K[] = [],
+  ) {
+    const terminal = [...new Set(goals.filter((g) => rules[g].terminal))]
+    // A terminal transition must be last. If another goal explicitly activates
+    // its lock we must also schedule the release, even if the lock is not active yet.
+    const unlocks = terminal.flatMap((g) => {
+      const p = rules[g].pause
+      return p && goals.includes(p.from) ? [p.until] : []
+    })
+    if (unlocks.length) goals = [...new Set([...goals, ...unlocks])]
+    if (terminal.length > 1) return null
     const failed = new Set<string>()
+    const goalsSet = new Set(goals)
     function path(s: Snapshot<K>): K[] | null {
       if (goals.every((k) => value(s, k) === true)) return []
+      if (ends.some((x) => s[x] === true)) return null
       const hash = keys.map((k) => (s[k] === true ? '1' : s[k] === false ? '0' : '?')).join('')
       if (failed.has(hash)) return null
       const wanted = dependencies(s, goals)
@@ -76,6 +168,8 @@ export function createEngine<K extends string>(rules: Record<K, Rule<K>>) {
               : !blocked.has(k) &&
                 s[k] === false &&
                 (r.before ?? []).every((x) => value(s, x) === false) &&
+                (!r.via || r.via.some((x) => possible.has(x))) &&
+                (!r.count || r.count.of.filter((x) => possible.has(x)).length >= r.count.min) &&
                 parents(s, k).every((x) => possible.has(x))
           )
             possible.add(k)
@@ -90,14 +184,50 @@ export function createEngine<K extends string>(rules: Record<K, Rule<K>>) {
         if (!rules[k].oneOf) parents(s, k).forEach(requireStep)
       }
       goals.forEach(requireStep)
+      for (const g of required) {
+        if (
+          rules[g].before?.some(
+            (b) => required.has(b) && (rules[g].terminal || rules[b].before?.includes(g)),
+          )
+        )
+          return null
+      }
+      // Prefer prerequisites of a requested alternative over unrelated
+      // threshold candidates. This affects ordering only, never legality.
+      const favored = new Set(required)
+      for (const g of required) for (const x of rules[g].via ?? []) favored.add(x)
+      // When planned actions can fill a threshold, try them before spending
+      // another encounter. A candidate may itself need this gate (e.g. a
+      // late alternative entrance), so never ban the other witnesses.
+      const alternatives = new Set<K>()
+      for (const g of required) {
+        const c = rules[g].count
+        if (!c || !c.of.some((k) => required.has(k))) continue
+        for (const k of c.of) if (!required.has(k)) alternatives.add(k)
+      }
       const closes = new Set([...required].flatMap((k) => rules[k].before ?? []))
       const urgent = (k: K) =>
-        goals.includes(k) && rules[k].before?.some((x) => wanted.has(x) && gate(s, x) === true)
+        goalsSet.has(k) && rules[k].before?.some((x) => wanted.has(x) && gate(s, x) === true)
       const rank = (k: K) =>
-        (closes.has(k) ? 1000 : urgent(k) ? -1000 : rules[k].defer ? 2000 : 0) +
+        (rules[k].terminal ? 100000 : 0) +
+        (alternatives.has(k) ? 4000 : 0) +
+        (closes.has(k)
+          ? 1000
+          : urgent(k)
+            ? -1000
+            : rules[k].defer
+              ? favored.has(k)
+                ? 1500
+                : 2000
+              : 0) +
         (prefer.includes(k) ? prefer.indexOf(k) : prefer.length)
       const next = [...wanted]
-        .filter((k) => !blocked.has(k) && gate(s, k) === true)
+        .filter(
+          (k) =>
+            !blocked.has(k) &&
+            gate(s, k) === true &&
+            (!rules[k].terminal || goals.every((g) => g === k || value(s, g) === true)),
+        )
         .sort((a, b) => rank(a) - rank(b))
       for (const k of next) {
         const rest = path(apply(s, k))
@@ -130,7 +260,16 @@ export function createEngine<K extends string>(rules: Record<K, Rule<K>>) {
     if (value(s, k) !== false || seen.has(k)) return []
     const r = rules[k],
       visited = new Set([...seen, k])
-    const direct = r.before?.filter((x) => value(s, x) === true) ?? []
+    const direct = [...(r.before ?? []), ...ends].filter((x) => value(s, x) === true)
+    if (direct.length) return direct
+    if (r.via) {
+      const lost = r.via.map((x) => lossCauses(s, x, visited))
+      if (lost.every((a) => a.length)) return [...new Set(lost.flat())]
+    }
+    if (r.count) {
+      const lost = r.count.of.map((x) => lossCauses(s, x, visited)).filter((a) => a.length)
+      if (r.count.of.length - lost.length < r.count.min) return [...new Set(lost.flat())]
+    }
     const branches = parents(s, k).map((x) => lossCauses(s, x, visited))
     if (r.oneOf && branches.some((path) => !path.length)) return []
     return [...new Set([...direct, ...branches.flat()])]
@@ -181,5 +320,19 @@ export function createEngine<K extends string>(rules: Record<K, Rule<K>>) {
       dependencies: (goals: readonly K[]) => dependencies(s, goals),
     }
   }
-  return { keys, value, parents, gate, apply, analyze, solve, lossCauses }
+  return {
+    keys,
+    closures,
+    value,
+    parents,
+    entrances,
+    candidates,
+    dependencies,
+    count,
+    gate,
+    apply,
+    analyze,
+    solve,
+    lossCauses,
+  }
 }

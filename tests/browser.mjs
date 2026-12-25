@@ -266,7 +266,7 @@ try {
   }
   await snap('fresh')
   assert.equal(await page.locator('.orb.real').count(), 0)
-  assert.equal(await page.locator('.orb.enabled').count(), 6)
+  assert.equal(await page.locator('.orb.enabled').count(), 20)
   assert.ok(await page.locator('#plan-veil.enabled').isVisible())
   await click('击败马卡尔')
   await click('从古遗迹断崖登顶')

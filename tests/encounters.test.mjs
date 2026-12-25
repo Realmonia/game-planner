@@ -1,3 +1,6 @@
+import { layers, connections, planeOf, geography, localPositions } from '../src/journey/geography.ts'
+import { record, pickupWindow } from '../src/planning/readiness.ts'
+import { supplyOffers } from '../src/planning/supplyHelp.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { blank, project, prepared, by, restore, nodes } from '../src/journey/model.ts'
@@ -19,11 +22,11 @@ const extra = (j) => j.battles.flatMap((b) => (b.source ? [b.source.id] : []))
 test('all direct gates are visible and distinct from the next planned fight', () => {
   assert.equal(nodes.length, new Set(nodes.map((n) => [n.x, n.y].join(','))).size)
   assert.deepEqual(by.okina.parents, ['rold'])
-  assert.deepEqual(by['tree-knight'].parents, ['niall'])
+  assert.deepEqual(by['tree-knight'].parents, ['secret'])
   assert.deepEqual(by.malenia.parents, ['tree-knight'])
-  assert.deepEqual(by.lichdragon.parents, ['champions', 'delivered'])
-  assert.deepEqual(by['aid-jerren'].parents, ['queen', 'radahn'])
-  assert.deepEqual(by['aid-millicent'].parents, ['halig-spirit', 'oneil', 'dominula'])
+  assert.deepEqual(by.lichdragon.parents, ['fiaHug'])
+  assert.deepEqual(by['aid-jerren'].parents, ['queen', 'sellenSoul'])
+  assert.deepEqual(by['aid-millicent'].parents, ['halig-spirit', 'millicentPrayer'])
   assert.deepEqual(by.agheel.parents, [])
   assert.equal(sites.filter((s) => s.goldenSeeds).length, 8)
   assert.equal(sites.filter((s) => s.rewards?.some((x) => x.includes('露滴'))).length, 10)
@@ -91,4 +94,80 @@ test('Millicent and Sellen exclusive outcomes never grant both quest paths', () 
   assert.match(derive(blank(), { ...emptyIntent(), outfit }, []).warning, /互斥/)
   const without = project(prepared(plan, place(j.v.d, 'aid-millicent')))
   assert.ok(quickPlace(without.v, 'duel-millicent'))
+})
+
+test('regional and local views preserve every node and directed relationship', () => {
+  assert.equal(nodes.length, 231)
+  assert.deepEqual([layers.surface.length, layers.underground.length], [206, 25])
+  assert.equal(connections.length, 247)
+  assert.equal(connections.filter((e) => planeOf(by[e.from]) !== planeOf(by[e.to])).length, 17)
+  assert.deepEqual(new Set(Object.keys(geography)), new Set(nodes.map((n) => n.id)))
+  assert.equal(planeOf(by.dynasty), 'surface')
+  assert.equal(planeOf(by['blood-lord']), 'underground')
+  for (const group of Object.values(layers))
+    for (const t of group) {
+      const point = geography[t.id]
+      assert.ok(point.x >= 0 && point.x <= 1300 && point.y >= 0 && point.y <= 880, t.id)
+      for (const other of group) {
+        if (t === other) continue
+        const b = geography[other.id]
+        assert.ok(Math.hypot(point.x - b.x, point.y - b.y) > 48, t.id + ' & ' + other.id)
+      }
+      const direct = new Set([
+        t.id,
+        ...t.parents,
+        ...nodes.filter((n) => n.parents.includes(t.id)).map((n) => n.id),
+      ])
+      assert.deepEqual(new Set(Object.keys(localPositions(t.id, 1))), direct)
+      const two = new Set([...direct].flatMap((id) => Object.keys(localPositions(id, 1))))
+      assert.deepEqual(new Set(Object.keys(localPositions(t.id, 2))), two)
+    }
+  assert.ok(Object.hasOwn(localPositions('radahn', 1), 'nokron'))
+  assert.ok(!Object.hasOwn(localPositions('radahn', 1), 'mimic'))
+  assert.ok(Object.hasOwn(localPositions('radahn', 2), 'mimic'))
+})
+
+test('pickup deadlines follow actual fight order, including earlier supply fights in the same group', () => {
+  const v = project(prepared(plan, place(project(plan).v.d, 'tree-knight', 'beast'))).v
+  const loux = pickupWindow(v, 'loux')
+  assert.equal(loux.defaultAt, '<loux')
+  for (const value of ['start', '', '>gideon', '<loux']) assert.ok(loux.dates.has(value), value)
+  for (const value of ['>loux', '<site/niall', '<beast', '>beast'])
+    assert.ok(!loux.dates.has(value), value)
+  const knight = pickupWindow(v, 'site/tree-knight')
+  assert.ok(knight.dates.has('>site/niall'))
+  assert.ok(knight.dates.has('<site/tree-knight'))
+  assert.ok(!knight.dates.has('>site/tree-knight'))
+  assert.ok(!knight.dates.has('<beast'))
+})
+
+test('Marika’s Soreseal repairs a late prerequisite chain once and replays the intended fight', () => {
+  const charm = 'marika-sore'
+  function repair(d, at) {
+    const j = project(
+      prepared(
+        plan,
+        record(d, { accessories: { loux: { ids: [charm], slots: 4 } }, obtained: { [charm]: at } }),
+      ),
+    )
+    const a = j.battles.find((a) => a.id === 'loux')
+    assert.ok(a.issues.some((s) => s.includes('烙印')))
+    return supplyOffers(j.v, a).find((x) => x.charm === charm)
+  }
+  const original = place(project(plan).v.d, 'tree-knight', 'beast')
+  for (const at of ['<loux', '<beast', '<gideon', '']) {
+    const { next, reason } = repair(original, at)
+    assert.ok(next, reason)
+    assert.equal(next.hero.obtained[charm], '<loux')
+    const now = project(restore(JSON.parse(JSON.stringify(prepared(plan, next)))))
+    assert.deepEqual(extra(now), ['niall', 'tree-knight'])
+    assert.equal(rack(now.v.d).pins['tree-knight'], 'loux')
+    assert.deepEqual(now.battles.find((b) => b.id === 'loux').issues, [])
+    assert.equal(rack(original).pins.niall, 'beast')
+  }
+  const d = project(plan).v.d
+  const excluded = configure(d, { preference: { ...rack(d).preference, excluded: ['niall'] } })
+  const offer = repair(excluded, '<loux')
+  assert.equal(offer.next, undefined)
+  assert.match(offer.reason, /已排除.*尼奥/)
 })

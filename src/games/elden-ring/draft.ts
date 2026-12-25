@@ -55,6 +55,10 @@ export function cancelStep(
 
 // Explicit positive goals only. Never discard an unknown clause or polarity.
 const aliases: Partial<Record<Key, string[]>> = {
+  godrick: ['葛瑞克', '接肢'],
+  rykard: ['拉卡德'],
+  'blood-lord': ['鲜血君王蒙格'],
+  iron: ['玛尔基特'],
   veil: ['月隐', '名刀月隐', '盖尔坑道熔岩土龙'],
   mend: ['通关', '修复法环', '普通结局'],
   bolt: ['古兰桑克斯的雷电', '雷枪'],
@@ -124,11 +128,28 @@ export function checkRoute(draft: RouteData, goals: Key[]) {
     if (blocked.has(k)) return fail('与不再打 Boss 的限制冲突。')
     if (state[k] === true) return fail('这一步已完成，不能重复。')
     if (late.length) return fail('已过获取时机，需先于「' + names(late) + '」。')
+    if (r.via && engine.entrances(state, k) !== true)
+      return fail('需任选一条入口 · ' + names([...r.via]))
+    const threshold = engine.count(state, k)
+    if (threshold && threshold.met !== true)
+      return fail(
+        '需从「' +
+          names([...threshold.of]) +
+          '」中完成至少 ' +
+          threshold.min +
+          ' 项，当前 ' +
+          threshold.have.length +
+          ' 项。',
+      )
     if (missing.length) return fail('需先完成「' + names(missing) + '」。')
     if (engine.gate(state, k) !== true) return fail('进度不确定，请核对起点。')
     if (k === 'delivered' && state.charm === null && goals.includes('charm'))
       return fail('请先核对护符进度。')
-    const { after, closes } = engine.analyze(state).impact(k, goals)
+    const after = engine.apply(state, k)
+    const closes =
+      engine.closures.has(k) || r.terminal
+        ? goals.filter((g) => engine.lossCauses(after, g).length && !engine.lossCauses(state, g).length)
+        : []
     if (closes.length) return fail('会错过追踪目标「' + names(closes) + '」，请先完成它。')
     state = after
   }
@@ -229,7 +250,7 @@ export function preview(draft: Draft, goals: Key[], avoid: boolean, blade: boole
     }
     const after = plan.reduce(engine.apply, state)
     const closes = goals.filter(
-      (k) => analysis.status(k) !== 'lost' && engine.analyze(after).status(k) === 'lost',
+      (k) => engine.lossCauses(after, k).length && !engine.lossCauses(state, k).length,
     )
     if (closes.length)
       return { plan, warning: '将错过「' + names(closes) + '」。请先规划该目标，或移除它。' }

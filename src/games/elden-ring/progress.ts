@@ -1,10 +1,12 @@
+import { storySteps, storyRules } from './story.ts'
+import { runeSources, requiredRunes } from './greatRunes.ts'
 import { createEngine, type Rule, type Snapshot } from '../../core/progression.ts'
 import type { Id, Source } from './world.ts'
 
 function step(name: string, place: Id, source: Source, detail: string, boss = false) {
   return { name, place, source, detail, boss }
 }
-export const steps = {
+export const originalSteps = {
   left: step('取得左符节', 'start', 'altus', '海德要塞塔顶开箱，不要求完成肯尼斯支线。'),
   right: step('取得右符节', 'dragon', 'altus', '法洛斯要塞内爬梯，在上层开箱。'),
   veil: step(
@@ -83,7 +85,12 @@ export const steps = {
   wolf: step('击败拉达冈的红狼', 'academy', 'academy', '持钥匙进入学院，穿过校舍至讨论室。', true),
   queen: step('击败满月女王蕾娜菈', 'academy', 'academy', '推进至雷亚卢卡利亚大书库。', true),
   ring: step('取得暗月戒指', 'academy', 'ring', '用被丢弃的王室钥匙打开大书库的宝箱。'),
-  lakeRot: step('抵达腐败湖', 'rot', 'ainsel', '本例走菈妮路线，经安瑟尔河主流、诺克史黛拉水潭下行。'),
+  lakeRot: step(
+    '抵达腐败湖',
+    'rot',
+    'ainsel',
+    '通过蕾娜魔法师塔或从深根底层乘棺材抵达安瑟尔河主流，经诺克史黛拉水潭下行。',
+  ),
   astel: step('击败黑暗弃子艾丝缇', 'rot', 'ainsel', '穿过腐败湖，在大回廊乘棺材。', true),
   moon: step('抵达月光祭坛', 'moon', 'ring', '持有暗月戒指，通过艾丝缇后的封印，乘升降梯。'),
   sword: step(
@@ -97,7 +104,7 @@ export const steps = {
     '双卢恩进入王城',
     'city',
     'gate',
-    '本例固定用满月女王和碎星的两枚大卢恩。接受梅琳娜的邀请，去圆桌厅堂与恩雅对话，再从城墙前进。其他组合尚未收录。',
+    '取得任意两枚大卢恩，接受梅琳娜的邀请，去圆桌厅堂与恩雅对话，再经龙装大树守卫把守的入口或深根底层的传送门进城。',
   ),
   shade: step('击败葛孚雷的黄金幻影', 'city', 'city', '沿树根上行至黄金树大教堂。', true),
   bolt: step(
@@ -138,6 +145,7 @@ export const steps = {
     '本体常规结局样例。假定没有癫火锁定，在濒毁玛莉卡处选择修复艾尔登法环。',
   ),
 }
+export const steps = { ...originalSteps, ...storySteps }
 export type Key = keyof typeof steps
 export type RecordState = Snapshot<Key>
 export const rules: Record<Key, Rule<Key>> = {
@@ -167,12 +175,12 @@ export const rules: Record<Key, Rule<Key>> = {
   wolf: { needs: ['academyKey'] },
   queen: { needs: ['wolf'] },
   ring: { needs: ['shadow', 'queen'] },
-  lakeRot: { needs: ['doll'] },
+  lakeRot: { via: ['doll', 'roots'] },
   astel: { needs: ['lakeRot'] },
   moon: { needs: ['ring', 'astel'] },
   sword: { needs: ['moon'] },
   sentinel: { needs: ['altus'] },
-  capital: { needs: ['sentinel', 'queen', 'radahn'] },
+  capital: { via: ['sentinel', 'champions'], count: { of: runeSources, min: requiredRunes } },
   shade: { needs: ['capital'] },
   bolt: { needs: ['shade'], before: ['maliketh'] },
   morgott: { needs: ['shade'] },
@@ -184,7 +192,8 @@ export const rules: Record<Key, Rule<Key>> = {
   gideon: { needs: ['maliketh'] },
   loux: { needs: ['gideon'] },
   beast: { needs: ['loux'], defer: true },
-  mend: { needs: ['beast'], defer: true },
+  mend: { needs: ['beast'], defer: true, terminal: true, pause: { from: 'frenzy', until: 'cure' } },
+  ...storyRules,
 }
 export const engine = createEngine<Key>(rules)
 export const keys = engine.keys

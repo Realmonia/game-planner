@@ -18,12 +18,12 @@ import {
   type Mode,
   type Priority,
 } from './goals'
-import type { Key } from '../games/elden-ring/progress'
+import { rules, type Key } from '../games/elden-ring/progress'
 
 const category = (k: Key) =>
   ['veil', 'sword', 'bolt', 'charm', 'ring', 'knife', 'amber'].includes(k)
     ? '装备与物品'
-    : k === 'mend'
+    : rules[k].terminal
       ? '结局'
       : steps[k].boss || k === 'shadow'
         ? '战斗'

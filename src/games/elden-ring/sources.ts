@@ -16,6 +16,7 @@ export type Site = {
   beforeBoss?: string
   alsoRequires?: string[]
   otherGates?: Key[]
+  threshold?: Key
   incompatible?: string
   name: string
   detail: string
@@ -273,13 +274,13 @@ export const sites: Site[] = [
     id: 'dynasty',
     kind: '红符',
     rewards: ['巨星锤'],
-    otherGates: ['altus'],
+    threshold: 'rose',
     boss: true,
     region: '地下',
     name: '蒙格温王朝 · 血池与台阶',
     detail:
-      '碎星后见恩雅，蔷薇教堂找梵雷 → 亚坛蠕血废墟入侵并击败马格纳斯 → 返回领取立誓布，在镇静教堂染血后取得勋章。传送后搜血池北侧与陵庙台阶。需梵雷在场。',
-    gate: 'radahn',
+      '取得一枚大卢恩后见恩雅，蔷薇教堂找梵雷 → 亚坛蠕血废墟入侵并击败马格纳斯 → 返回领取立誓布，在镇静教堂染血后取得勋章。传送后搜血池北侧与陵庙台阶。需梵雷在场。',
+    gate: 'altus',
     tier: 7,
     qty: 2,
     extended: true,
@@ -610,7 +611,7 @@ export const sites: Site[] = [
     place: 'mohg',
     region: '地下',
     tier: 10,
-    gate: 'radahn',
+    gate: 'altus',
     requires: 'dynasty',
     somber: true,
     qty: 1,

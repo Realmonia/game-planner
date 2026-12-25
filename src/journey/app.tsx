@@ -1,5 +1,9 @@
-import { quickPlace } from '../planning/arsenal'
-import { boardHeight } from '../planning/layout'
+import { byId } from '../games/elden-ring/sources'
+import { syncGraphExclusions } from './graphActions'
+import { GraphRelations } from './GraphHints'
+import { regionOf } from './geography'
+import RouteGraph from './RouteGraph'
+import graphCSS from './graph.css?inline'
 import React, { useEffect, useState, useRef, useMemo, useLayoutEffect } from 'react'
 import type { Bridge } from '../planning/Workspace'
 import { freshStart, keys } from '../games/elden-ring/progress'
@@ -18,36 +22,29 @@ import {
   ArrowRight,
   ArrowLeft,
   ChevronRight,
-  MapPin,
   Swords,
   Plus,
   Route,
   Flag,
   CornerUpLeft,
-  ZoomIn,
-  ZoomOut,
   Search,
   X,
   CheckCheck,
   ChevronDown,
   Compass,
   TriangleAlert,
-  Star,
 } from 'lucide-react'
 import { atlas } from '../games/elden-ring/world'
-import { Terrain } from '../art'
 import { type Key } from '../games/elden-ring/progress'
 import {
   project,
   clean,
   blank,
   nodes,
-  hint,
   by,
   optKeys,
   num,
   initial,
-  link,
   restore,
   type Visit,
   type Node,
@@ -111,7 +108,14 @@ function initialState() {
             : undefined,
       }
     }
-  } catch {}
+  } catch {
+    // Keep unreadable browser plans available for recovery across upgrades.
+    try {
+      const previous = localStorage.getItem(key)
+      if (previous && !localStorage.getItem(key + '.recovery'))
+        localStorage.setItem(key + '.recovery', previous)
+    } catch {}
+  }
   return destination(state)
 }
 type Desk = {
@@ -166,6 +170,7 @@ export default function JourneyApp({ workspace }: { workspace: (bridge: Bridge) 
           : (j.items.slice(index).find((v) => remains(v.id))?.id ?? projected.items[0]?.id ?? 'grace')
     set((v) => ({
       ...v,
+      draft: v.draft && !v.draft.fresh ? syncGraphExclusions(v.draft, p, plan) : v.draft,
       plan,
       anchor,
       ...(fromGoals
@@ -287,7 +292,7 @@ export default function JourneyApp({ workspace }: { workspace: (bridge: Bridge) 
   const topName = s.page === 'goals' && s.draft ? s.draft.name || '新周目' : p.name
   return (
     <div className="shell">
-      <style>{journeyCSS + goalCSS}</style>
+      <style>{journeyCSS + goalCSS + graphCSS}</style>
       <header>
         <div className="brand">
           <Compass />
@@ -704,7 +709,7 @@ function Run({ j, p, current, select, edit, apply, page }: Desk) {
 function Planner(d: Desk) {
   const { p, j, selected: n, look, back, page } = d
   const [open, panel] = useState(true),
-    [zoom, scale] = useState(1),
+    [focusRequest, focus] = useState(0),
     [q, search] = useState('')
   const [branch, setBranch] = useState<{ id: string; pickup?: string } | null>(() =>
     back && d.current.pickup && d.current.focus === n.id ? { id: n.id, pickup: d.current.pickup } : null,
@@ -712,45 +717,22 @@ function Planner(d: Desk) {
   const branches = branch?.id === n.id
   const toggleBranches = (open: boolean) => setBranch(open ? { id: n.id } : null)
   const tools = useBattleTools(d, toggleBranches)
-  const field = useRef<HTMLDivElement>(null)
-  const drag = useRef<{ x: number; y: number } | undefined>(undefined)
   const choose = (id: string) => {
+    focus((v) => v + 1)
     setBranch(null)
     look(id)
     panel(true)
     search('')
   }
-  // Only the card itself edits the route. Search, links and right-click inspect it.
-  const activate = (t: Node) => {
-    choose(t.id)
-    if (j.position(t.id)) return
-    if (t.site) {
-      const sheet = quickPlace(j.v, t.id)
-      if (sheet) tools.desk.apply(sheet, '已加入战斗')
-      return
-    }
-    const k = t.id as Key
-    if (j.v.excluded(k) || (!p.intent && !optKeys.includes(k))) return
-    if (j.position('altus') && ['cliff', 'killed', 'left', 'right', 'lift'].includes(k)) return
-    const next = sideChange(p, j, k)
-    if (!next) return
-    applyBranch(d, next)
+  const commit = (node: Node, next: Plan) => {
+    choose(node.id)
+    // Confirm collateral removals and any loss of checked actions, not an
+    // explicit request to remove a single unchecked node.
+    const kept = new Set(project(next).items.map((t) => t.id))
+    if (j.items.some((t) => !kept.has(t.id) && (t.id !== node.id || p.checked.includes(t.id))))
+      d.preview(next)
+    else d.apply(next)
   }
-  useLayoutEffect(() => {
-    const el = field.current
-    if (!el) return
-    const center = () => {
-      if (!open) return
-      const w = el.clientWidth,
-        h = el.clientHeight
-      el.scrollLeft = Math.max(0, n.x * zoom - Math.min(w, 1190 * zoom) / 2)
-      el.scrollTop = Math.max(0, n.y * zoom + 54 - h * 0.44)
-    }
-    center()
-    const ob = new ResizeObserver(center)
-    ob.observe(el)
-    return () => ob.disconnect()
-  }, [n.id, open, zoom])
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       if (
@@ -771,24 +753,17 @@ function Planner(d: Desk) {
     window.addEventListener('keydown', handler)
     return () => window.removeEventListener('keydown', handler)
   }, [branches])
-  const battleByNode = new Map(j.battles.map((b) => [b.source?.id ?? b.id, b]))
-  const focusedHost = open ? battleByNode.get(n.id)?.host : undefined
-  const sources = j.battles.filter((b) => b.host === focusedHost && b.source)
-  const hot = (k: string) =>
-    open && (k === n.id || n.parents.includes(k) || by[k].parents.includes(n.id))
-  const edges = nodes
-    .flatMap((t) =>
-      t.parents.map((k) => ({
-        k,
-        t,
-        priority: open && (t.id === n.id || k === n.id) ? 2 : j.position(t.id) && j.position(k) ? 1 : 0,
-      })),
-    )
-    .sort((a, b) => a.priority - b.priority)
   const exact = (t: Node) => Number(t.name === q.trim() || t.short === q.trim())
   const matches = nodes
     .filter((t) =>
-      (t.name + t.short + atlas[t.place].name + (t.site ? t.detail : '')).includes(q.trim()),
+      (
+        t.name +
+        t.short +
+        atlas[t.place].name +
+        atlas[regionOf(t)].name +
+        (t.site ? t.detail : '') +
+        (byId.get(t.id)?.rewards ?? []).join('')
+      ).includes(q.trim()),
     )
     .sort((a, b) => exact(b) - exact(a))
   return (
@@ -829,7 +804,7 @@ function Planner(d: Desk) {
                   {matches.map((t) => (
                     <button key={t.id} onClick={() => choose(t.id)}>
                       {t.short}
-                      <small>{atlas[t.place].name}</small>
+                      <small>{atlas[regionOf(t)].name}</small>
                     </button>
                   ))}
                   {!matches.length && <p>未找到相关节点</p>}
@@ -851,147 +826,16 @@ function Planner(d: Desk) {
             </button>
           )}
         </div>
-        <div
-          ref={field}
-          className="field scroll"
-          onPointerDown={(e) => {
-            if (
-              e.pointerType === 'mouse' &&
-              e.button === 0 &&
-              !(e.target as HTMLElement).closest('button')
-            ) {
-              const el = e.currentTarget
-              el.setPointerCapture(e.pointerId)
-              drag.current = { x: e.clientX + el.scrollLeft, y: e.clientY + el.scrollTop }
-            }
-          }}
-          onPointerMove={(e) => {
-            if (drag.current)
-              e.currentTarget.scrollTo(drag.current.x - e.clientX, drag.current.y - e.clientY)
-          }}
-          onLostPointerCapture={() => (drag.current = undefined)}
-        >
-          <div
-            style={{ width: 1190 * zoom, height: boardHeight * zoom, overflow: 'clip', margin: 'auto' }}
-          >
-            <div className="graph" style={{ height: boardHeight, transform: 'scale(' + zoom + ')' }}>
-              <Terrain />
-              <svg className="edges" viewBox={'0 0 1190 ' + boardHeight} aria-hidden>
-                {['idle', 'path', 'hot'].map((c) => (
-                  <marker
-                    id={c}
-                    key={c}
-                    markerWidth="8"
-                    markerHeight="8"
-                    refX="6"
-                    refY="3"
-                    orient="auto"
-                  >
-                    <path d="M0 0L6 3L0 6Z" className={c} />
-                  </marker>
-                ))}
-                {edges.map(({ t, k, priority }) => {
-                  const style = ['idle', 'path', 'hot'][priority]
-                  return (
-                    <path
-                      key={k + t.id}
-                      data-edge={k + '-' + t.id}
-                      d={link(k, t.site ? { id: t.id } : (t.id as Key))}
-                      className={style}
-                      markerEnd={'url(#' + style + ')'}
-                    />
-                  )
-                })}
-              </svg>
-              {nodes.map((t) => {
-                const i = j.position(t.id),
-                  sel = open && t.id === n.id
-                const battle = battleByNode.get(t.id)
-                const related = battle && battle.host === focusedHost && sources.length > 0
-                const sourceOrder =
-                  battle?.source && related && sources.length > 1
-                    ? ' · ' + (sources.indexOf(battle) + 1) + '/' + sources.length
-                    : ''
-                const gap =
-                  battle?.issues.length ||
-                  (!t.site && j.battles.some((b) => b.host === t.id && b.issues.length))
-                const arms = battle?.slots.filter((w) => w.chosen) ?? []
-                const summary = gap
-                  ? '战前有缺口'
-                  : arms.length > 1
-                    ? arms.length + ' 把武器'
-                    : arms.length
-                      ? '进场 +' + arms[0].actual
-                      : battle?.planned
-                        ? '人物与物品'
-                        : ''
-                return (
-                  <button
-                    key={t.id}
-                    data-node={t.id}
-                    data-supply={battle?.source ? battle.host : undefined}
-                    style={{ top: t.y, left: t.x }}
-                    onClick={() => activate(t)}
-                    onContextMenu={(e) => {
-                      e.preventDefault()
-                      choose(t.id)
-                    }}
-                    title={(i ? '查看详情' : '左键排入可用支路，右键查看') + ' · ' + t.detail}
-                    aria-pressed={sel}
-                    className={
-                      'node ' +
-                      (i ? 'on ' : '') +
-                      (t.site ? 'site ' : '') +
-                      (related ? 'associated' : hot(t.id) ? 'near' : '')
-                    }
-                  >
-                    <span>
-                      {p.workspace.stars.includes(t.id as Key) ? (
-                        <Star fill="currentColor" />
-                      ) : t.fight ? (
-                        <Swords />
-                      ) : (
-                        <MapPin />
-                      )}
-                      {t.short}
-                    </span>
-                    <small className={gap ? 'gap' : undefined}>
-                      {battle?.source
-                        ? (gap ? '⚠ ' : '') + by[battle.host].short + '前' + sourceOrder
-                        : summary
-                          ? '第 ' + i + ' 步 · ' + summary
-                          : i
-                            ? (t.id === 'festival' || t.id === 'altus' ? '解锁 · ' : '') +
-                              '第 ' +
-                              i +
-                              ' 步'
-                            : t.site
-                              ? p.workspace.rack.preference.excluded.includes(t.id)
-                                ? '已排除'
-                                : p.workspace.rack.pins[t.id]
-                                  ? '安排需调整'
-                                  : hint(t)
-                              : j.v.excluded(t.id as Key)
-                                ? '已排除'
-                                : '未排入'}
-                    </small>
-                  </button>
-                )
-              })}
-            </div>
-          </div>
-        </div>
-        <div className="control">
-          <button aria-label="缩小" onClick={() => scale((z) => Math.max(0.5, z - 0.1))}>
-            <ZoomOut />
-          </button>
-          <button aria-label="恢复比例" onClick={() => scale(1)}>
-            {Math.round(zoom * 100)}%
-          </button>
-          <button aria-label="放大" onClick={() => scale((z) => Math.min(1.4, z + 0.1))}>
-            <ZoomIn />
-          </button>
-        </div>
+        <RouteGraph
+          p={p}
+          j={j}
+          selected={n}
+          open={open}
+          choose={choose}
+          commit={commit}
+          close={() => panel(false)}
+          focusRequest={focusRequest}
+        />
       </div>
       {open && (
         <aside className={n.fight ? 'inspector combatPanel' : 'inspector'} aria-label="节点详情">
@@ -1015,10 +859,11 @@ function Planner(d: Desk) {
           <div className="details scroll" key={n.id}>
             {!branches && (
               <small>
-                {atlas[n.place].name}　·　
+                {atlas[regionOf(n)].name}　·　
                 {j.position(n.id) ? '第 ' + j.position(n.id) + ' 步' + (n.site ? '前' : '') : '未排入'}
               </small>
             )}
+            {!branches && <GraphRelations j={j} node={n} choose={choose} />}
             {!n.fight && !branches && <h2>{n.short}</h2>}
             {n.fight || branches ? (
               <Battle
@@ -1079,18 +924,6 @@ function Explore(d: Desk & { choose: (k: string) => void }) {
           <Check />第 {j.idx('charm')} 步已安排领取护符
         </div>
       )}
-      {n.parents.length > 0 && (
-        <>
-          <h3>{['festival', 'altus'].includes(n.id) ? '任选一个入口' : '行动前置'}</h3>
-          {n.parents.map((k) => (
-            <button key={k} className="parent" onClick={() => choose(k)}>
-              {j.position(k) ? <Check /> : <Route />}
-              {by[k].short}
-              <ChevronRight />
-            </button>
-          ))}
-        </>
-      )}
     </>
   )
 }
@@ -1118,6 +951,14 @@ function Options(d: Desk) {
   let next: Plan | undefined,
     title = ''
   if (listFor(requestOf(p), 'exclude').includes(k)) return <small>周目目标中已排除</small>
+  if (id === 'killed' && j.position('lift')) {
+    return (
+      <small>
+        {j.position(id) ? '已单独加入马卡尔。' : '双击可单独加入马卡尔。'}
+        升降机路线保留。若要更换入口，请选择古遗迹断崖。
+      </small>
+    )
+  }
   if (['altus', 'cliff', 'killed', 'left', 'right', 'lift'].includes(id) && j.position('altus')) {
     const via = p.cliff ? 'lift' : 'cliff'
     const attempt = derive(p, requestOf(p), j.seq, p.optional, via)
