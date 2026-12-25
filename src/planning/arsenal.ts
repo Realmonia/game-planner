@@ -71,8 +71,7 @@ export function armPickups(list: Arm[], outfit?: Outfit) {
 export const somber = (w: Arm) => isSomber(armItem(w.id) ? w.id : w.recipe)
 export const limit = (w: Arm) => (somber(w) ? 10 : 25)
 export const requires = (w: Arm) => armItem(w.id)?.req ?? w.minimum ?? []
-export const usesBothHands = (w: Arm, p: Pick<Prep, 'weapon' | 'twoHand'>) =>
-  w.id === p.weapon ? p.twoHand : !!w.twoHand
+export const usesBothHands = (w: Arm, p: Prep) => (w.id === p.weapon ? p.twoHand : !!w.twoHand)
 export const gripNeeds = (w: Arm, both: boolean) =>
   requires(w).map((n, i) => (both && i === 0 ? Math.ceil((n * 2) / 3) : n))
 export function setGrip(d: Sheet, id: string, both: boolean) {

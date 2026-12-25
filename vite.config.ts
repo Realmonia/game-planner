@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { defineConfig } from 'vite'
 import { viteSingleFile } from 'vite-plugin-singlefile'
 const { version } = JSON.parse(readFileSync('package.json', 'utf8'))
-const notices = ['game-planner', 'react', 'react-dom', 'scheduler', 'lucide-react', '@noble/hashes']
+const notices = ['game-planner', 'react', 'react-dom', 'scheduler', 'lucide-react']
   .map(
     (id) =>
       id +

@@ -1,6 +1,5 @@
 import {
   imbuedDoor,
-  imbuedSupply,
   imbuedSources,
   dragonIncome,
   heartsFrom,
@@ -22,7 +21,6 @@ import {
   rules,
   steps,
   type Key,
-  type RecordState,
 } from '../games/elden-ring/progress.ts'
 import { byId, label, start, unique } from '../planning/model.ts'
 import { catalog, encounters, presetGate } from '../planning/arsenal.ts'
@@ -199,11 +197,11 @@ function measure(route: Key[]) {
     steps: route.length,
   }
 }
-export const achieved = (order: Key[], k: Key, initial = freshStart) =>
-  engine.value(order.reduce(engine.apply, initial), k) === true
+export const achieved = (order: Key[], k: Key) =>
+  engine.value(order.reduce(engine.apply, freshStart), k) === true
 // Try to insert only the missing steps, retaining every pair of surviving steps in order.
 // A new deadline can force insertions before the old handover or burning of the capital.
-function mergeOrder(route: Key[], old: Key[], blocked: Set<Key>, initial: RecordState) {
+function mergeOrder(route: Key[], old: Key[], blocked: Set<Key>) {
   if (!old.length) return route
   const kept = old.filter((k) => route.includes(k))
   const order = kept.slice()
@@ -213,7 +211,7 @@ function mergeOrder(route: Key[], old: Key[], blocked: Set<Key>, initial: Record
     order.splice(next ? order.indexOf(next) : order.length, 0, k)
   }
   const allowed = (list: Key[]) => {
-    let state = initial
+    let state = freshStart
     for (const k of list) {
       if (engine.gate(state, k) !== true) return false
       state = engine.apply(state, k)
@@ -224,7 +222,7 @@ function mergeOrder(route: Key[], old: Key[], blocked: Set<Key>, initial: Record
   // Protect the old milestones, but permit missing prerequisites to go ahead of them.
   const pending = new Set(order),
     merged: Key[] = []
-  let state = initial
+  let state = freshStart
   while (pending.size) {
     const head = kept.find((k) => pending.has(k))
     const k = order.find(
@@ -242,7 +240,7 @@ function mergeOrder(route: Key[], old: Key[], blocked: Set<Key>, initial: Record
   if (!pending.size) return merged
   return (
     engine.solve(
-      initial,
+      freshStart,
       route,
       new Set([...blocked, ...keys.filter((k) => !route.includes(k))]),
       order,
@@ -258,9 +256,7 @@ export function derive(
   old: Key[],
   manual = p.optional,
   via: Plan['via'] = p.via ?? (!p.intent && p.cliff ? legacyCliff : undefined),
-  progress?: { base: RecordState; hearts: number; keys: number },
 ): Proposal {
-  const initial = progress?.base ?? freshStart
   const outfit = intent.outfit
   const selection = outfit ? acquisitions(outfit) : []
   const unavailable = selection.find((a) => !a.start && !a.source)
@@ -308,9 +304,9 @@ export function derive(
   if (conflict) return { warning: conflict.item.name + ' · 所需战斗已排除，请更换来源或调整限制。' }
   const must = unique([...listFor(intent, 'must'), ...prerequisites(outfit)]),
     wish = listFor(intent, 'wish')
-  if (!progress && !must.length && !selection.length) return { warning: '请至少选择一个必达目标。' }
+  if (!must.length && !selection.length) return { warning: '请至少选择一个必达目标。' }
   const banned = p.workspace.rack.preference.excluded.filter((id): id is Key => Object.hasOwn(steps, id))
-  const draft = { ...start('fresh'), base: initial, excluded: unique([...excluded, ...banned]) }
+  const draft = { ...start('fresh'), excluded: unique([...excluded, ...banned]) }
   // Equipment encounters and retained manual supply pins can make a progress
   // fight a repeat even when its family only occurs once in the main route.
   const pins = Object.entries(p.workspace.rack.pins).filter(([id]) => !p.workspace.autoGear?.[id])
@@ -331,7 +327,7 @@ export function derive(
     const candidates = [proposal.plan]
     // Compare the automatic route alternatives defined by the game pack.
     // The unrestricted proposal stays available when a run needs both branches.
-    const relevant = engine.dependencies(initial, goals)
+    const relevant = engine.dependencies(freshStart, goals)
     const groups = keys.flatMap((k) => (rules[k].oneOf && relevant.has(k) ? [rules[k].oneOf!] : []))
     let variants = [base.blocked]
     for (const group of groups) {
@@ -343,17 +339,17 @@ export function derive(
     }
     const prefer = old.length ? old : preferredOpening
     for (const blocked of variants) {
-      const branch = engine.solve(initial, goals, blocked, prefer)
+      const branch = engine.solve(freshStart, goals, blocked, prefer)
       if (branch) candidates.push(branch)
     }
     const defaults = candidates.length
-    candidates.push(...detours(intent, goals, base.blocked, prefer, relevant, initial))
+    candidates.push(...detours(intent, goals, base.blocked, prefer, relevant))
     for (const k of replaceable(proposal.plan, goals, base.blocked)) {
-      const branch = engine.solve(initial, goals, new Set([...base.blocked, k]), prefer)
+      const branch = engine.solve(freshStart, goals, new Set([...base.blocked, k]), prefer)
       if (branch) candidates.push(branch)
     }
     const evaluate = (route: Key[], index: number) => {
-      const seq = mergeOrder(route, old, base.blocked, initial)
+      const seq = mergeOrder(route, old, base.blocked)
       const m = measure(seq)
       const override = via && rules.altus.oneOf!.some((k) => k !== via && seq.includes(k)) ? 1 : 0
       return {
@@ -377,7 +373,7 @@ export function derive(
       a.m.steps - b.m.steps
     const best = candidates.map(evaluate).sort(compare)[0]
     if (!best.style) return best.seq
-    const more = fightDetours(intent, best.seq, goals, base.blocked, extraFights, initial)
+    const more = fightDetours(intent, best.seq, goals, base.blocked, extraFights)
     return [best, ...more.map((route) => evaluate(route, defaults))].sort(compare)[0].seq
   }
   let goals = must
@@ -425,14 +421,11 @@ export function derive(
   }
   // The first belfry chest is free. A second or third portal needs its
   // own chest, including when all the portals were selected manually.
-  const freePortals = progress
-    ? imbuedSupply(new Set(keys.filter((k) => initial[k] === true)), progress.keys).count
-    : 1
   const portals = route.filter(imbuedDoor)
   const chests: Key[] = []
-  for (const door of portals.slice(freePortals)) {
+  for (const door of portals.slice(1)) {
     const choices = [...imbuedSources]
-      .filter((k) => !chests.includes(k) && initial[k] !== true)
+      .filter((k) => !chests.includes(k))
       .sort((a, b) => Number(route!.includes(b)) - Number(route!.includes(a)))
     for (const key of choices) {
       const more = unique([...goals, key])
@@ -446,19 +439,17 @@ export function derive(
   }
   // Count finite heart drops across prayers. Compare the additional fights
   // rather than assuming the first dragon pays for every exchange.
-  const held = progress?.hearts ?? 0
-  const need = Math.max(0, heartsNeeded(selection) - held)
-  const early = outfit?.by ? Math.max(0, heartsNeeded(selection.filter((x) => x.slot)) - held) : 0
+  const need = heartsNeeded(selection)
+  const early = outfit?.by ? heartsNeeded(selection.filter((x) => x.slot)) : 0
   const heartGates: Key[] = []
   if (need) {
-    const candidates = [...dragonIncome.keys()].filter(
-      (k) => !draft.excluded.includes(k) && initial[k] !== true,
-    )
+    const candidates = [...dragonIncome.keys()].filter((k) => !draft.excluded.includes(k))
     const inTime = new Set(
       early
         ? candidates.filter(
             (k) =>
-              k !== outfit?.by && engine.solve(initial, [k], new Set([...draft.excluded, outfit!.by!])),
+              k !== outfit?.by &&
+              engine.solve(freshStart, [k], new Set([...draft.excluded, outfit!.by!])),
           )
         : [],
     )
@@ -469,7 +460,7 @@ export function derive(
       const choices = candidates
         .flatMap((k) => {
           if (route!.includes(k)) return []
-          const path = engine.solve(initial, [k], new Set(draft.excluded), route!)
+          const path = engine.solve(freshStart, [k], new Set(draft.excluded), route!)
           if (!path) return []
           const extra = path.filter((x) => !route!.includes(x))
           const gain = heartsFrom(extra)
@@ -518,8 +509,8 @@ export function derive(
     const block = new Set([...excluded, deadline, ...keys.filter((k) => !route!.includes(k))])
     const move = new Set<Key>()
     for (const gate of gates) {
-      if (achieved(before, gate, initial)) continue
-      const path = engine.solve(initial, [gate], block, route)
+      if (achieved(before, gate)) continue
+      const path = engine.solve(freshStart, [gate], block, route)
       if (path) for (const k of path) if (!before.includes(k)) move.add(k)
     }
     const ordered = [
@@ -538,11 +529,11 @@ export function derive(
       ...heartGates,
     ])
     const before = route.slice(0, route.indexOf(deadline))
-    if (gates.some((g) => !achieved(before, g, initial))) {
+    if (gates.some((g) => !achieved(before, g))) {
       const limits = preview(draft, goals, false, false).blocked
-      const prefix = engine.solve(initial, gates, new Set([...limits, deadline]), route)
+      const prefix = engine.solve(freshStart, gates, new Set([...limits, deadline]), route)
       if (prefix) {
-        const tail = engine.solve(prefix.reduce(engine.apply, initial), goals, limits, route)
+        const tail = engine.solve(prefix.reduce(engine.apply, freshStart), goals, limits, route)
         if (tail && !checkRoute({ ...draft, route: [...prefix, ...tail] }, goals))
           route = [...prefix, ...tail]
       }
@@ -551,13 +542,13 @@ export function derive(
   // Reordering in later solves can move a chest behind its portal. Do this
   // only on the final order, preserving the order of all unrelated actions.
   const doors = route.filter(imbuedDoor)
-  for (const [i, door] of doors.slice(freePortals).entries()) {
+  for (const [i, door] of doors.slice(1).entries()) {
     const before = route.slice(0, route.indexOf(door))
     if (chests.filter((key) => before.includes(key)).length > i) continue
     const key = chests.find((k) => !before.includes(k))
     if (!key) continue
     const prefix = engine.solve(
-      initial,
+      freshStart,
       [key],
       new Set([door, ...keys.filter((k) => !route!.includes(k))]),
       route,
@@ -590,7 +581,7 @@ export function derive(
   return {
     plan: {
       ...p,
-      workspace: equipWorkspace(prior, outfit, route, initial),
+      workspace: equipWorkspace(prior, outfit, route),
       intent,
       order: route,
       optional: kept,
