@@ -28,7 +28,12 @@ export function prerequisites(o?: Outfit) {
   })
   return [...new Set([...gearGoals(o), ...extra])]
 }
-export function equipWorkspace(previous: WorkspaceData, outfit: Outfit | undefined, route: Key[]) {
+export function equipWorkspace(
+  previous: WorkspaceData,
+  outfit: Outfit | undefined,
+  route: Key[],
+  initial = freshStart,
+) {
   const rack = previous.rack
   if (!outfit && !previous.outfit && !route.some((k) => rack.pins[k] || rack.goals['site/' + k]))
     return previous
@@ -60,7 +65,7 @@ export function equipWorkspace(previous: WorkspaceData, outfit: Outfit | undefin
   for (const [key, k] of Object.entries(auto)) {
     if (pins[key] === k && !rack.goals['site/' + key]) delete pins[key]
   }
-  const frames = [freshStart]
+  const frames = [initial]
   for (const k of route) frames.push(engine.apply(frames.at(-1)!, k))
   for (const id of outfit ? needed(outfit).filter((id) => !Object.hasOwn(steps, id)) : []) {
     if (route.includes(id as Key) || pins[id] || rack.preference.excluded.includes(id)) continue

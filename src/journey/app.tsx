@@ -1,4 +1,5 @@
 import { RegressionCheck } from './RegressionCheck'
+import { SaveProgress } from '../save/SaveProgress'
 import { travelGate, travelOptions } from '../games/elden-ring/itinerary'
 import { rules } from '../games/elden-ring/progress'
 import showcase from '../../examples/showcase.json'
@@ -404,6 +405,7 @@ export default function JourneyApp() {
           ))}
         </nav>
         <div className="actions">
+          <SaveProgress plan={p} journey={j} editing={!!s.draft} />
           {canSave ? (
             <span role="status">
               <button className="savePlan" onClick={save} title={hint} aria-label="保存方案">
