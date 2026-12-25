@@ -40,19 +40,6 @@ export function setOrigin(d: Session, values: PanelValues) {
   return record(setPanel(d, values[0]!, values.slice(1, 4) as number[]), { values })
 }
 // Player-defined dates and panel values for the interactive comparison, not game prerequisites.
-export function magicExample(d: Sheet): Session {
-  return {
-    ...d,
-
-    hero: {
-      values: [55, 16, 18, 38, null, null, null, null, null],
-      items: [
-        { kind: '魔法', name: '辉石魔砾', at: 'start', needed: ['wolf'] },
-        { kind: '法杖', name: '陨石杖', at: '>loretta', needed: ['wolf'] },
-      ],
-    },
-  }
-}
 export type Fight = { id: string; host: Key; name: string; source?: Encounter }
 export const fight = (k: Key, f?: Encounter): Fight =>
   f
@@ -154,10 +141,7 @@ export function modules(v: View, a: Fight): Weapon[] {
     .map((w) => {
       const n = r.goals[a.id]?.[w.id]
       const entry = frame?.weapons[w.id]
-      const suggestion = Math.max(
-        entry?.actual ?? 0,
-        w.id === 'glaive' && !a.source ? (a.id === 'wolf' ? 20 : a.id === 'radahn' ? 16 : 1) : 1,
-      )
+      const suggestion = Math.max(entry?.actual ?? 0, 1)
       const issues = entry?.issues ?? []
       const both = usesBothHands(w, d.prep ?? r.preference)
       const hint = !entry
@@ -166,7 +150,7 @@ export function modules(v: View, a: Fight): Weapon[] {
           ? '尚未取得'
           : w.custom && !w.minimum
             ? '手填武器 · 未核对持握'
-            : w.id === 'glaive'
+            : !somber(w) && w.id === r.preference.weapon
               ? (frame!.heavy ? '厚重 · ' : '') +
                 (entry.issues.some((i) => i.includes('力气缺') || i.includes('灵巧缺'))
                   ? '持握属性不足'

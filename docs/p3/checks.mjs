@@ -1,10 +1,11 @@
+import { armItem } from '../../src/games/elden-ring/equipment.ts'
 import { charms } from '../../src/planning/attributes.ts'
 // Developer reference checks. These observations are never loaded by the planner.
 import { readFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 import { tiers } from '../../src/games/elden-ring/build.ts'
 import { sites, prices, ijiStock } from '../../src/games/elden-ring/sources.ts'
-import { glaiveFees, glaiveRequires, levelFee } from '../../src/games/elden-ring/preparation.ts'
+import { glaiveFees, levelFee } from '../../src/games/elden-ring/preparation.ts'
 import {
   normalRecipe,
   normalName,
@@ -16,9 +17,13 @@ import {
 
 export function reference() {
   const values = {}
-  for (const t of charms) values['talisman.' + t.id + '.bonus'] = t.bonus
-  values['glaive.str'] = glaiveRequires[0]
-  values['glaive.dex'] = glaiveRequires[1]
+  for (const t of charms) {
+    const bonuses = new Set(Object.values(t.effects))
+    if (bonuses.size !== 1) throw Error('需按属性分别提供护符对照 ' + t.id)
+    values['talisman.' + t.id + '.bonus'] = [...bonuses][0]
+  }
+  values['glaive.str'] = armItem('glaive').req[0]
+  values['glaive.dex'] = armItem('glaive').req[1]
   glaiveFees.forEach((fee, i) => {
     values['glaive.' + (i + 1) + '.fee'] = fee
   })

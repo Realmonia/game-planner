@@ -212,7 +212,11 @@ nav b,
 .icon {
   width: 34px;
 }
+.actions small:empty {
+  display: none;
+}
 .actions small {
+  white-space: nowrap;
   margin-right: 13px;
   gap: 5px;
 }
@@ -901,7 +905,8 @@ button.primary:hover {
     font-size: 14px;
   }
   .actions small {
-    display: none;
+    margin-right: 0;
+    font-size: 11px;
   }
   .sectionTitle {
     display: none;
@@ -1312,21 +1317,109 @@ button.primary:hover {
   padding: 8px 14px;
 }
 
-@media (max-width: 1150px) {
-  .actions .workspaceText {
-    display: none;
-  }
-}
 @media (max-width: 400px) {
   .actions small[role='status'].good {
     display: none;
   }
 }
 
-.actions button:has(.workspaceText) {
+.shell .planDialog h3 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.shell .planDialog button {
+  min-height: 30px;
+}
+.shell .planDialog .saveLine input {
+  color: inherit;
+}
+.shell .planDialog .editRows {
+  min-height: 116px;
+}
+.shell .planDialog .caution {
+  color: #ffc398;
+}
+.shell .planDialog .dialogActions {
+  justify-content: flex-end;
+  margin-top: 14px;
+}
+.shell .planDialog p {
+  overflow-wrap: anywhere;
+}
+.pageBack,
+.actions .undoButton,
+.actions .sampleButton,
+.actions .savePlan,
+.actions .libraryButton {
+  padding: 0 10px;
+  gap: 6px;
   width: auto;
   white-space: nowrap;
   font-size: 13px;
+}
+.pageBack {
+  flex: none;
+  padding-inline: 6px;
+  margin-left: -6px;
+  color: var(--dim);
+}
+.actions .sampleButton {
+  color: #bdcec8;
+}
+.actions .undoButton {
+  color: #d4e1db;
+  border: 1px solid #455d57;
+  background: #1a2a27;
+}
+.actions .undoButton:disabled {
+  opacity: 0.52;
+  cursor: default;
+}
+.actions .libraryButton {
+  color: var(--gold);
+  border: 1px solid #655b42;
+}
+.actions .savePlan {
+  color: var(--mint);
+  background: #203b33;
+  border: 1px solid #517c69;
+}
+.actions .savePlan:hover {
+  color: #d6f9e5;
+  background: #2c5145;
+}
+@media (min-width: 661px) and (max-width: 1200px) {
+  header {
+    grid-template-columns: minmax(0, 1fr) auto max-content;
+  }
+  nav {
+    gap: 10px;
+  }
+}
+@media (max-width: 960px) {
+  .brand > svg.lucide,
+  .pageBack span {
+    display: none;
+  }
+  .actions .undoButton,
+  .actions .sampleButton,
+  .actions .savePlan,
+  .actions .libraryButton {
+    padding-inline: 6px;
+  }
+}
+@media (max-width: 900px) {
+  .actions .sampleButton span,
+  .actions .libraryButton span {
+    display: none;
+  }
+}
+@media (max-width: 480px) {
+  .actions .undoButton span,
+  .actions .savePlan span {
+    display: none;
+  }
 }
 
 .graphTools .openTrial {
@@ -1356,4 +1449,35 @@ button.primary:hover {
   .graphTools .back ~ .openTrial svg {
     display: none;
   }
+}
+
+.castingCheck {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.castingCheck label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.castingCheck label.castingFlag {
+  justify-content: flex-start;
+}
+.castingCheck input[type='number'] {
+  width: 6em;
+}
+.castingCheck input[type='checkbox'] {
+  width: auto;
+}
+
+.details .supplyAdvice {
+  padding: 9px 12px;
+  border-left: 2px solid var(--gold);
+  background: #ecbd6510;
+  line-height: 1.6;
 }

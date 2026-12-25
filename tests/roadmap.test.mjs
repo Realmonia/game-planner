@@ -43,7 +43,10 @@ test('P2 through P4 retain status and acceptance criteria for each agreed delive
     'P3.7',
     'P3.8',
     'P3.9',
-    'P4.0','P4.1','P4.2','P4.9',
+    'P4.0',
+    'P4.1',
+    'P4.2',
+    'P4.9',
   ]) {
     const matches = rows.filter(([key]) => key === id)
     assert.equal(matches.length, 1, id + ' 应保留一条交付记录')

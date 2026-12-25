@@ -1,23 +1,6 @@
-import { inspect, start, toggle, byId, type Key, type Sheet, type View } from './model.ts'
+import { inspect, toggle, byId, type Key, type Sheet, type View } from './model.ts'
 import type { Prep } from '../games/elden-ring/preparation.ts'
-import { readPlan, loadPlan } from '../storage/plans.ts'
-import { freshStart, engine } from '../games/elden-ring/progress.ts'
-import campaign from '../../examples/moonveil-morgott.json' with { type: 'json' }
-
-export const scenes = {
-  supply: '剑刃戟两战',
-  fresh: '从零开始',
-  run: '38 步周目',
-  gear: '月隐与暗月',
-  live: '从实玩试排',
-}
-export type Scene = keyof typeof scenes
-export function seed(scene: Scene, live?: Sheet): Sheet {
-  if (scene === 'live') return live ?? start('fresh')
-  if (scene !== 'gear') return start(scene)
-  const p = readPlan(JSON.stringify(campaign))
-  return { ...loadPlan(p, freshStart), goals: p.goals }
-}
+import { engine } from '../games/elden-ring/progress.ts'
 export function review(d: Sheet) {
   const v = inspect(d)
   const note = v.note

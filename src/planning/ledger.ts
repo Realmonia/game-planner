@@ -1,4 +1,13 @@
-import { inspectOutfit, armId, equipment, pickupIssue } from '../games/elden-ring/equipment.ts'
+import { bonusGoal } from '../storage/legacyArms.ts'
+import {
+  isSomber,
+  presetItems,
+  inspectOutfit,
+  equipmentReady,
+  armId,
+  acquisitions,
+  pickupIssue,
+} from '../games/elden-ring/equipment.ts'
 import { createPickupLog, pouchLimit } from './charmAccess.ts'
 import { attributes, charms, weaponStats as stats, panelIndex } from './attributes.ts'
 import { byId, isBattle, label, type View, type Key } from './model.ts'
@@ -6,8 +15,15 @@ import { normalRecipe, normalName, schedule, upgradeFlask } from '../games/elden
 import { type Stage, type StopEvent } from '../games/elden-ring/preparation.ts'
 import { tiers } from '../games/elden-ring/build.ts'
 import { sites, yieldCount, ijiStock } from '../games/elden-ring/sources.ts'
-import { engine } from '../games/elden-ring/progress.ts'
-import { enemy, sequence, settings, projections, type Encounter } from './supplyReplay.ts'
+import { engine, rules } from '../games/elden-ring/progress.ts'
+import {
+  enemy,
+  sequence,
+  settings,
+  projections,
+  takeEarlierVisit,
+  type Encounter,
+} from './supplyReplay.ts'
 import {
   rack,
   armPickups,
@@ -21,12 +37,7 @@ import {
   type Arm,
 } from './arsenal.ts'
 
-const charmWeights = new Map(
-  charms.map(({ id, name }) => [
-    id,
-    equipment.find((t) => t.kind === 'charm' && t.name === name)?.kg ?? 0,
-  ]),
-)
+const charmWeights = new Map(charms.map(({ id, item }) => [id, item.kg ?? 0]))
 
 export type Shortage = { tier: number; somber: boolean; need: number; name: string }
 type Result = {
@@ -140,14 +151,27 @@ export function replay(v: View) {
   const recipe = (w: Arm, n: number) =>
     somber(w) ? { tier: n, count: 1 } : { tier: Math.floor(n / 3), count: normalRecipe[n].amount }
   const pinMap = new Map<Key, string[]>()
+  const early = new Map<string, StopEvent[]>()
   for (const [id, k] of Object.entries(r.pins)) {
-    if (supply?.used.has(id)) continue
+    if (supply?.used.has(id)) {
+      if (!settings(d).orders?.[k]?.includes(id) || !allowedAt(v, id, k)) continue
+      const visit = takeEarlierVisit(supply.stages, id, d.route.indexOf(k))
+      if (!visit) continue
+      early.set(id, visit)
+    }
     if (!allowedAt(v, id, k)) {
       invalid.push(id)
       continue
     }
     if (d.route.includes(id as Key)) continue
     pinMap.set(k, [...(pinMap.get(k) ?? []), id])
+  }
+  const conflicts = new Set<string>()
+  for (const { start, source } of outfit ? acquisitions(outfit) : []) {
+    if (start || !source?.gate) continue
+    const gate = source.gate
+    for (const other of rules[gate].before ?? [])
+      if (rules[other].before?.includes(gate)) conflicts.add(other)
   }
   const pickup = createPickupLog(hero)
   let eniaVisited = false
@@ -166,6 +190,9 @@ export function replay(v: View) {
     }
     const panel = attributes(hero, id, base, completed, limit, pickup('<' + id, state, seen, record))
     base = panel.base
+    const pickups = outfit?.obtain?.length
+      ? equipmentReady(outfit, state, seen).filter((x) => !x.slot)
+      : []
     const gear =
       outfit &&
       inspectOutfit(outfit, panel.values, {
@@ -193,16 +220,18 @@ export function replay(v: View) {
         ...extra,
         missing: pickupIssue(extra.source, extra.confirmed, state, seen),
       }
-      const chosen = gear?.entries.find((e) => armId(e.item.id) === w.id) ?? pickup
+      const path = presetItems.get(w.id)?.paths[0]
+      const chosen =
+        gear?.entries.find((e) => armId(e.item.id) === w.id) ??
+        pickups.find((e) => armId(e.item.id) === w.id) ??
+        pickup
       const owned = chosen
         ? !chosen.missing
         : w.id.startsWith('gear-')
           ? false
           : w.catalyst
             ? w.at === 'start' || w.at === '<' + id || (!!w.at && completed.has(w.at.slice(1)))
-            : w.custom ||
-              w.id === 'uchi' ||
-              (w.id === 'glaive' ? seen.has('bellum') : engine.value(state, w.id as Key) === true)
+            : w.custom || (!!path && !pickupIssue(path, true, state, seen))
       let level = levels[w.id] ?? 0
       const before = level,
         target = row[w.id]
@@ -211,10 +240,10 @@ export function replay(v: View) {
       if (target != null) {
         if (!owned)
           issues.push(
-            w.id === 'veil' && id === 'veil'
-              ? '战后才取得名刀月隐'
-              : w.id === 'glaive'
-                ? '尚未取得剑刃戟，需先打湖区黑夜骑兵'
+            path?.gate === id
+              ? '战后才取得' + name
+              : path?.boss
+                ? '尚未取得' + name + '，需先打' + byId.get(path.boss)!.name
                 : '未取得' + name,
           )
         const values = panelIndex.map((i) => panel.values[i] ?? 0)
@@ -222,8 +251,10 @@ export function replay(v: View) {
           if (need > values[j])
             issues.push(stats[j] + (values[j] ? '缺 ' + (need - values[j]) : '未填，需 ' + need))
         })
-        if (w.id === 'sword' && id === r.charm && !state.charm) issues.push('缺魔力对蝎')
-        if (w.id === 'glaive' && !source && pref.affinity !== 'none' && !heavy && owned)
+        const bonus = bonusGoal(r, id)
+        if (bonus && !engine.value(state, bonus) && Object.keys(row)[0] === w.id)
+          issues.push('缺' + label(bonus))
+        if (w.id === pref.weapon && !isRare && !source && pref.affinity !== 'none' && !heavy && owned)
           issues.push('厚重尚未配置')
         const stock = isRare ? rare : normal
         while (owned && level < target) {
@@ -231,7 +262,7 @@ export function replay(v: View) {
           const material = isRare ? tiers[tier].material : normalName(tier)
           // Extra ordinary weapons can use unclaimed, accessible, non-combat deposits.
           // A supply encounter may spend only resources already in hand.
-          if (!source && !isRare && w.id !== 'glaive' && stock[tier] < count) {
+          if (!source && !isRare && w.id !== pref.weapon && stock[tier] < count) {
             for (const site of sites) {
               if (
                 site.tier !== tier + 1 ||
@@ -319,7 +350,7 @@ export function replay(v: View) {
     for (const t of tiers.slice(0, somberDemand)) {
       const i = t.level - 1
       if (
-        (pref.weapon === 'veil' && supply) ||
+        (isSomber(pref.weapon) && supply) ||
         r.sources[i] !== 'field' ||
         seen.has(t.id) ||
         pref.excluded.includes(t.id)
@@ -352,10 +383,7 @@ export function replay(v: View) {
           const site = byId.get(id)!
           if (
             battleParents(site.id).some((p) => !seen.has(p)) ||
-            (id === 'ancient-21' &&
-              outfit &&
-              Object.values(outfit.parts).includes('200004E2') &&
-              !outfit.owned.includes('200004E2')) ||
+            battleParents(id).some((parent) => conflicts.has(parent)) ||
             (after && !battleParents(site.id).includes(after)) ||
             pref.excluded.includes(id) ||
             (site.closes && v.history[index][site.closes] === true) ||
@@ -388,7 +416,9 @@ export function replay(v: View) {
         const tail = pins.splice(pins.indexOf(end))
         pins.push(...tail.filter((p) => move.has(p)), ...tail.filter((p) => !move.has(p)))
       }
-      const extra = pins.map((id) => {
+      const extra = pins.flatMap((id) => {
+        const visit = early.get(id)
+        if (visit) return visit
         const site = byId.get(id)!
         return { label: site.name, delta: 0, source: id, boss: true, balance: 0 }
       })
@@ -434,18 +464,18 @@ export function replay(v: View) {
             }
             if (byId.get(id)?.mine) enterSellia()
             const snap = resolve(index, 'site/' + id, id)
-            const glaive = snap.weapons.glaive
+            const arm = snap.weapons[pref.weapon]
             rows.push({
               id,
               host: k,
-              level: glaive?.actual ?? 0,
-              owned: glaive?.owned ?? false,
+              level: arm?.actual ?? 0,
+              owned: arm?.owned ?? false,
               heavy,
               character: snap.values[0]!,
-              target: r.goals['site/' + id]?.glaive ?? 0,
-              shortfall: glaive?.issues.join('、') ?? '',
+              target: r.goals['site/' + id]?.[pref.weapon] ?? 0,
+              shortfall: arm?.issues.join('、') ?? '',
               stones: [...normal],
-              before: glaive?.before ?? 0,
+              before: arm?.before ?? 0,
             })
           }
           acquire(e)

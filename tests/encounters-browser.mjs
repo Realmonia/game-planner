@@ -1,3 +1,4 @@
+import { radahnPlan } from './giant-fixture.mjs'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
 import { mkdir } from 'node:fs/promises'
@@ -21,7 +22,7 @@ const search = async (name) => {
   await page.getByLabel('查找节点').fill(name)
   await page.getByLabel('查找节点').press('Enter')
 }
-const undo = () => page.getByRole('button', { name: '撤销', exact: true }).click()
+const undo = () => page.getByRole('button', { name: '撤销操作', exact: true }).click()
 const shot = (name) => page.screenshot({ path: out + name + '.png' })
 try {
   await page.goto(new URL('../dist/index.html', import.meta.url).href)
@@ -36,6 +37,38 @@ try {
   await page.reload()
   await card('giant').waitFor()
   const button = (name) => page.getByRole('button', { name, exact: true })
+  const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('gp.journey.1')).plan)
+  const beforeScope = await saved()
+  assert.equal(await button('关键节点').getAttribute('aria-pressed'), 'true')
+  const compactCount = await page.locator('.graph [data-node]').count()
+  assert.ok(compactCount > 10 && compactCount < 60)
+  assert.equal(await card('radahn-cat').count(), 0)
+  assert.equal(await page.locator('[data-rune]').count(), 4) // one source lives underground
+  await search(by['radahn-cat'].short)
+  await card('radahn-cat').waitFor()
+  await search(by.giant.short)
+  assert.equal(await card('radahn-cat').count(), 0)
+  await search(by.alexDunes.name)
+  await button('局部').click()
+  assert.equal(await page.locator('.inspector h2').last().innerText(), '在恸哭沙丘回访亚历山大')
+  assert.equal(
+    await card('alexDunes')
+      .locator('.vertexName')
+      .evaluate((el) => getComputedStyle(el).textOverflow),
+    'ellipsis',
+  )
+  assert.match(await card('alexDunes').getAttribute('title'), /回访亚历山大/)
+  await shot('full-name')
+  await button('局部').click()
+  await search(by.giant.short)
+  await button('全部节点').click()
+  assert.equal(await page.locator('.graph [data-node]').count(), layers.surface.length)
+  await page.reload()
+  await card('radahn-cat').waitFor()
+  await button('关键节点').click()
+  assert.equal(await page.locator('.graph [data-node]').count(), compactCount)
+  assert.deepEqual(await saved(), beforeScope)
+
   const library = page.getByLabel('搜索本场武器')
   await button('添加武器').click()
   await library.fill('Rivers of Blood')
@@ -93,9 +126,10 @@ try {
   )
   await page.reload()
   await card('giant').waitFor()
+  await button('全部节点').click()
   const all = new Set()
   for (const layer of ['surface', 'underground']) {
-    if (layer === 'underground') await page.locator('.planeTools button').nth(1).click()
+    if (layer === 'underground') await page.getByRole('button', { name: /^地下/ }).click()
     const ids = await page
       .locator('.graph [data-node]')
       .evaluateAll((ns) => ns.map((n) => n.dataset.node))
@@ -149,10 +183,13 @@ try {
   await button('恢复比例').click()
   assert.deepEqual(await pins(), {})
   for (const edge of [
-    'niall-secret',
-    'secret-tree-knight',
+    'niall-solHalf',
+    'solHalf-secret',
+    'secret-ordina',
+    'ordina-tree-knight',
     'tree-knight-malenia',
     'rold-okina',
+    'audience-capital',
     'tree-knight-halig-spirit',
     'radahn-radahn-cat',
   ]) {
@@ -163,7 +200,6 @@ try {
     await card(id).click({ button: 'right' })
     await page.getByRole('menu').waitFor()
   }
-  const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('gp.journey.1')).plan)
   const original = await saved()
   await button('操作指南').click()
   assert.match(await page.locator('.graphGuide').innerText(), /单击.*|双击/)
@@ -258,11 +294,102 @@ try {
   await button('提前前置战斗').scrollIntoViewIfNeeded()
   await shot('loux')
   await button('提前前置战斗').click()
-  for (const id of ['niall', 'tree-knight']) assert.equal((await pins())[id], 'loux')
+  assert.equal((await pins())['tree-knight'], 'loux')
+  assert.equal((await pins()).niall, undefined)
+  const repaired = await saved()
+  for (const key of ['niall', 'albus', 'solHalf', 'secret', 'ordina'])
+    assert.ok(
+      repaired.order.includes(key) && repaired.order.indexOf(key) < repaired.order.indexOf('loux'),
+      key,
+    )
   assert.equal(await button('提前前置战斗').count(), 0)
   assert.equal(await pickup.inputValue(), '<loux')
   await undo()
   assert.equal((await pins()).niall, 'beast')
+  await page.setViewportSize({ width: 1366, height: 820 })
+  await button('关键节点').click()
+  const samplePlan = radahnPlan()
+  for (const trial of [false, true]) {
+    await page.evaluate(
+      (plan) =>
+        localStorage.setItem(
+          'gp.journey.1',
+          JSON.stringify({ plan, page: 'plan', selected: 'radahn', anchor: 'radahn' }),
+        ),
+      samplePlan,
+    )
+    await page.reload()
+    await card('radahn').waitFor()
+    const header = await page.locator('.graphTools').boundingBox()
+    assert.ok(header.x + header.width < (await page.locator('.planeTools').boundingBox()).x)
+    await shot('key-before')
+    assert.match(await route.innerText(), /玛尔基特.*葛瑞克/)
+    if (trial) {
+      await button('试排战斗顺序').click()
+      await button('战前计划').click()
+    }
+    const where = page.locator(trial ? 'dialog[open]' : '.inspector')
+    await where.getByRole('button', { name: '安排尸山血海到本场前' }).click()
+    if (trial) {
+      const rows = await page
+        .locator('.trialVisit [data-fight],.trialVisit [data-encounter]')
+        .evaluateAll((ns) => ns.map((n) => n.dataset.fight ?? n.dataset.encounter))
+      const ordered = ['iron', 'godrick', 'shade', 'morgott', 'okina', 'radahn']
+      assert.deepEqual(
+        rows.filter((id) => ordered.includes(id)),
+        ordered,
+      )
+      assert.equal((await pins()).okina, 'giant')
+      await button('采用试排').click()
+    }
+    await route.waitFor({ state: 'detached' })
+    assert.match(
+      await page.locator('.graphMessage').innerText(),
+      /玛尔基特.*葛瑞克.*血指老翁.*碎星拉塔恩前/,
+    )
+    assert.match(await page.locator('.inspector .weaponCard').innerText(), /进场实得\s*\+1/)
+    assert.match(await page.locator('.inspector .weaponCard').innerText(), /感应未填/)
+    for (const id of ['iron', 'godrick', 'okina'])
+      assert.match(await card(id).getAttribute('class'), /\bon\b/)
+    assert.equal(await page.locator('[data-edge=godrick-capital]').getAttribute('data-rune'), 'before')
+    assert.equal(await page.locator('[data-edge=radahn-capital]').getAttribute('data-rune'), 'late')
+    await shot(trial ? 'key-adopted' : 'key-sidebar')
+    const accepted = await saved()
+    assert.equal(accepted.workspace.rack.pins.okina, 'radahn')
+    await undo()
+    await route.waitFor()
+    assert.equal((await pins()).okina, 'giant')
+    assert.ok(!(await saved()).order.includes('godrick'))
+    await page.evaluate(
+      (plan) =>
+        localStorage.setItem(
+          'gp.journey.1',
+          JSON.stringify({ plan, page: 'plan', selected: 'radahn', anchor: 'radahn' }),
+        ),
+      accepted,
+    )
+    await page.reload()
+    await card('iron').waitFor()
+    assert.equal(await route.count(), 0)
+    await button('在清单中查看').click()
+    await page.locator('[data-item=radahn]').waitFor()
+    const ids = await page.locator('[data-item]').evaluateAll((ns) => ns.map((n) => n.dataset.item))
+    const chain = [
+      'iron',
+      'godrick',
+      'capital',
+      'shade',
+      'morgott',
+      'rold',
+      'okina',
+      'gear-0089F080/0',
+      'radahn',
+    ]
+    assert.deepEqual(
+      ids.filter((k) => chain.includes(k)),
+      chain,
+    )
+  }
   assert.deepEqual(errors, [])
   console.log(
     'Desktop graph paths, drop search, click to inspect, double-click to add, context menu, detours, undo, save and checklist passed',

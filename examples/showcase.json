@@ -1,0 +1,272 @@
+{
+  "game": "elden-ring",
+  "pack": "base-7",
+  "patch": "1.17.2/1.17.3",
+  "workspace": {
+    "outfit": {
+      "parts": {
+        "right": "008A3EA0",
+        "left": "01FB5AD0",
+        "right2": "002F2650",
+        "head": "10099CF0",
+        "body": "10099D54",
+        "arms": "10099DB8",
+        "legs": "10099E1C",
+        "charm1": "20000BFE",
+        "spell1": "40001266"
+      },
+      "owned": [],
+      "excluded": [],
+      "memory": 2,
+      "affinity": {},
+      "obtain": [
+        "0089F080"
+      ],
+      "by": "beast"
+    },
+    "autoGear": {
+      "okina": "giant"
+    },
+    "stars": [
+      "radahn",
+      "giant"
+    ],
+    "rack": {
+      "list": [
+        {
+          "id": "veil",
+          "name": "名刀月隐",
+          "recipe": "veil"
+        },
+        {
+          "id": "gear-01FB5AD0",
+          "custom": true,
+          "name": "陨石杖",
+          "recipe": "uchi",
+          "catalyst": "法杖",
+          "fixed": true,
+          "at": ""
+        },
+        {
+          "id": "sword",
+          "name": "暗月大剑",
+          "recipe": "sword"
+        }
+      ],
+      "goals": {
+        "radahn": {
+          "veil": 4
+        },
+        "giant": {
+          "veil": 5
+        },
+        "beast": {
+          "sword": 4
+        }
+      },
+      "stock": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "normal": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "sources": [
+        "shop",
+        "shop",
+        "shop",
+        "shop",
+        "field",
+        "field",
+        "field",
+        "field",
+        "field",
+        "field"
+      ],
+      "cash": 0,
+      "flask": {
+        "side": "none",
+        "sideTarget": 3,
+        "reserve": true,
+        "regular": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "tunnel": false,
+        "stats": [
+          16,
+          18,
+          38
+        ],
+        "boss": null,
+        "charm": false,
+        "income": false,
+        "farm": 0,
+        "farmAt": "loretta",
+        "charges": 4,
+        "potency": 0,
+        "seeds": 0,
+        "tears": 0,
+        "pickups": [
+          "haight",
+          "third",
+          "manor",
+          "bellum",
+          "town",
+          "gate"
+        ]
+      },
+      "pins": {
+        "okina": "giant"
+      },
+      "next": 1,
+      "preference": {
+        "weapon": "veil",
+        "level": 88,
+        "stats": [
+          16,
+          20,
+          42
+        ],
+        "extra": 0,
+        "twoHand": false,
+        "affinity": "none",
+        "keep": 0,
+        "path": "trap",
+        "excluded": [],
+        "night": true,
+        "extended": false,
+        "funding": false
+      }
+    },
+    "hero": {
+      "values": [
+        88,
+        16,
+        20,
+        42,
+        30,
+        20,
+        16,
+        8,
+        15
+      ]
+    }
+  },
+  "format": 5,
+  "name": "星月远征",
+  "goals": [
+    "veil",
+    "charm",
+    "sword",
+    "bolt",
+    "endStars",
+    "wolf",
+    "rold",
+    "beast"
+  ],
+  "route": [
+    "veil",
+    "loretta",
+    "joined",
+    "academyKey",
+    "wolf",
+    "queen",
+    "hold",
+    "blaidPotion",
+    "discardPotion",
+    "selShop",
+    "potionCellar",
+    "puppets",
+    "scheme",
+    "left",
+    "right",
+    "lift",
+    "grace",
+    "radahn",
+    "nokron",
+    "mimic",
+    "knife",
+    "amber",
+    "charm",
+    "delivered",
+    "ranniPortal",
+    "doll",
+    "shadow",
+    "ring",
+    "lakeRot",
+    "waterfall",
+    "astel",
+    "moon",
+    "sword",
+    "sentinel",
+    "audience",
+    "capital",
+    "shade",
+    "bolt",
+    "morgott",
+    "rold",
+    "giant",
+    "forge",
+    "duo",
+    "maliketh",
+    "gideon",
+    "loux",
+    "beast",
+    "endStars"
+  ],
+  "excluded": [],
+  "avoid": false,
+  "blade": false,
+  "start": "empty",
+  "journey": {
+    "targets": [
+      {
+        "key": "veil",
+        "mode": "must"
+      },
+      {
+        "key": "charm",
+        "mode": "must"
+      },
+      {
+        "key": "sword",
+        "mode": "must"
+      },
+      {
+        "key": "bolt",
+        "mode": "must"
+      },
+      {
+        "key": "endStars",
+        "mode": "must"
+      }
+    ],
+    "priority": "boss",
+    "optional": []
+  },
+  "id": "showcase"
+}

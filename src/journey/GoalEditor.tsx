@@ -1,43 +1,41 @@
+import { routeChoices } from './routeChoices'
+import { fightComparison, preferenceReport } from './preferences'
 import { OutfitEditor } from './OutfitEditor'
-import { useMemo, useState, useRef } from 'react'
-import { ArrowRight, Check, Flag, Plus, X, Search, MapPin, Swords, Route, PenLine } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { ArrowRight, Flag, Plus, X, MapPin, Route, PenLine } from 'lucide-react'
 import { Panorama } from '../art'
 import { label } from '../planning/model'
-import { atlas } from '../games/elden-ring/world'
-import { blank, keys, steps, by, project, type Plan, type Journey } from './model'
+import GoalPicker from './GoalPicker'
+import { equipment, itemsById, togglePickup } from '../games/elden-ring/equipment'
+import {
+  nightGate,
+  questOutcomes,
+  shortcuts,
+  achievementBosses,
+  battleName,
+} from '../games/elden-ring/objectives'
+import { blank, project, type Plan, type Journey } from './model'
 import {
   derive,
+  fightOptions,
+  setFightOption,
+  type FightOption,
+  avoidsNight,
+  listFor,
+  preferSkip,
+  visibleTargets,
+  optionalStepBudget,
   readIdea,
   editorFor,
   upsert,
-  measure,
-  priorities,
   modes,
   targetName,
   type Editor,
-  type Mode,
-  type Priority,
+  type GoalMode,
 } from './goals'
-import { rules, type Key } from '../games/elden-ring/progress'
-
-const category = (k: Key) =>
-  ['veil', 'sword', 'bolt', 'charm', 'ring', 'knife', 'amber'].includes(k)
-    ? '装备与物品'
-    : rules[k].terminal
-      ? '结局'
-      : steps[k].boss || k === 'shadow'
-        ? '战斗'
-        : ['altus', 'lift', 'cliff', 'nokron', 'capital', 'lakeRot', 'moon', 'rold'].includes(k)
-          ? '区域'
-          : '剧情'
-const categories = ['全部', '装备与物品', '战斗', '剧情', '区域', '结局']
-const common: Key[] = ['veil', 'sword', 'mend', 'charm', 'altus', 'radahn', 'bolt']
-const title = (k: Key) => (k === 'veil' ? '取得名刀月隐' : targetName(k))
-const preferenceNote: Record<Priority, string> = {
-  boss: '优先比较进度路线的 Boss 数。',
-  steps: '优先比较完成目标所需的进度步骤。',
-  travel: '优先减少离开后再次到访同一区域的次数。',
-}
+import { isBattle, type Key } from '../games/elden-ring/progress'
+const common = Object.keys(shortcuts) as Key[]
+const title = (k: Key) => questOutcomes[k] ?? (isBattle(k) ? battleName(k) : targetName(k))
 type Props = {
   p: Plan
   j: Journey
@@ -52,40 +50,48 @@ export default function Goals({ p, j, draft, update, submit, open, sample }: Pro
     { intent, text } = e
   const base = useMemo(() => (e.fresh ? blank() : p), [e.fresh, p])
   const active = !!j.items.length
+  const dirty = !!draft || !active
   const [error, report] = useState('')
-  const [filter, categoryFilter] = useState('全部')
-  const [query, search] = useState('')
-  const picker = useRef<HTMLDialogElement>(null)
+  const [picking, pick] = useState(false)
+  const targets = visibleTargets(intent)
+  const excluded = listFor(intent, 'exclude')
+  const obtain = intent.outfit?.obtain ?? []
+  const achievementCount = targets.filter(
+    (t) => t.mode === 'must' && achievementBosses.includes(t.key),
+  ).length
   const result = useMemo(
     () => derive(base, intent, e.fresh ? [] : j.seq),
     [base, intent, e.fresh, j.seq],
   )
   const future = useMemo(
-    () => (!draft && active ? j : result.plan ? project(result.plan) : null),
-    [result, draft, active, j],
+    () => (!dirty ? j : result.plan ? project(result.plan) : null),
+    [result, dirty, j],
   )
-  const counts = future ? measure(future.seq) : undefined
+  const counts = future && {
+    fights: future.items.filter((v) => v.fight).length,
+    pending: future.items.filter((v) => v.pending).length,
+    visits: future.groups.length,
+  }
+  const branches = future ? routeChoices(future.seq) : []
+  const review =
+    future && result.plan ? preferenceReport(intent, !dirty ? p : result.plan, future) : null
+  const comparison = useMemo(() => {
+    if (!future || !result.plan || !intent.fightPreferences?.length) return ''
+    if (!dirty) return fightComparison(intent, future)
+    const baseline = derive(base, { ...intent, fightPreferences: undefined }, e.fresh ? [] : j.seq)
+    return fightComparison(intent, future, baseline.plan ? project(baseline.plan) : undefined)
+  }, [future, result, intent, dirty, base, e.fresh, j.seq])
   const change = (fields: Partial<Editor>) => {
     report('')
     update({ ...e, ...fields })
   }
-  const choose = (k: Key, mode?: Mode) => change({ intent: upsert(intent, k, mode) })
-  const selected = (k: Key) => intent.targets.some((t) => t.key === k)
-  const choices = keys.filter(
-    (k) =>
-      (filter === '全部' ||
-        category(k) === filter ||
-        (filter === '剧情' && k === 'sword') ||
-        (filter === '战斗' && steps[k].boss)) &&
-      (
-        title(k) +
-        steps[k].name +
-        label(k) +
-        by[k].short +
-        atlas[steps[k].place].name +
-        (k === 'sword' ? '拉尼菈妮支线' : k === 'mend' ? '通关' : '')
-      ).includes(query.trim()),
-  )
+  const choose = (k: Key, mode?: GoalMode, from?: GoalMode) => {
+    const cleared = from === 'avoid' ? preferSkip(intent, k, false) : upsert(intent, k)
+    change({
+      intent: mode === 'avoid' ? preferSkip(cleared, k) : mode ? upsert(cleared, k, mode) : cleared,
+    })
+  }
+  const selected = (k: Key) => excluded.includes(k) || targets.some((t) => t.key === k)
   const parse = () => {
     const parsed = readIdea(text, intent)
     if (parsed.errors.length) {
@@ -94,7 +100,6 @@ export default function Goals({ p, j, draft, update, submit, open, sample }: Pro
     }
     change({ text: '', intent: parsed.intent })
   }
-  const dirty = !!draft || !active
   const reset = () => {
     report('')
     update(undefined)
@@ -109,7 +114,7 @@ export default function Goals({ p, j, draft, update, submit, open, sample }: Pro
             <input
               aria-label="周目名称"
               value={e.name}
-              maxLength={26}
+              maxLength={64}
               onChange={(ev) => change({ name: ev.target.value })}
               placeholder="为周目起个名字"
             />
@@ -127,7 +132,7 @@ export default function Goals({ p, j, draft, update, submit, open, sample }: Pro
                 从零开始
               </button>
             ) : (
-              <button onClick={sample}>载入月隐示例</button>
+              <button onClick={sample}>体验完整示例</button>
             )}
             {draft && <button onClick={reset}>{e.fresh ? '返回原周目' : '放弃修改'}</button>}
           </div>
@@ -145,14 +150,7 @@ export default function Goals({ p, j, draft, update, submit, open, sample }: Pro
           <section className="block goalEditor">
             <div className="spread">
               <h2>这趟想做什么</h2>
-              <button
-                className="openLibrary"
-                onClick={() => {
-                  search('')
-                  categoryFilter('全部')
-                  picker.current?.showModal()
-                }}
-              >
+              <button className="openLibrary" onClick={() => pick(true)}>
                 <Plus />
                 添加目标
               </button>
@@ -166,7 +164,7 @@ export default function Goals({ p, j, draft, update, submit, open, sample }: Pro
             >
               <input
                 aria-label="用一句话规划"
-                placeholder="拿月隐，完成菈妮支线，少打 Boss 通关"
+                placeholder="拿月隐，完成菈妮支线，尽量避免夜战，通关"
                 value={text}
                 onChange={(ev) => change({ text: ev.target.value })}
               />
@@ -177,23 +175,54 @@ export default function Goals({ p, j, draft, update, submit, open, sample }: Pro
                 {error}
               </small>
             )}
-            <div className="targetRows">
-              {intent.targets.map(({ key: k, mode }) => (
-                <div className={'goal goal-' + mode} key={k} data-target={k}>
-                  {mode === 'exclude' ? <X /> : mode === 'must' ? <Flag /> : <MapPin />}
+            {achievementCount === achievementBosses.length && (
+              <small>全部成就 Boss · {achievementCount} 场已设为必达</small>
+            )}
+            <div className="targetRows scroll">
+              {obtain.map((id) => {
+                const t = itemsById.get(id)!
+                return (
+                  <div className="goal" key={id} data-obtain={id}>
+                    <Flag />
+                    <span>{t.name}</span>
+                    <small>
+                      {Object.values(intent.outfit?.parts ?? {}).includes(id) ? '已配装' : '只获取'}
+                    </small>
+                    <button
+                      aria-label={'移除物品目标' + t.name}
+                      onClick={() =>
+                        change({ intent: { ...intent, outfit: togglePickup(intent.outfit, id) } })
+                      }
+                    >
+                      <X />
+                    </button>
+                  </div>
+                )
+              })}
+              {targets.map(({ key: k, mode }) => (
+                <div className={'goal goal-' + mode} key={k + mode} data-target={k}>
+                  {mode === 'avoid' ? <Route /> : mode === 'must' ? <Flag /> : <MapPin />}
                   <span>{title(k)}</span>
-                  <select
-                    value={mode}
-                    aria-label={label(k) + '目标类型'}
-                    onChange={(event) => choose(k, event.target.value as Mode)}
+                  {mode === 'avoid' && intent.targets.some((t) => t.key === k) ? (
+                    <small>尽量避开</small>
+                  ) : (
+                    <select
+                      value={mode}
+                      aria-label={label(k) + '目标类型'}
+                      onChange={(event) => choose(k, event.target.value as GoalMode, mode)}
+                    >
+                      {Object.entries(modes).map(([value, name]) => (
+                        <option key={value} value={value}>
+                          {name}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                  <button
+                    aria-label={(mode === 'avoid' ? '取消避开' : '移除目标') + label(k)}
+                    title="移除目标"
+                    onClick={() => choose(k, undefined, mode)}
                   >
-                    {Object.entries(modes).map(([value, name]) => (
-                      <option key={value} value={value}>
-                        {name}
-                      </option>
-                    ))}
-                  </select>
-                  <button aria-label={'移除目标' + label(k)} title="移除目标" onClick={() => choose(k)}>
                     <X />
                   </button>
                 </div>
@@ -201,71 +230,120 @@ export default function Goals({ p, j, draft, update, submit, open, sample }: Pro
             </div>
             {common.some((k) => !selected(k)) && (
               <div className="quickGoals">
-                <small>{intent.targets.length ? '快速添加' : '常用目标'}</small>
+                <small>{targets.length || obtain.length ? '快速添加' : '常用目标'}</small>
                 <div>
                   {common
                     .filter((k) => !selected(k))
                     .map((k) => (
                       <button key={k} onClick={() => choose(k, 'must')}>
                         <Plus />
-                        {k === 'sword' ? '菈妮支线' : k === 'mend' ? '通关' : label(k)}
+                        {shortcuts[k]}
                       </button>
                     ))}
                 </div>
               </div>
             )}
             {intent.targets.some((t) => t.mode === 'wish') && (
-              <small>尽量达成的目标按列表顺序尝试，合计最多增加 3 步，不增加进度路线的 Boss。</small>
+              <small>
+                尽量达成的目标按列表顺序尝试，合计最多增加 {optionalStepBudget} 步，不增加进度路线的
+                Boss。
+              </small>
             )}
           </section>
           <section className="block goalResult">
             <h2>路线偏好</h2>
-            <div className="goalPriorities" role="group" aria-label="路线偏好">
-              {(Object.keys(priorities) as Priority[]).map((k) => (
-                <button
-                  key={k}
-                  aria-pressed={intent.priority === k}
-                  onClick={() => change({ intent: { ...intent, priority: k } })}
-                >
-                  {k === 'boss' ? <Swords /> : k === 'steps' ? <Route /> : <MapPin />}
-                  {priorities[k]}
-                </button>
-              ))}
-            </div>
-            <small>{preferenceNote[intent.priority]}只比较已收录的常规路线，取材战另计。</small>
             <label className="strictBoss">
               <input
                 type="checkbox"
                 checked={intent.avoid}
                 onChange={(ev) => change({ intent: { ...intent, avoid: ev.target.checked } })}
               />
-              不打 Boss <small>严格限制</small>
+              尽量不打 Boss <small>优先减少场次</small>
             </label>
+            <label className="strictBoss">
+              <input
+                type="checkbox"
+                checked={avoidsNight(intent)}
+                onChange={(e) => change({ intent: preferSkip(intent, nightGate, e.target.checked) })}
+              />
+              尽量避免夜战 <small>含补给战</small>
+            </label>
+            {(Object.keys(fightOptions) as FightOption[]).map((key) => (
+              <label className="strictBoss" key={key}>
+                <input
+                  type="checkbox"
+                  checked={!!intent.fightPreferences?.includes(key)}
+                  onChange={(ev) => change({ intent: setFightOption(intent, key, ev.target.checked) })}
+                />
+                {fightOptions[key]}
+                <small>{key === 'solo' ? '少打多人战，含敌方援军' : '同类从第二场算起'}</small>
+              </label>
+            ))}
+            <small>
+              必达目标和可行手排优先。偏好可能让路线变长，未标注的战斗不计。要彻底排除某一步，请在「路线规划」右键操作。
+            </small>
+            {!!excluded.length && (
+              <small>
+                已排除 · {excluded.map(label).join('、')}。旧方案的排除仍生效，可在「路线规划」右键取消。
+              </small>
+            )}
             <div className="goalSummary" aria-live="polite">
               {future && counts && result.plan ? (
                 <>
                   <div className="routeNumbers">
                     <div>
-                      <strong>{counts.steps + future.items.filter((x) => x.gear).length}</strong> 步
+                      <strong>{future.items.length}</strong> 项清单
                     </div>
                     <div>
-                      <strong>{counts.boss}</strong> Boss
+                      <strong>{counts.fights}</strong> 场战斗
                     </div>
                     <div>
-                      <strong>{counts.travel}</strong> 次折返
+                      <strong>{counts.visits}</strong> 次到访
                     </div>
                   </div>
-                  <p>
-                    {future.seq.includes('lift')
-                      ? '亚坛 · 大升降机'
-                      : future.seq.includes('cliff')
-                        ? '亚坛 · 古遗迹断崖'
-                        : future.seq.length
-                          ? '起步 · ' + label(future.seq[0])
-                          : '开局获取 · 详见执行清单'}
-                    {result.plan.via && future.seq.includes(result.plan.via) ? '（沿用手选）' : ''}
-                    {future.seq.includes('intel') ? '　/　布莱泽调查' : ''}
-                  </p>
+                  {comparison && <p>{comparison}</p>}
+                  {!!review?.fightNotes.length && (
+                    <details className="routeChoices" open={review.fightNotes.length <= 2}>
+                      <summary>为什么保留这些战斗</summary>
+                      {review.fightNotes.map((note) => (
+                        <p key={note}>{note}</p>
+                      ))}
+                    </details>
+                  )}
+                  {review?.notes.map((note) => (
+                    <p key={note}>{note}</p>
+                  ))}
+                  {future.items.some((v) => v.needsCasting) && (
+                    <p className="warn">在规划网的「回归性原理」步骤核对临时配装和 FP。</p>
+                  )}
+                  {counts.pending > 0 && (
+                    <p className="warn">{counts.pending} 项获取待确认，见获取方式与排除或本场武器。</p>
+                  )}
+                  {!!future.resources.length && (
+                    <p className="warn">核对总用量 · {future.resources.join('；')}</p>
+                  )}
+                  {future.seq.length ? (
+                    <>
+                      <p>
+                        起步 · {label(future.seq[0])}
+                        {result.plan.via && future.seq.includes(result.plan.via)
+                          ? '（沿用手选入口）'
+                          : ''}
+                      </p>
+                      {!!branches.length && (
+                        <details className="routeChoices">
+                          <summary>查看本次采用的分支</summary>
+                          {branches.map(({ gate, used }, i) => (
+                            <p key={gate + i}>
+                              {label(gate)} · {used.map(label).join('、')}
+                            </p>
+                          ))}
+                        </details>
+                      )}
+                    </>
+                  ) : (
+                    <p>获取安排见执行清单</p>
+                  )}
                   {!!result.skipped.length && (
                     <p className="warn">未顺路达成 · {result.skipped.map(label).join('、')}</p>
                   )}
@@ -306,54 +384,13 @@ export default function Goals({ p, j, draft, update, submit, open, sample }: Pro
           </section>
         </div>
         <small>
-          已收录 {keys.length} 个进度目标和 1,313
-          件装备与法术。文字输入使用本地关键词匹配，选择和草稿只保存在本机。
+          装备与法术库共 {equipment.length.toLocaleString('en-US')}{' '}
+          项。文字输入按本地关键词匹配，生成或应用路线后，可在「我的方案」另存或导出。
         </small>
       </div>
-      <dialog ref={picker} className="goalPicker" aria-label="选择周目目标">
-        <div className="spread">
-          <h2>添加目标</h2>
-          <button aria-label="关闭目标库" onClick={() => picker.current?.close()}>
-            <X />
-          </button>
-        </div>
-        <label className="librarySearch">
-          <Search />
-          <input
-            aria-label="搜索目标"
-            placeholder="搜索装备、Boss、任务或区域"
-            value={query}
-            onChange={(ev) => search(ev.target.value)}
-          />
-        </label>
-        <div className="goalCategories">
-          {categories.map((c) => (
-            <button aria-pressed={filter === c} key={c} onClick={() => categoryFilter(c)}>
-              {c}
-            </button>
-          ))}
-        </div>
-        <div className="pickList scroll">
-          {choices.map((k) => (
-            <button
-              key={k}
-              aria-pressed={selected(k)}
-              onClick={() => choose(k, selected(k) ? undefined : 'must')}
-            >
-              {selected(k) ? <Check /> : <Plus />}
-              <span>{title(k)}</span>
-              <small>{atlas[steps[k].place].name}</small>
-            </button>
-          ))}
-          {!choices.length && <p>没有找到，试试其他关键词。</p>}
-        </div>
-        <div className="spread">
-          <small>已选 {intent.targets.length} 项</small>
-          <button className="primary" onClick={() => picker.current?.close()}>
-            完成选择
-          </button>
-        </div>
-      </dialog>
+      {picking && (
+        <GoalPicker intent={intent} change={(intent) => change({ intent })} close={() => pick(false)} />
+      )}
     </main>
   )
 }

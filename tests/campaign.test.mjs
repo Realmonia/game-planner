@@ -15,7 +15,7 @@ import {
   statGaps,
 } from '../src/games/elden-ring/campaign.ts'
 const sample = readPlan(
-  readFileSync(new URL('../examples/moonveil-morgott.json', import.meta.url), 'utf8'),
+  readFileSync(new URL('../tests/fixtures/imports/moonveil-morgott.json', import.meta.url), 'utf8'),
 )
 const draft = loadPlan(sample, freshStart)
 const config = (c = {}, build = {}) => ({
@@ -29,19 +29,19 @@ const withField = (reserve) => config({ reserve }, { sources: defaultBuild().sou
 
 test('example at Morgott excludes his own reward and all future flask pickups', () => {
   const r = run()
-  assert.equal(r.battle.index, 30)
+  assert.equal(r.battle.index, 39)
   assert.equal(r.battle.frame.balance, 313590)
   assert.equal(r.battle.frame.flask.charges, 9)
   assert.equal(r.battle.frame.flask.potency, 4)
-  assert.equal(r.timeline[30].balance, 433590)
+  assert.equal(r.timeline[39].balance, 433590)
   assert.equal(r.battle.main.ready, true)
   assert.equal(r.battle.side.ready, true)
   assert.equal(r.cost, 47910)
   assert.equal(r.purchases, 30000)
   assert.equal(r.income, 2001500)
   assert.equal(draft.route[r.sideCompleteAt - 1], 'wolf')
-  assert.equal(r.sideCompleteAt, 11)
-  assert.equal(r.completeAt, 25)
+  assert.equal(r.sideCompleteAt, 17)
+  assert.equal(r.completeAt, 33)
   assert.equal(r.fulfilled, true)
   assert.equal(r.timeline.at(-1).flask.potency, 6)
   assert.equal(r.income - r.spent, r.remaining.runes)
@@ -102,11 +102,11 @@ test('shared runes cannot be debited twice, late farming cannot pay for earlier 
   assert.equal(r.battle.frame.balance, 260)
   assert.equal(r.battle.main.usable, true)
   assert.equal(r.battle.main.ready, false)
-  assert.equal(r.completeAt, 30)
+  assert.equal(r.completeAt, 39)
   assert.equal(r.farmed, 570)
   assert.equal(r.remaining.runes, 260)
   assert.equal(r.fulfilled, false)
-  assert.equal(run(b, draft.route.slice(0, 29)).farmed, 0)
+  assert.equal(run(b, draft.route.slice(0, 38)).farmed, 0)
 })
 test('weapon available, strengthened, meeting stats and talisman requirements are independent', () => {
   const r = run(config({ stats: [16, 18, 37] }))
@@ -128,10 +128,10 @@ test('weapon available, strengthened, meeting stats and talisman requirements ar
   const late = run(config({}, { target: 10 }))
   assert.equal(late.level, 10)
   assert.equal(late.battle.main.ready, false)
-  assert.match(late.battle.main.reasons.join(''), /第 34 步/)
+  assert.match(late.battle.main.reasons.join(''), /第 43 步/)
 })
 test('NG cash, planned farming and location pickups do not replay from previous progress', () => {
-  const index = 11
+  const index = draft.route.indexOf('wolf') + 1
   const start = draft.route.slice(0, index).reduce(engine.apply, freshStart)
   const r = run(config({ farm: 50000, farmAt: 'veil', boss: 'veil' }), draft.route.slice(index), start)
   assert.equal(r.farmed, 0)
@@ -205,7 +205,7 @@ test('end-of-route checks require sufficient stats and a selected battle must ac
   assert.equal(run(config({ boss: null, stats: [16, 18, 37] })).fulfilled, false)
   assert.equal(run(config({ boss: null, stats: [16, 15, 38] })).fulfilled, false)
   assert.equal(run(config({ boss: null })).fulfilled, true)
-  assert.equal(run(config(), draft.route.slice(0, 29)).fulfilled, false)
+  assert.equal(run(config(), draft.route.slice(0, 38)).fulfilled, false)
   const unknown = run(config({ boss: null }), [], { ...freshStart, veil: null })
   assert.equal(unknown.battle.side.uncertain, true)
   assert.match(unknown.sideIssue, /待确认/)

@@ -2,7 +2,9 @@
 
 [项目首页](../README.md) · [数据约定](p0/contract.md) · [逐条连接与出处](../src/games/elden-ring/world.ts)
 
-本轮只收录本体地图骨架。地表图有 19 个节点、21 条连接，地下图有 14 个节点、14 条连接。两图共享宁姆格福、湖之利耶尼亚、卡利亚城寨、王城罗德尔和化圣雪原，另有两条重复显示的地表通道。按稳定 ID 合计 28 个地点、33 条连接。月光祭坛作为地下路线的地表出口显示。
+**base-5 更新**　当前 28 个地点、40 条连接。新增龙息废墟陷阱、水车铁少女、菈雅邀请、四钟楼三个不同落点和癫火封印暗墙。孤立平台不能解锁主区域，见[当前分区报告](p4/coverage.md)。
+
+下文保留 P1 首轮地图骨架。地表图有 19 个节点、21 条连接，地下图有 14 个节点、14 条连接。两图共享宁姆格福、湖之利耶尼亚、卡利亚城寨、王城罗德尔和化圣雪原，另有两条重复显示的地表通道。按稳定 ID 合计 28 个地点、33 条连接。月光祭坛作为地下路线的地表出口显示。
 
 | 区域组 | 已登记 | 仍待补充或复核 |
 | --- | --- | --- |
@@ -18,3 +20,12 @@
 **验证边界**　逐条连接附攻略来源，可在区域详情底部打开。入口资料主要来自 [PowerPyx 区域攻略](https://www.powerpyx.com/elden-ring-walkthrough-all-areas/)，交刀与护符窗口见 [PC Gamer](https://www.pcgamer.com/elden-ring-seluvis-quest-guide/)，断崖支路见[游民星空](https://www.gamersky.com/handbook/202204/1471916_16.shtml)。所有区域仍待指定补丁实机复核，未确认的 Skip 不进入推荐。结构测试只检查引用有目标、忽略条件时所有节点连通、平行边未丢失以及特定规则的结果。
 
 下一轮优先把入口从区域拆到实际落点，补充特殊传送的返回限制，并建立独立的小型地下城清单。不得将当前收录数量用作全游戏内容分母。
+
+## 普通道路复核
+
+以下四条世界连接描述通行方式，不产生必打战斗或必须完成的剧情步骤。对应的拾取、入侵和独立目标仍按各自条件检查。
+
+- [绕过史东薇尔城](https://eip.gg/elden-ring/guides/liurnia-of-the-lakes-walkthrough/)可从断桥旁沿山路去湖区，不要求先杀葛瑞克。
+- 经[王室领地废墟](https://www.gamerguides.com/elden-ring/guide/liurnia-of-the-lakes/locations/how-to-find-and-complete-the-kingsrealm-ruins-in-liurnia)北边的幻影墙可前往伊吉和卡利亚城寨。地下室的战斗与这条路独立。
+- 从宁姆格福东北前往盖利德。[熏火教堂附近的入侵](https://eldenring.wiki.gg/wiki/Anastasia_Tarnished-Eater)是当地遭遇。绕开教堂同样可以进入盖利德。
+- 从[奇列姆废墟附近跨沟到龙墓西方](https://eip.gg/elden-ring/db/map-dragonbarrow/)，无需先解除瑟利亚的封印，也可另走传送门。

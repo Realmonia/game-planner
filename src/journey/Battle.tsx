@@ -1,4 +1,5 @@
-import { useState, useLayoutEffect, useRef } from 'react'
+import { armItem } from '../games/elden-ring/equipment'
+import { useEffect, useState, useLayoutEffect, useRef } from 'react'
 import { Star } from 'lucide-react'
 import { BattlePreparation, Branches } from '../planning/Combat'
 import { SourceNode } from '../planning/SourceNode'
@@ -9,7 +10,28 @@ import { validWorkspace } from '../storage/workspace'
 import { validMinima } from '../planning/plan'
 import { check, toggle, type Sheet, type Key } from '../planning/model'
 import type { Desk } from '../planning/logic'
-import { prepared, type Plan, type Journey, type Node } from './model'
+import { by, prepared, type Plan, type Journey, type Node } from './model'
+
+function battleChanges(before: Journey, after: Journey) {
+  const previous = new Map(before.battles.map((b) => [b.source?.id ?? b.id, b.host]))
+  const added: string[] = []
+  const moved: string[] = []
+  for (const b of after.battles) {
+    const old = previous.get(b.source?.id ?? b.id)
+    if (!old) added.push(b.name)
+    else if (b.source && old !== b.host) moved.push(b.name + '改至' + by[b.host].short + '前')
+  }
+  return [
+    added.length
+      ? '已排入 ' +
+        added.slice(0, 3).join('、') +
+        (added.length > 3 ? ' 等 ' + added.length + ' 场' : '')
+      : '',
+    moved.length > 1 ? '已调整 ' + moved.length + ' 场补给战' : moved[0],
+  ]
+    .filter(Boolean)
+    .join(' · ')
+}
 
 const sharedStyles = '@scope (.journeyG6) {' + styles.replaceAll(':root', ':scope') + '}'
 type Props = {
@@ -36,6 +58,12 @@ export function useBattleTools(
     setTrial({ seed: v.d, source: first?.source?.id, focus: first?.host })
   }
   const [error, report] = useState('')
+  const [receipt, setReceipt] = useState<{ workspace: Plan['workspace']; before: Journey }>()
+  useEffect(() => {
+    if (!receipt) return
+    const timer = window.setTimeout(() => setReceipt(undefined), 5500)
+    return () => window.clearTimeout(timer)
+  }, [receipt])
   const save = (sheet: Sheet) => {
     const next = prepared(p, sheet)
     const problem = check(sheet)
@@ -43,6 +71,8 @@ export function useBattleTools(
       report(problem?.message ?? '请核对面板和装备配置')
       return false
     }
+    if (sheet.route !== v.d.route || next.workspace.rack.pins !== p.workspace.rack.pins)
+      setReceipt({ workspace: next.workspace, before: j })
     report('')
     apply(next)
     return true
@@ -56,7 +86,9 @@ export function useBattleTools(
       ? j.battles.find((x) => x.source?.id === n.id)
       : undefined
   const selected =
-    n.site || j.battles.some((b) => b.source?.id === n.id) ? (entry?.host ?? 'loretta') : (n.id as Key)
+    n.site || j.battles.some((b) => b.source?.id === n.id)
+      ? (entry?.host ?? j.battles[0]?.host ?? j.seq[0])
+      : (n.id as Key)
   const desk: Desk = {
     v,
     base: v,
@@ -99,7 +131,8 @@ export function useBattleTools(
       </dialog>
     </div>
   )
-  return { desk, start, openOrder, gapCount: gaps.length, dialog, error, active: !!trial }
+  const confirmation = receipt?.workspace === p.workspace ? battleChanges(receipt.before, j) : undefined
+  return { desk, start, openOrder, gapCount: gaps.length, dialog, error, confirmation, active: !!trial }
 }
 export default function Battle({
   p,
@@ -111,6 +144,9 @@ export default function Battle({
   pickup,
   tools,
 }: Props & { tools: ReturnType<typeof useBattleTools> }) {
+  const reward = p.workspace.rack.list
+    .map((w) => armItem(w.id))
+    .find((t) => t?.paths.some((path) => path.gate === n.id || path.boss === n.id))
   const { start, error } = tools
   const desk = { ...tools.desk, base: useRef(j.v).current }
   const { selected } = desk
@@ -163,7 +199,7 @@ export default function Battle({
           ) : (
             <>
               <div className="spread">
-                <h2>{n.id === 'veil' ? '盖尔坑道熔岩土龙' : n.short}</h2>
+                <h2>{n.name}</h2>
                 <button
                   aria-label={marked ? '取消重点战斗' : '标为重点战斗'}
                   aria-pressed={marked}
@@ -177,7 +213,7 @@ export default function Battle({
                   <Star fill={marked ? 'currentColor' : 'none'} />
                 </button>
               </div>
-              {n.id === 'veil' && <small>战后才取得月隐。可在本场武器中添加开局装备。</small>}
+              {reward && <small>战后才取得{reward.name}。可在本场武器中添加开局装备。</small>}
               <BattlePreparation desk={desk} branches={() => show(true)} trial={start} />
             </>
           )}

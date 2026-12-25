@@ -1,0 +1,100 @@
+{
+  "format": 4,
+  "game": "elden-ring",
+  "pack": "base-5",
+  "patch": "1.17.2/1.17.3",
+  "id": "example-glaive-journey",
+  "name": "剑刃戟长线 · 从碎星到艾尔登之兽",
+  "start": "empty",
+  "goals": [
+    "sword",
+    "giant",
+    "beast"
+  ],
+  "excluded": [],
+  "avoid": false,
+  "blade": false,
+  "route": [
+    "right",
+    "left",
+    "academyKey",
+    "lift",
+    "grace",
+    "radahn",
+    "loretta",
+    "joined",
+    "nokron",
+    "mimic",
+    "knife",
+    "delivered",
+    "ranniPortal", "doll",
+    "shadow",
+    "lakeRot",
+    "wolf",
+    "queen",
+    "ring",
+    "waterfall", "astel",
+    "moon",
+    "sword",
+    "sentinel",
+    "hold", "audience", "capital",
+    "shade",
+    "morgott",
+    "rold",
+    "giant",
+    "forge",
+    "duo",
+    "maliketh",
+    "gideon",
+    "loux",
+    "beast"
+  ],
+  "prep": {
+    "weapon": "glaive",
+    "checks": [
+      {
+        "boss": "radahn",
+        "target": 16
+      },
+      {
+        "boss": "wolf",
+        "target": 20
+      },
+      {
+        "boss": "giant",
+        "target": 21
+      },
+      {
+        "boss": "beast",
+        "target": 25
+      }
+    ],
+    "level": 9,
+    "stats": [
+      14,
+      13,
+      9
+    ],
+    "extra": 0,
+    "twoHand": false,
+    "affinity": "iron",
+    "runes": 0,
+    "keep": 0,
+    "stock": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "path": "gather",
+    "excluded": [],
+    "night": true,
+    "extended": false,
+    "funding": true
+  }
+}

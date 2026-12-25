@@ -7,16 +7,16 @@ import { preview } from '../src/games/elden-ring/draft.ts'
 import { recoveryPoint, traceLosses } from '../src/games/elden-ring/conflicts.ts'
 
 const example = JSON.parse(
-  readFileSync(new URL('../examples/altus-ranni-finale.json', import.meta.url), 'utf8'),
+  readFileSync(new URL('../tests/fixtures/imports/altus-ranni-finale.json', import.meta.url), 'utf8'),
 )
 const replay = (route, base = freshStart) => preview({ base, route }, [], false, false).history
 
 test('first loss uses the step that closed the window, including when a different trigger happens later', () => {
   const history = replay(example.route)
   const point = recoveryPoint(history, ['intel'])
-  assert.deepEqual(point.first, { goal: 'intel', causes: ['grace'], index: 12 })
-  assert.equal(point.keep, 11)
-  assert.equal(engine.analyze(history[point.keep]).status('intel'), 'ready')
+  assert.deepEqual(point.first, { goal: 'intel', causes: ['grace'], index: 18 })
+  assert.equal(point.keep, 17)
+  assert.equal(engine.analyze(history[point.keep]).status('intel'), 'later')
   assert.equal(recoveryPoint(history, example.goals), null)
   assert.equal(history.at(-1).delivered, true)
   assert.equal(freshStart.grace, false)
@@ -38,7 +38,7 @@ test('late goal selection finds earliest relevant conflict independently of goal
 
 test('a preset is a new boundary and a first-step loss can return to that preset', () => {
   const base = snapshot(presets.window)
-  const history = replay(['delivered', 'doll'], base)
+  const history = replay(['delivered', 'ranniPortal', 'doll'], base)
   assert.equal(recoveryPoint(history, ['charm']).keep, 0)
   assert.equal(recoveryPoint(history, ['intel']).keep, null)
   assert.deepEqual(recoveryPoint(history, ['intel']).first.causes, ['grace'])

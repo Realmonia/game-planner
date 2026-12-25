@@ -82,8 +82,8 @@ export function createEngine<K extends string>(rules: Record<K, Rule<K>>) {
   function candidates(s: Snapshot<K>, k: K) {
     const c = count(s, k)
     return [
-      ...parents(s, k),
       ...(entrances(s, k) === true ? [] : (rules[k].via ?? [])),
+      ...parents(s, k),
       ...(c && !c.met ? c.of : []),
     ]
   }
@@ -155,6 +155,15 @@ export function createEngine<K extends string>(rules: Record<K, Rule<K>>) {
       const hash = keys.map((k) => (s[k] === true ? '1' : s[k] === false ? '0' : '?')).join('')
       if (failed.has(hash)) return null
       const wanted = dependencies(s, goals)
+      // Only strict AND ancestors are mandatory. A via/count/oneOf
+      // alternative must never prevent a valid sibling from being explored.
+      const required = new Set<K>()
+      function requireStep(k: K) {
+        if (required.has(k) || !wanted.has(k)) return
+        required.add(k)
+        if (!rules[k].oneOf) parents(s, k).forEach(requireStep)
+      }
+      goals.forEach(requireStep)
       // Optimistic reachability removes dead ends before enumerating independent orders.
       const possible = new Set<K>(keys.filter((k) => value(s, k) === true))
       let size
@@ -167,7 +176,11 @@ export function createEngine<K extends string>(rules: Record<K, Rule<K>>) {
               ? r.oneOf.some((x) => possible.has(x))
               : !blocked.has(k) &&
                 s[k] === false &&
-                (r.before ?? []).every((x) => value(s, x) === false) &&
+                // A one-way deadline may still be met by doing k first.
+                // A two-way exclusion against a mandatory step cannot.
+                (r.before ?? []).every((x) =>
+                  value(s, x) === false && !(required.has(x) && rules[x].before?.includes(k)),
+                ) &&
                 (!r.via || r.via.some((x) => possible.has(x))) &&
                 (!r.count || r.count.of.filter((x) => possible.has(x)).length >= r.count.min) &&
                 parents(s, k).every((x) => possible.has(x))
@@ -176,18 +189,20 @@ export function createEngine<K extends string>(rules: Record<K, Rule<K>>) {
         }
       } while (possible.size !== size)
       if (goals.some((k) => !possible.has(k))) return null
-      // Only defer closures of mandatory steps. An unused alternative can expire.
-      const required = new Set<K>()
-      function requireStep(k: K) {
-        if (required.has(k) || !wanted.has(k)) return
-        required.add(k)
-        if (!rules[k].oneOf) parents(s, k).forEach(requireStep)
+      // A mandatory predecessor cannot simultaneously be a deadline.
+      // Check only strict AND ancestors. A reachable alternative is enough
+      // for count/via clauses, even when one possible witness has expired.
+      function dependsOn(k: K, target: K, seen = new Set<K>()): boolean {
+        if (k === target) return true
+        if (seen.has(k) || !wanted.has(k)) return false
+        seen.add(k)
+        return !!rules[k].needs?.some((x) => dependsOn(x, target, seen))
       }
-      goals.forEach(requireStep)
       for (const g of required) {
         if (
           rules[g].before?.some(
-            (b) => required.has(b) && (rules[g].terminal || rules[b].before?.includes(g)),
+            (b) =>
+              required.has(b) && (rules[g].terminal || rules[b].before?.includes(g) || dependsOn(g, b)),
           )
         )
           return null
@@ -259,23 +274,46 @@ export function createEngine<K extends string>(rules: Record<K, Rule<K>>) {
     return result
   }
   // Only a confirmed closed window proves a loss. An OR result is lost when every path is closed.
-  function lossCauses(s: Snapshot<K>, k: K, seen = new Set<K>()): K[] {
-    if (value(s, k) !== false || seen.has(k)) return []
-    const r = rules[k],
-      visited = new Set([...seen, k])
-    const direct = [...(r.before ?? []), ...ends].filter((x) => value(s, x) === true)
-    if (direct.length) return direct
-    if (r.via) {
-      const lost = r.via.map((x) => lossCauses(s, x, visited))
-      if (lost.every((a) => a.length)) return [...new Set(lost.flat())]
+  // A large threshold graph revisits the same predecessors many times. A
+  // result cut short by a back edge depends on its caller, so never cache it.
+  const losses = new WeakMap<Snapshot<K>, Map<K, K[]>>()
+  function lossCauses(s: Snapshot<K>, goal: K): K[] {
+    let cache = losses.get(s)
+    if (!cache) losses.set(s, (cache = new Map()))
+    const active = new Set<K>()
+    let cycles = 0
+    function visit(k: K): K[] {
+      if (value(s, k) !== false) return []
+      if (active.has(k)) {
+        cycles++
+        return []
+      }
+      const known = cache!.get(k)
+      if (known) return known
+      const n = cycles
+      active.add(k)
+      const result = explain(k)
+      active.delete(k)
+      if (n === cycles || k === goal) cache!.set(k, result)
+      return result
     }
-    if (r.count) {
-      const lost = r.count.of.map((x) => lossCauses(s, x, visited)).filter((a) => a.length)
-      if (r.count.of.length - lost.length < r.count.min) return [...new Set(lost.flat())]
+    function explain(k: K): K[] {
+      const r = rules[k]
+      const direct = [...(r.before ?? []), ...ends].filter((x) => value(s, x) === true)
+      if (direct.length) return direct
+      if (r.via) {
+        const lost = r.via.map(visit)
+        if (lost.every((a) => a.length)) return [...new Set(lost.flat())]
+      }
+      if (r.count) {
+        const lost = r.count.of.map(visit).filter((a) => a.length)
+        if (r.count.of.length - lost.length < r.count.min) return [...new Set(lost.flat())]
+      }
+      const branches = parents(s, k).map(visit)
+      if (r.oneOf && branches.some((path) => !path.length)) return []
+      return [...new Set([...direct, ...branches.flat()])]
     }
-    const branches = parents(s, k).map((x) => lossCauses(s, x, visited))
-    if (r.oneOf && branches.some((path) => !path.length)) return []
-    return [...new Set([...direct, ...branches.flat()])]
+    return visit(goal).slice()
   }
   function analyze(s: Snapshot<K>, blocked: ReadonlySet<K> = new Set(), prefer: readonly K[] = []) {
     const plan = (goals: readonly K[]) => solve(s, goals, blocked, prefer)

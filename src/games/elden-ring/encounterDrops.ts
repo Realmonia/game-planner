@@ -15,6 +15,29 @@ type Drop = Pick<
   | 'incompatible'
 >
 export const knownDrops = new Map<string, Drop>([
+  ['troll', { rewards: ['咆哮链坠'] }],
+  ['death-cat', { rewards: ['染红凶刀', '宝箱取死根'] }],
+  ['black-cat', { rewards: ['双贤魔法师的骨灰', '宝箱取死根'] }],
+  ['black-assassin', { rewards: ['染蓝凶刀', '黑刀烙印'] }],
+  ['altus-tunnel', { rewards: ['失色石矿工的铃珠【2】'] }],
+  ['old-altus', { rewards: ['巨型棍棒'] }],
+  ['onyx', { rewards: ['黑王大剑'] }],
+  ['auriza-knights', { rewards: ['奥陶琵斯大剑', '熔炉斧形套装'] }],
+  ['auriza-cat', { rewards: ['特攻先锋群的骨灰'] }],
+  ['sainted', { rewards: ['古龙骑士克里斯托福'] }],
+  ['gelmir-wolf', { rewards: ['猎犬骑士弗罗', '宝箱取死根'] }],
+  ['leyndell-cat', { rewards: ['鲜血君王的欢愉'] }],
+  ['yelough', { rewards: ['艾丝缇陨石'] }],
+  ['snow-cat', { rewards: ['腐败守墓斗篷', '大朵墓地铃兰'] }],
+  ['murkwater', { rewards: ['失乡骑士英格威尔的骨灰'] }],
+  ['storm-cat', { rewards: ['权贵魔法师的骨灰'] }],
+  ['morne-tunnel', { rewards: ['锈蚀船锚'] }],
+  ['impaler', { rewards: ['亚人集团的骨灰'] }],
+  ['tombsward', { rewards: ['无头骑士露缇尔'] }],
+  ['road-cat', { rewards: ['辉石魔法师的骨灰'] }],
+  ['academy-cat', { rewards: ['凯丹佣兵的骨灰'] }],
+  ['caelid-cat', { rewards: ['腐败眷属的骨灰'] }],
+  ['minor-cat', { rewards: ['南瓜头士兵的骨灰'] }],
   ['okina', { kind: '入侵', rewards: ['尸山血海', '老翁面具'] }],
   ['fringefolk', { kind: '树灵', goldenSeeds: 1, rewards: ['黄金种子', '失乡骑士奥雷格'] }],
   ['radahn-cat', { kind: '树灵', goldenSeeds: 1, rewards: ['黄金种子', '红狮子骑士奥加'] }],
@@ -36,7 +59,12 @@ function add(
 }
 
 add('入侵', ['nerijus', 'start', '血指涅利乌斯', '从亚基尔湖沿河向北，到蒙流洞窟外。'], ['逆刺'])
-add('入侵', ['henricus', 'start', '判律者亨利克斯', '风暴山丘斗技场前，建议尽早前往。'], ['大槌护符'])
+add(
+  '入侵',
+  ['henricus', 'start', '判律者亨利克斯', '加入火山官邸前到宁姆格福斗技场门外。'],
+  ['大槌护符'],
+  { closes: 'guestKey' },
+)
 add('入侵', ['alberich', 'start', '发狂之舌阿尔佩利希', '解锁圆桌厅堂后，从露台跳下。'], ['嘲弄者舌头'])
 add(
   '入侵',

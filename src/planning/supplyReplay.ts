@@ -58,6 +58,17 @@ function blocks(events: StopEvent[]) {
   }
   return groups
 }
+// Only an earlier, explicitly ordered window can override an automatic pickup.
+// Transfer the complete visit so the original checkpoint cannot pay out a second time.
+export function takeEarlierVisit(stages: Stage[], id: string, index: number) {
+  const stage = stages.find((s) => s.index > index && s.events.some((e) => e.boss && e.source === id))
+  if (!stage) return
+  const visits = blocks(stage.events)
+  const visit = visits.find((g) => g.id === id)
+  if (!visit) return
+  stage.events = visits.filter((g) => g !== visit).flatMap((g) => g.events)
+  return visit.events
+}
 export function sequence(s: Stage, order?: string[]) {
   if (!order) return s.events
   const groups = blocks(s.events)

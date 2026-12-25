@@ -153,7 +153,17 @@ function Accessories({ desk, a, info }: Info) {
                 {t.name}
               </span>
               <small>
-                {t.indices.map((i) => fields[i]).join('、')} +{t.bonus}
+                {[...new Set(Object.values(t.effects))]
+                  .map(
+                    (n) =>
+                      t.indices
+                        .filter((i) => t.effects[i] === n)
+                        .map((i) => fields[i])
+                        .join('、') +
+                      ' +' +
+                      n,
+                  )
+                  .join(' · ')}
               </small>
             </button>
             {reason && (

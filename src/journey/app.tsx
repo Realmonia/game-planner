@@ -1,20 +1,26 @@
+import { RegressionCheck } from './RegressionCheck'
+import { travelGate, travelOptions } from '../games/elden-ring/itinerary'
+import { rules } from '../games/elden-ring/progress'
+import showcase from '../../examples/showcase.json'
+import { readPlan, storePlan } from '../storage/plans'
 import { byId } from '../games/elden-ring/sources'
-import { syncGraphExclusions } from './graphActions'
+import { graphChange, syncGraphExclusions } from './graphActions'
 import { GraphRelations } from './GraphHints'
 import { regionOf } from './geography'
 import RouteGraph from './RouteGraph'
 import graphCSS from './graph.css?inline'
 import React, { useEffect, useState, useRef, useMemo, useLayoutEffect } from 'react'
-import type { Bridge } from '../planning/Workspace'
-import { freshStart, keys } from '../games/elden-ring/progress'
-import { prepared } from './model'
-import { upsert } from './goals'
+import { PlanLibrary } from '../PlanTools'
+import { forStorage } from '../planning/arsenal'
+import { sessionKey as key, useJourneyStorage, type Startup } from './session'
+import { createJourneyFile, currentSignature, fileSettings, openJourney } from './files'
 import journeyCSS from './style.css?inline'
 import goalCSS from './goals.css?inline'
 import {
   Check,
   Undo2,
-  RotateCcw,
+  BookOpen,
+  Save,
   Pencil,
   ScrollText,
   Network,
@@ -24,7 +30,7 @@ import {
   ChevronRight,
   Swords,
   Plus,
-  Route,
+  FolderOpen,
   Flag,
   CornerUpLeft,
   Search,
@@ -42,9 +48,7 @@ import {
   blank,
   nodes,
   by,
-  optKeys,
   num,
-  initial,
   restore,
   type Visit,
   type Node,
@@ -53,19 +57,23 @@ import {
 } from './model'
 import Atlas from './Atlas'
 import GoalEditor from './GoalEditor'
-import { achieved, derive, requestOf, listFor, validIntent, type Editor } from './goals'
+import { derive, requestOf, listFor, validIntent, type Editor } from './goals'
 import { label } from '../planning/model'
 import { book } from '../planning/ledger'
 import Battle, { useBattleTools } from './Battle'
 
 type Page = 'goals' | 'plan' | 'run'
-type Session = {
-  plan: Plan
+type View = {
   page: Page
   selected: string
   anchor: string
   back: boolean
   returnTo?: string
+}
+type Session = View & {
+  plan: Plan
+  trail?: View[]
+  fileId?: string
   draft?: Editor
 }
 const tabs = [
@@ -73,22 +81,51 @@ const tabs = [
   ['plan', '路线规划', '规划', Network],
   ['run', '执行清单', '清单', ListChecks],
 ] as const
-const key = 'gp.journey.1'
-const defaults: Session = { plan: initial, page: 'run', anchor: 'grace', selected: 'grace', back: false }
+const origin = nodes[0].id
+// Navigation restores a location, never the plan or a pending edit.
+function navigate(from: Session, to: Session): Session {
+  if (from.page === to.page) return to
+  const { page, selected, anchor, back, returnTo } = from
+  return { ...to, trail: [...(from.trail ?? []).slice(-23), { page, selected, anchor, back, returnTo }] }
+}
+function validView(value: View) {
+  return (
+    value &&
+    tabs.some(([page]) => page === value.page) &&
+    typeof value.selected === 'string' &&
+    Object.hasOwn(by, value.selected) &&
+    typeof value.anchor === 'string' &&
+    typeof value.back === 'boolean' &&
+    (value.returnTo === undefined || typeof value.returnTo === 'string')
+  )
+}
+function session(plan: Plan, page: Page): Session {
+  const selected = plan.workspace.stars.find((k) => plan.order?.includes(k)) ?? plan.order?.[0] ?? origin
+  return {
+    plan,
+    page,
+    selected,
+    anchor: plan.workspace.stars.includes(selected as Key)
+      ? selected
+      : (project(plan).items[0]?.id ?? selected),
+    back: false,
+  }
+}
 function destination(state: Session): Session {
   const [h, k] = location.hash.slice(1).split('/')
   if (!tabs.some((t) => t[0] === h)) return state
   const next = { ...state, page: h as Page, back: false, returnTo: undefined }
   if (h === 'plan' && k && Object.hasOwn(by, k)) next.selected = k
   if (h === 'run' && k && project(state.plan).items.some((v) => v.id === k)) next.anchor = k
-  return next
+  return navigate(state, next)
 }
-function initialState() {
-  let state: Session = /^#(plan|run)\//.test(location.hash)
-    ? defaults
-    : { ...defaults, plan: blank(), page: 'goals' }
+function initialState(): Startup<Session> {
+  let state = session(blank(), 'goals')
+  let previous: string | null | undefined
   try {
-    const v = JSON.parse(localStorage.getItem(key) || 'null')
+    previous = localStorage.getItem(key)
+    if (previous === null) return { state: destination(state), previous }
+    const v = JSON.parse(previous)
     if (
       v &&
       typeof v.plan?.name === 'string' &&
@@ -96,27 +133,22 @@ function initialState() {
       tabs.some((t) => t[0] === v.page) &&
       Object.hasOwn(by, v.selected)
     ) {
-      state = {
-        ...v,
-        plan: restore(v.plan),
-        draft:
-          v.draft &&
-          typeof v.draft.name === 'string' &&
-          typeof v.draft.text === 'string' &&
-          validIntent(v.draft.intent)
-            ? v.draft
-            : undefined,
-      }
+      if (
+        v.draft &&
+        (typeof v.draft.name !== 'string' ||
+          typeof v.draft.text !== 'string' ||
+          !validIntent(v.draft.intent))
+      )
+        throw Error()
+      const plan = restore(v.plan)
+      project(plan)
+      if (!Array.isArray(v.trail) || !v.trail.every(validView)) delete v.trail
+      return { state: destination({ ...v, plan }), previous }
     }
+    throw Error()
   } catch {
-    // Keep unreadable browser plans available for recovery across upgrades.
-    try {
-      const previous = localStorage.getItem(key)
-      if (previous && !localStorage.getItem(key + '.recovery'))
-        localStorage.setItem(key + '.recovery', previous)
-    } catch {}
+    return { state: destination(state), problem: previous === undefined ? 'failed' : 'corrupt' }
   }
-  return destination(state)
 }
 type Desk = {
   p: Plan
@@ -131,30 +163,51 @@ type Desk = {
   look: (id: string) => void
   preview: (next: Plan) => void
 }
-export default function JourneyApp({ workspace }: { workspace: (bridge: Bridge) => React.ReactNode }) {
-  const [advanced, work] = useState(false)
-  const [s, set] = useState(initialState),
-    [undo, stack] = useState<Session[]>([]),
-    [saved, status] = useState(true)
-  const [editing, rename] = useState(false)
+export default function JourneyApp() {
+  const [library, showLibrary] = useState<{ error?: string }>()
+  const [start] = useState(initialState)
+  const [s, set] = useState(start.state),
+    [undo, stack] = useState<Session[]>([])
+  const storage = useJourneyStorage(start, s)
+  const [editing, rename] = useState<string>()
   const [change, preview] = useState<Plan>()
   const modal = useRef<HTMLDialogElement>(null)
   const p = s.plan,
     j = useMemo(() => project(p), [p])
   const current =
     j.items.find((v) => v.id === s.anchor) ?? j.items.find((v) => v.id === s.selected) ?? j.items[0]
-  const setPage = (page: Page) => {
-    // A removed visit may have been restored by undo or re-selection during editing.
+  const previous = s.trail?.at(-1)
+  const goBack = () => {
+    if (!previous) return
     set((v) => ({
       ...v,
-      page,
-      back: false,
-      returnTo: undefined,
-      anchor:
-        page === 'run' && v.returnTo && j.items.some((item) => item.id === v.returnTo)
-          ? v.returnTo
-          : v.anchor,
+      page: previous.page,
+      selected: previous.selected,
+      anchor: j.items.some((item) => item.id === previous.anchor) ? previous.anchor : v.anchor,
+      back: previous.back,
+      returnTo: previous.returnTo,
+      trail: v.trail?.slice(0, -1),
     }))
+  }
+  const setPage = (page: Page) => {
+    if (page === s.page) return
+    // A removed visit may have been restored by undo or re-selection during editing.
+    set((v) => {
+      const next = {
+        ...v,
+        page,
+        back: false,
+        returnTo: undefined,
+        anchor:
+          page === 'run' && v.returnTo && j.items.some((item) => item.id === v.returnTo)
+            ? v.returnTo
+            : v.anchor,
+      }
+      // An explicit "在清单中查看" has already selected its own visit.
+      if (page === 'run' && v.back && v.returnTo && previous?.page === 'run')
+        return { ...next, trail: v.trail?.slice(0, -1) }
+      return navigate(v, next)
+    })
   }
   const apply = (next: Plan, fromGoals = false) => {
     const plan = clean(next)
@@ -164,28 +217,31 @@ export default function JourneyApp({ workspace }: { workspace: (bridge: Bridge) 
     const index = j.items.indexOf(current)
     const anchor =
       fromGoals && s.draft?.fresh
-        ? projected.items[0].id
+        ? (projected.items[0]?.id ?? origin)
         : current && remains(current.id)
           ? current.id
-          : (j.items.slice(index).find((v) => remains(v.id))?.id ?? projected.items[0]?.id ?? 'grace')
-    set((v) => ({
-      ...v,
-      draft: v.draft && !v.draft.fresh ? syncGraphExclusions(v.draft, p, plan) : v.draft,
-      plan,
-      anchor,
-      ...(fromGoals
-        ? {
-            page: 'plan' as const,
-            back: false,
-            draft: undefined,
-            returnTo: undefined,
-            selected:
-              !v.draft?.fresh && j.seq.length && projected.position(v.selected)
-                ? v.selected
-                : (projected.seq[0] ?? 'left'),
-          }
-        : {}),
-    }))
+          : (j.items.slice(index).find((v) => remains(v.id))?.id ?? projected.items[0]?.id ?? origin)
+    set((v) =>
+      navigate(v, {
+        ...v,
+        draft: v.draft && !v.draft.fresh ? syncGraphExclusions(v.draft, p, plan) : v.draft,
+        plan,
+        fileId: fromGoals && v.draft?.fresh ? undefined : v.fileId,
+        anchor,
+        ...(fromGoals
+          ? {
+              page: 'plan' as const,
+              back: false,
+              draft: undefined,
+              returnTo: undefined,
+              selected:
+                !v.draft?.fresh && j.seq.length && projected.position(v.selected)
+                  ? v.selected
+                  : (projected.seq[0] ?? origin),
+            }
+          : {}),
+      }),
+    )
   }
   const desk: Desk = {
     p,
@@ -195,7 +251,8 @@ export default function JourneyApp({ workspace }: { workspace: (bridge: Bridge) 
     back: s.back,
     apply,
     page: setPage,
-    edit: (id) => set((v) => ({ ...v, selected: id, page: 'plan', back: true, returnTo: v.anchor })),
+    edit: (id) =>
+      set((v) => navigate(v, { ...v, selected: id, page: 'plan', back: true, returnTo: v.anchor })),
     select: (id) => set((v) => ({ ...v, anchor: id, returnTo: undefined })),
     look: (id) => set((v) => ({ ...v, selected: id })),
     preview,
@@ -205,12 +262,6 @@ export default function JourneyApp({ workspace }: { workspace: (bridge: Bridge) 
       try {
         history.replaceState(null, '', location.href.split('#')[0])
       } catch {}
-    try {
-      localStorage.setItem(key, JSON.stringify(s))
-      status(true)
-    } catch {
-      status(false)
-    }
   }, [s])
   useEffect(() => {
     if (change) modal.current?.showModal()
@@ -218,76 +269,75 @@ export default function JourneyApp({ workspace }: { workspace: (bridge: Bridge) 
   }, [change])
   useEffect(() => {
     const go = () => set((v) => destination(v))
-    if (advanced) return
     window.addEventListener('hashchange', go)
     return () => window.removeEventListener('hashchange', go)
-  }, [advanced])
+  }, [])
   const updateName = (str: string) => {
     const name = str.trim()
     if (name && s.page === 'goals' && s.draft) set({ ...s, draft: { ...s.draft, name } })
     else if (name && name !== p.name) apply({ ...p, name })
-    rename(false)
+    rename(undefined)
   }
   const sample = () => {
     if (
-      (!j.seq.length && !s.draft) ||
-      confirm('载入月隐与菈妮示例？会替换本机当前周目，刷新前可以撤销。')
+      (!j.items.length && !s.draft) ||
+      confirm('载入「' + showcase.name + '」？会替换本机当前周目，刷新前可以撤销。')
     ) {
       stack([...undo.slice(-49), s])
-      set({ ...defaults, page: s.page })
+      set(session(openJourney(readPlan(JSON.stringify(showcase))), s.page))
     }
   }
-  if (advanced)
-    return workspace({
-      initial: { d: j.v.d, stars: p.workspace.stars, name: p.name },
-      finish: (snapshot) => {
-        if (snapshot) {
-          const { d, stars } = snapshot
-          if (keys.some((k) => d.base[k] !== freshStart[k]))
-            return '实玩或中途开局请存到「我的方案」。周目清单仅支持从零开局。'
-          if (d.blade) return '周目清单暂不支持蛇神弯刀偏好，请保存在「我的方案」。'
-          const old = requestOf(p)
-          const keep = old.targets.filter(
-            (t) => t.mode === 'wish' && !d.excluded?.includes(t.key) && !d.goals.includes(t.key),
-          )
-          let intent: import('./goals').Intent = {
-            ...old,
-            outfit: (d as import('../planning/arsenal').Session).outfit,
-            avoid: d.avoid,
-            targets: keep,
-          }
-          for (const k of d.goals) intent = upsert(intent, k, 'must')
-          for (const k of d.excluded ?? []) intent = upsert(intent, k, 'exclude')
-          const next = prepared(
-            { ...p, intent, order: j.seq, optional: p.optional.filter((k) => d.route.includes(k)) },
-            d,
-          )
-          next.workspace.stars = stars
-          if (d.route.includes('lift') || d.route.includes('cliff')) {
-            next.cliff = d.route.includes('cliff')
-            if (next.cliff !== j.seq.includes('cliff')) next.via = next.cliff ? 'cliff' : 'lift'
-          }
-          if (!d.route.length || !d.goals.length) return '请先选定目标并排入路线。'
-          try {
-            project(next)
-          } catch {
-            return '请先补齐必达目标和路线前置，或将草稿保存到「我的方案」。'
-          }
-          apply(next)
-          set((v) => ({
-            ...v,
-            page: 'plan',
-            back: false,
-            returnTo: undefined,
-            selected: d.route.includes(v.selected as Key) ? v.selected : d.route[0],
-          }))
-        }
-        try {
-          history.replaceState(null, '', location.href.split('#')[0])
-        } catch {}
-        work(false)
-      },
-    })
+  const empty = !j.items.length && !j.seq.length
+  const signature = useMemo(() => (empty ? undefined : currentSignature(p, j)), [p, j, empty])
+  const nameChanged = !!editing?.trim() && editing.trim() !== p.name
+  const matched = !nameChanged && !!signature && storage.plans?.has(signature)
+  const canSave = !storage.warning && !s.draft && !empty && !!storage.plans && !matched
+  const save = () => {
+    try {
+      const file = createJourneyFile(
+        forStorage(j.v.d, p.workspace.stars),
+        j.v.d.goals,
+        p.name,
+        fileSettings(p, j),
+      )
+      storePlan(window.localStorage, file)
+    } catch (error) {
+      showLibrary({
+        error:
+          error instanceof DOMException
+            ? '无法写入浏览器存储，请导出 JSON 备份。'
+            : '保存失败 · ' + (error as Error).message,
+      })
+    }
+    storage.refresh()
+  }
+  const status = storage.warning
+    ? storage.problem === 'conflict'
+      ? '暂存已暂停'
+      : storage.problem === 'corrupt'
+        ? '草稿读取失败'
+        : '暂存失败'
+    : !storage.cached
+      ? '暂存中'
+      : s.draft
+        ? '目标待应用'
+        : empty
+          ? ''
+          : !storage.plans
+            ? '方案库不可用'
+            : matched
+              ? '方案已保存'
+              : ''
+  const hint =
+    storage.warning ??
+    (storage.cached ? '草稿和勾选已暂存在此浏览器。' : '') +
+      (s.draft
+        ? '请先应用目标修改，再另存方案。'
+        : !storage.plans
+          ? '无法核对已保存的方案。'
+          : matched
+            ? '「我的方案」中有与当前规划一致的副本。勾选不随方案保存。'
+            : '保存为本机独立副本，保留旧版本。执行勾选只随草稿暂存。')
   const diff = change ? project(change) : null
   const topName = s.page === 'goals' && s.draft ? s.draft.name || '新周目' : p.name
   return (
@@ -295,15 +345,26 @@ export default function JourneyApp({ workspace }: { workspace: (bridge: Bridge) 
       <style>{journeyCSS + goalCSS + graphCSS}</style>
       <header>
         <div className="brand">
+          <button
+            className="pageBack"
+            aria-label="返回上一页"
+            title={previous ? '返回' + tabs.find(([id]) => id === previous.page)![1] : '没有上一页'}
+            disabled={!previous}
+            onClick={goBack}
+          >
+            <ArrowLeft />
+            <span>返回</span>
+          </button>
           <Compass />
           <div className="identity">
             <small>交界地手札</small>
-            {editing ? (
+            {editing !== undefined ? (
               <input
                 aria-label="计划名称"
-                maxLength={26}
+                maxLength={64}
                 autoFocus
-                defaultValue={topName}
+                value={editing}
+                onChange={(e) => rename(e.target.value)}
                 onFocus={(e) => e.target.select()}
                 onBlur={(e) => updateName(e.target.value)}
                 onKeyDown={(e) => {
@@ -318,9 +379,9 @@ export default function JourneyApp({ workspace }: { workspace: (bridge: Bridge) 
             ) : (
               <button
                 className="name"
-                title="修改计划名称"
+                title={topName}
                 aria-label="修改计划名称"
-                onClick={() => rename(true)}
+                onClick={() => rename(topName)}
               >
                 <strong>{topName}</strong>
                 <Pencil />
@@ -343,48 +404,102 @@ export default function JourneyApp({ workspace }: { workspace: (bridge: Bridge) 
           ))}
         </nav>
         <div className="actions">
-          <small role="status" className={saved ? 'good' : 'warn'}>
-            {saved ? (
-              <>
-                <CheckCheck />
-                已存本机
-              </>
-            ) : (
-              '仅本页有效'
-            )}
-          </small>
+          {canSave ? (
+            <span role="status">
+              <button className="savePlan" onClick={save} title={hint} aria-label="保存方案">
+                <Save />
+                <span>保存方案</span>
+              </button>
+            </span>
+          ) : (
+            <small
+              role="status"
+              title={hint}
+              className={
+                storage.warning || !storage.plans
+                  ? 'warn'
+                  : matched && !s.draft && storage.cached
+                    ? 'good'
+                    : ''
+              }
+            >
+              {matched && !s.draft && !storage.warning && storage.cached && <CheckCheck />}
+              {status}
+            </small>
+          )}
           <button
-            title="撤销"
-            aria-label="撤销"
+            className="undoButton"
+            title="撤销操作"
+            aria-label="撤销操作"
             disabled={!undo.length}
             onClick={() => {
               const last = undo.at(-1)!
+              const items = project(last.plan).items
               set({
                 ...last,
-                anchor: project(last.plan).items.some((x) => x.id === s.anchor) ? s.anchor : last.anchor,
+                anchor: items.some((x) => x.id === s.anchor) ? s.anchor : last.anchor,
                 selected: last.page === 'goals' ? last.selected : s.selected,
-                page: last.plan.order?.length === 0 ? 'goals' : s.page,
+                page: !items.length ? 'goals' : s.page,
                 back: s.back,
                 returnTo: s.returnTo,
+                trail: !items.length ? last.trail : s.trail,
               })
               stack(undo.slice(0, -1))
             }}
           >
             <Undo2 />
+            <span>撤销操作</span>
           </button>
           <button
-            title="完整工作台 · 方案库与实玩记录"
-            aria-label="完整工作台"
-            onClick={() => work(true)}
+            className="libraryButton"
+            title="另存、导入或导出方案"
+            aria-label="我的方案"
+            aria-haspopup="dialog"
+            onClick={() => {
+              storage.refresh()
+              showLibrary({})
+            }}
           >
-            <Route />
-            <span className="workspaceText">工作台</span>
+            <FolderOpen />
+            <span>我的方案</span>
           </button>
-          <button title="恢复示例" aria-label="恢复示例" onClick={sample}>
-            <RotateCcw />
+          <button
+            className="sampleButton"
+            title={'打开完整示例「' + showcase.name + '」'}
+            aria-label="打开完整示例"
+            onClick={sample}
+          >
+            <BookOpen />
+            <span>完整示例</span>
           </button>
         </div>
       </header>
+      {library && (
+        <PlanLibrary
+          draft={forStorage(j.v.d, p.workspace.stars)}
+          goals={j.v.d.goals}
+          title={p.name}
+          planId={s.fileId}
+          current={signature}
+          initialError={library.error}
+          settings={fileSettings(p, j)}
+          pending={!!s.draft}
+          empty={empty}
+          warning={storage.warning}
+          retry={storage.retry}
+          refresh={storage.refresh}
+          saved={(name) => {
+            if (name !== p.name) apply({ ...p, name })
+          }}
+          close={() => showLibrary(undefined)}
+          load={(file) => {
+            const plan = openJourney(file)
+            stack([...undo.slice(-49), s])
+            const loaded = { ...session(plan, 'plan'), fileId: file.id }
+            set(navigate({ ...loaded, page: s.page }, loaded))
+          }}
+        />
+      )}
       {s.page === 'goals' ? (
         <GoalEditor
           p={p}
@@ -409,8 +524,8 @@ export default function JourneyApp({ workspace }: { workspace: (bridge: Bridge) 
           <Planner {...desk} />
         ) : (
           <main className="emptyJourney">
-            <h2>开局配装</h2>
-            <p>没有需要推进的主线步骤。按地点查看装备来源。</p>
+            <h2>{j.phases[0] ?? '开局配装'}</h2>
+            <p>没有需要推进的主线步骤。按地点查看获取方式。</p>
             <button className="primary" onClick={() => setPage('run')}>
               查看执行清单
               <ArrowRight />
@@ -434,11 +549,16 @@ export default function JourneyApp({ workspace }: { workspace: (bridge: Bridge) 
               checked={p.checked}
               removed
             />
-            {diff.idx('charm') > 0 && diff.idx('delivered') > 0 && !j.idx('charm') && (
-              <p>
-                在第 {diff.idx('charm')} 步拿护符，第 {diff.idx('delivered')} 步再交刀。
-              </p>
-            )}
+            {diff.seq
+              .filter((k) => !j.idx(k) && rules[k].before?.some((t) => diff.idx(t)))
+              .map((k) => {
+                const cutoff = diff.seq.find((t) => rules[k].before!.includes(t))!
+                return (
+                  <p key={k}>
+                    第 {diff.idx(k)} 步 · {label(k)}，在第 {diff.idx(cutoff)} 步「{label(cutoff)}」之前。
+                  </p>
+                )
+              })}
             <small>
               {s.page === 'goals' && s.draft?.fresh
                 ? '开始新周目会重置配装与勾选。'
@@ -541,6 +661,7 @@ function Run({ j, p, current, select, edit, apply, page }: Desk) {
   const stage = current.phase
   const done = (v: Visit) => p.checked.includes(v.id)
   const check = (v: Visit) => {
+    if (v.needsCasting) return edit(v.focus)
     apply({ ...p, checked: done(v) ? p.checked.filter((x) => x !== v.id) : [...p.checked, v.id] })
     select(v.id)
   }
@@ -588,9 +709,9 @@ function Run({ j, p, current, select, edit, apply, page }: Desk) {
           })}
         </div>
         <small className="help">
-          勾选仅记录本次进度
+          勾选只跟随浏览器草稿
           <br />
-          不影响正式方案或游戏存档
+          另存和导出均不含勾选
         </small>
         <label className="phaseSelect">
           阶段
@@ -633,7 +754,8 @@ function Run({ j, p, current, select, edit, apply, page }: Desk) {
                   >
                     <button
                       className="tick"
-                      aria-label={'勾选' + v.label}
+                      aria-label={(v.needsCasting ? '核对此步施法条件 · ' : '勾选') + v.label}
+                      title={v.needsCasting ? '先在规划网核对施法条件' : undefined}
                       aria-pressed={done(v)}
                       onClick={() => check(v)}
                     >
@@ -676,16 +798,16 @@ function Run({ j, p, current, select, edit, apply, page }: Desk) {
                       </button>
                     </div>
                   )}
-                  {v.id === 'delivered' && !j.idx('charm') && !j.v.excluded('charm') && (
+                  {j.deadlines.has(v.id) && (
                     <button
                       className="riskline"
                       onClick={() => {
                         select(v.id)
-                        edit('delivered')
+                        edit(v.id)
                       }}
                     >
                       <TriangleAlert />
-                      交刀后将错过魔力对蝎
+                      本步有 {j.deadlines.get(v.id)!.length} 项分支截止
                       <ChevronRight />
                     </button>
                   )}
@@ -766,6 +888,7 @@ function Planner(d: Desk) {
       ).includes(q.trim()),
     )
     .sort((a, b) => exact(b) - exact(a))
+  const supplyAdvice = j.items.find((v) => v.id === n.id)?.supplyAdvice
   return (
     <main className={'planner ' + (open ? 'inspecting' : '')}>
       {tools.dialog}
@@ -836,6 +959,11 @@ function Planner(d: Desk) {
           close={() => panel(false)}
           focusRequest={focusRequest}
         />
+        {tools.confirmation && (
+          <div className="graphMessage" role="status">
+            {tools.confirmation}
+          </div>
+        )}
       </div>
       {open && (
         <aside className={n.fight ? 'inspector combatPanel' : 'inspector'} aria-label="节点详情">
@@ -864,7 +992,9 @@ function Planner(d: Desk) {
               </small>
             )}
             {!branches && <GraphRelations j={j} node={n} choose={choose} />}
-            {!n.fight && !branches && <h2>{n.short}</h2>}
+            {!n.fight && !branches && <h2>{n.name}</h2>}
+            {!branches && <Deadlines key={n.id} {...d} />}
+            {!branches && supplyAdvice && <p className="supplyAdvice">{supplyAdvice}</p>}
             {n.fight || branches ? (
               <Battle
                 {...d}
@@ -874,13 +1004,16 @@ function Planner(d: Desk) {
                 pickup={branch?.pickup}
               />
             ) : (
-              <Explore {...d} choose={choose} />
+              <p>{n.detail}</p>
             )}
             {!branches && !j.battles.length && j.position(n.id) > 0 && (
               <button className="primary" onClick={() => setBranch({ id: n.id })}>
                 补给支线
                 <ArrowRight />
               </button>
+            )}
+            {!branches && (n.id === 'smithRetort' || n.id === 'regression') && (
+              <RegressionCheck key={JSON.stringify(p.workspace.regression)} plan={p} apply={d.apply} />
             )}
             {!branches && <Options {...d} />}
             {!branches && j.items.some((v) => v.id === n.id) && (
@@ -902,40 +1035,35 @@ function Planner(d: Desk) {
     </main>
   )
 }
-function Explore(d: Desk & { choose: (k: string) => void }) {
-  const { selected: n, p, j, choose } = d
-  const charm = n.id === 'delivered' && !j.idx('charm') ? sideChange(p, j, 'charm') : undefined
+function Deadlines(d: Desk) {
+  const list = d.j.deadlines.get(d.selected.id)
+  const [error, report] = useState('')
+  if (!list?.length) return null
   return (
-    <>
-      <p>{n.detail}</p>
-      {charm && (
-        <div className="warning">
-          <span>
-            <TriangleAlert />
-            交刀后会错过魔力对蝎
-          </span>
-          <button className="primary" onClick={() => applyBranch(d, charm)}>
-            交刀前补拿护符
-          </button>
-        </div>
-      )}
-      {n.id === 'delivered' && !!j.idx('charm') && (
-        <div className="tip good">
-          <Check />第 {j.idx('charm')} 步已安排领取护符
-        </div>
-      )}
-    </>
+    <details className="warning">
+      <summary>
+        <TriangleAlert />
+        本步有 {list.length} 项分支截止
+      </summary>
+      <small>只列出尚未安排的直接截止条件。改线时会检查其他目标和互斥条件。</small>
+      {error && <p role="alert">{error}</p>}
+      {list.map((k) => (
+        <button
+          key={k}
+          onClick={() => {
+            const result = graphChange(d.p, d.j, by[k], 'add')
+            if (result.plan) {
+              report('')
+              applyBranch(d, result.plan)
+            } else report(result.reason ?? '当前路线无法合并这条支路')
+          }}
+        >
+          <Plus />
+          {by[k].name}
+        </button>
+      ))}
+    </details>
   )
-}
-function sideChange(p: Plan, j: Journey, k: Key) {
-  const exists = j.position(k) > 0
-  const manual = exists
-    ? p.optional.filter((t) => t !== k && (!['scheme', 'amber'].includes(k) || t !== 'charm'))
-    : [...p.optional, k]
-  if (!p.intent) return { ...p, optional: manual }
-  const next = derive(p, p.intent, j.seq, manual)
-  if (!next.plan || next.dropped.length || achieved(next.plan.order!, k) === exists) return
-  return next.plan
 }
 function applyBranch(d: Desk, next: Plan) {
   const after = project(next)
@@ -945,33 +1073,32 @@ function applyBranch(d: Desk, next: Plan) {
 }
 function Options(d: Desk) {
   const { p, j, selected: n } = d
-  const id = n.id,
-    k = n.id as Key
+  const k = n.id as Key
   if (n.site) return null
-  let next: Plan | undefined,
-    title = ''
-  if (listFor(requestOf(p), 'exclude').includes(k)) return <small>周目目标中已排除</small>
-  if (id === 'killed' && j.position('lift')) {
-    return (
-      <small>
-        {j.position(id) ? '已单独加入马卡尔。' : '双击可单独加入马卡尔。'}
-        升降机路线保留。若要更换入口，请选择古遗迹断崖。
-      </small>
-    )
-  }
-  if (['altus', 'cliff', 'killed', 'left', 'right', 'lift'].includes(id) && j.position('altus')) {
-    const via = p.cliff ? 'lift' : 'cliff'
-    const attempt = derive(p, requestOf(p), j.seq, p.optional, via)
-    if (attempt.plan?.order?.includes(via) && !attempt.plan.order.includes(p.cliff ? 'cliff' : 'lift')) {
+  const intent = requestOf(p)
+  if (listFor(intent, 'exclude').includes(k)) return <small>已排除，右键可恢复</small>
+  const used = travelOptions.find((x) => j.idx(x))
+  const via = travelOptions.find((x) => !j.idx(x))
+  let next: Plan | undefined
+  let title = ''
+  if (
+    used &&
+    via &&
+    (k === travelGate || travelOptions.some((t) => t === k || (rules[t].needs?.includes(k) && !n.fight)))
+  ) {
+    const attempt = derive(p, intent, j.seq, p.optional, via)
+    if (
+      attempt.plan?.order?.includes(via) &&
+      !attempt.dropped.length &&
+      !attempt.plan.order.includes(used)
+    ) {
       next = attempt.plan
-      title = p.cliff ? '改走升降机' : '改走古遗迹断崖'
+      title = '改走' + label(via)
     }
-  } else if (id === 'grace' && p.optional.includes('intel')) {
-    title = '改用高原赐福开启祭典'
-    next = sideChange(p, j, 'intel')
-  } else if (optKeys.includes(k) || (p.intent && (!j.position(k) || p.optional.includes(k)))) {
-    title = j.position(k) ? '移出这项支路' : '排入这项支路'
-    next = sideChange(p, j, k)
+  } else if (!j.position(k) || p.optional.includes(k)) {
+    const exists = !!j.position(k)
+    title = exists ? '移出这项支路' : '排入这项支路'
+    next = graphChange(p, j, n, exists ? 'remove' : 'add').plan
   }
   return next ? (
     <button className="primary" onClick={() => applyBranch(d, next!)}>

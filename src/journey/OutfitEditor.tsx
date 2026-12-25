@@ -1,3 +1,5 @@
+import { resourceNote } from '../games/elden-ring/resources'
+import { battleName } from '../games/elden-ring/objectives'
 import { useState, useRef, useEffect } from 'react'
 import {
   Sword,
@@ -19,6 +21,8 @@ import {
 } from 'lucide-react'
 import {
   changeSlot,
+  acquisitions,
+  togglePickup,
   choices,
   clothing,
   emptyOutfit,
@@ -30,6 +34,7 @@ import {
   hands,
   incantations,
   inspectOutfit,
+  baseMemoryLimit,
   itemsById,
   slotName,
   talismans,
@@ -61,6 +66,7 @@ export function OutfitEditor({
   const input = useRef<HTMLInputElement>(null)
   const list = useRef<HTMLDivElement>(null)
   const selected = equipped(o)
+  const pickups = acquisitions(o)
   const found = itemsById.get(o.parts[slot])
   const host = slot.startsWith('ash-') ? itemsById.get(o.parts[slot.slice(4)]) : undefined
   const options = !picking
@@ -83,7 +89,11 @@ export function OutfitEditor({
     requestAnimationFrame(() => input.current?.focus())
   }
   function update(next: Outfit) {
-    onChange(Object.keys(next.parts).length || next.by || next.memory !== 2 ? next : undefined)
+    onChange(
+      Object.keys(next.parts).length || next.obtain?.length || next.by || next.memory !== 2
+        ? next
+        : undefined,
+    )
   }
   function pick(t?: Item, owned = false) {
     const next = changeSlot(o, slot, t)
@@ -211,7 +221,7 @@ export function OutfitEditor({
                   value={o.memory}
                   onChange={(e) => update({ ...o, memory: Number(e.target.value) })}
                 >
-                  {Array.from({ length: 10 }, (_, i) => (
+                  {Array.from({ length: baseMemoryLimit }, (_, i) => (
                     <option key={i}>{i + 1}</option>
                   ))}
                 </select>
@@ -228,23 +238,32 @@ export function OutfitEditor({
                   <option value="">只安排获取</option>
                   {routeBattles.map((k) => (
                     <option key={k} value={k}>
-                      {steps[k].name.replace(/^击败/, '')}前
+                      {battleName(k)}前
                     </option>
                   ))}
                 </select>
               </label>
             </div>
           </div>
-          {selected.length > 0 && (
+          {pickups.length > 0 && (
             <details className="kitSources">
-              <summary>获取方式与排除 · {selected.length} 项</summary>
-              {selected.map(({ slot: s, item: t }) => (
-                <div key={s} className="kitSource">
+              <summary>获取方式与排除 · {pickups.length} 项</summary>
+              {pickups.map(({ slot: s, item: t }) => (
+                <div key={t.id} className="kitSource">
                   <div className="spread">
                     <b>{t.name}</b>
-                    <button aria-label={'卸下' + t.name} onClick={() => update(changeSlot(o, s))}>
-                      卸下
-                    </button>
+                    {s ? (
+                      <button aria-label={'卸下' + t.name} onClick={() => update(changeSlot(o, s))}>
+                        卸下
+                      </button>
+                    ) : (
+                      <button
+                        aria-label={'取消获取' + t.name}
+                        onClick={() => update(togglePickup(o, t.id))}
+                      >
+                        取消获取
+                      </button>
+                    )}
                   </div>
                   <label>
                     <input
@@ -264,7 +283,9 @@ export function OutfitEditor({
                         />
                         <span>
                           {c.note}
-                          {c.conditional ? ' · 需确认' : ''}
+                          {c.gate && <small>前置 · {steps[c.gate].name}</small>}
+                          {resourceNote(c) && <small>消耗 · {resourceNote(c)}</small>}
+                          {c.conditional || c.random ? ' · 需确认' : ''}
                         </span>
                       </label>
                     ))}
@@ -272,7 +293,7 @@ export function OutfitEditor({
                     choices(t)
                       .filter((c) => !o.excluded.includes(c.id))
                       .slice(0, 1)
-                      .filter((c) => c.conditional)
+                      .filter((c) => c.conditional || c.random)
                       .map((c) => (
                         <label key={'ok-' + c.id}>
                           <input
@@ -287,7 +308,11 @@ export function OutfitEditor({
                               })
                             }
                           />
-                          已确认此来源可取得，按路线时点计入
+                          {c.local === 'start'
+                            ? '我已在开局持有此物品'
+                            : resourceNote(c)
+                              ? '已为此来源备足消耗品，按路线时点计入'
+                              : '已确认此来源可取得，按路线时点计入'}
                         </label>
                       ))}
                 </div>

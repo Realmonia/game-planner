@@ -130,7 +130,7 @@ test('legacy custom start preserves unknown facts and does not invent story vict
   )
   const before = JSON.stringify({ ...plan, pack: 'base-3', start: old })
   const migrated = readPlan(before)
-  assert.equal(migrated.pack, 'base-4')
+  assert.equal(migrated.pack, 'base-7')
   assert.deepEqual(migrated.start, { ...freshStart, ...old })
   assert.throws(() =>
     readPlan(JSON.stringify({ ...plan, pack: 'base-3', start: { ...old, typo: true } })),

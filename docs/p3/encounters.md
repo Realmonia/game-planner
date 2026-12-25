@@ -2,9 +2,9 @@
 
 ## 桌面规划图
 
-「地上」包含 206 个节点，「地下」包含 25 个。按[地区方位](https://www.gamesradar.com/elden-ring-map-fragments/)组织[相对布局](../../src/journey/geography.ts)，用区域内的留白容纳支路。距离不代表跑图时间，点位不提供精确拾取坐标。王城地底入口归王城，马格纳斯归亚坛，点燃大锅归巨人山顶。进度计算和掉落表沿用原 ID。
+「地上」包含 580 个节点，「地下」包含 49 个。按[地区方位](https://www.gamesradar.com/elden-ring-map-fragments/)组织[相对布局](../../src/journey/geography.ts)，用区域内的留白容纳支路。距离不代表跑图时间，点位不提供精确拾取坐标。王城地底入口归王城，马格纳斯归亚坛，点燃大锅归巨人山顶。进度计算和掉落表沿用原 ID。
 
-- 实心点已排入，空心点待选，金色强调选中点及其直接关系。虚线外圈标记跨层关系。单击后，详情顶部按「前置 → 后续」列出关系，点带下划线的另一端即可跳层。例如「地上 · 碎星拉塔恩 → 地下 · 进入诺克隆恩」。全图共有 17 条跨层关系。
+- 实心点已排入，空心点待选，金色强调选中点及其直接关系。虚线外圈标记跨层关系。单击后，详情顶部按「前置 → 后续」列出关系，点带下划线的另一端即可跳层。例如「地上 · 碎星拉塔恩 → 地下 · 进入诺克隆恩」。全图共有 26 条跨层关系。
 - 拖动画布、滚轮缩放，点百分比回到全图。空间不足时优先显示选中节点、有关联的战斗和地区，悬停看名称与状态。单击查看后点「局部」，查看一层或两层关系。局部图同时展示地上和地下，虚线箭头连接跨层节点，圆环表示相隔的关系步数。没有已记录关系的节点会显示说明。
 - 搜索会定位到目标所在图层。搜索、切换视图和跨层跳转均保留手排路线。选中战斗后，数字只表示该场主战前同一组补给战的进场顺序，每组从 1 开始。在详情展开「补给战顺序」查看完整名单，点任意战斗定位，跨层也适用。
 
@@ -30,7 +30,7 @@
 
 ## 王城的两枚大卢恩
 
-[常规进城条件](https://eldenring.wiki.gg/wiki/Bosses)中，两枚大卢恩可由葛瑞克、满月女王、碎星、[拉卡德](https://eldenring.wiki.gg/wiki/Rykard%27s_Great_Rune)和鲜血君王蒙格中的任意两位提供。入口可以选择龙装大树守卫或[深根底层的传送门](https://eldenring.wiki.gg/wiki/Sending_Gate)。前往圆桌与恩雅对话仍是行动内提示。
+[常规进城条件](https://eldenring.wiki.gg/wiki/Bosses)中，两枚大卢恩可由葛瑞克、满月女王、碎星、[拉卡德](https://eldenring.wiki.gg/wiki/Rykard%27s_Great_Rune)和鲜血君王蒙格中的任意两位提供。入口可以选择龙装大树守卫或[深根底层的传送门](https://eldenring.wiki.gg/wiki/Sending_Gate)。前往圆桌和面见恩雅各有独立步骤，前者完成且持有至少一枚大卢恩后可与恩雅对话。
 
 - 五条候选关系用点线表示。打开「双卢恩进王城」的局部图，可同时查看地上与地下的来源。恶兆之子蒙格不提供大卢恩。
 - 只统计清单中排在进城前的来源，每位最多贡献一枚。进城后才打的拉卡德显示为「进城后 · 不计入」。额外的大卢恩不增加恩雅的护符皮袋数量。
@@ -44,12 +44,12 @@
 
 ## 图和排程共用什么
 
-当前图谱有 **231 个节点**。147 个进度记录与 117 场地区战斗有 33 个相同 ID。去重后有 247 条候选关系。43 场额外遭遇没有父边，可能是开局可以直达，也可能有未拆出的条件。见[逐区评审](../p4/coverage.md)。
+当前图谱有 **629 个节点**。585 个进度记录与 117 场地区战斗有 73 个相同 ID。去重后有 843 条候选关系。25 场按时段或所在地触发，无需为了连线增加必打战斗。见[逐区评审](../p4/coverage.md)。
 
 - [分层图](../../src/journey/RouteGraph.tsx)按地区聚类。新增地区需指定图层和范围。箭头来自[进度规则](../../src/games/elden-ring/progress.ts)和[战斗条件](../../src/planning/arsenal.ts)。同一门槛若已通过前置战间接满足，图上省去重复直连。任选入口与同时满足的前置按各自规则求解。
 - 状态栏上的「某战前」与组内编号表示玩家的排程，不生成额外的依赖线。夜间、矿洞入口、排除项、互斥和截止战单独检查。显式试排若把无名白面具放在鲜血君王蒙格之后，[回放](../../src/planning/ledger.ts)不给这次入侵记战利品。
 - [掉落资料](../../src/games/elden-ring/encounterDrops.ts)供节点、搜索、详情和清单使用。[装备来源](../../src/games/elden-ring/items.json)以战斗 ID 关联战前检查。战后需对话、刷取或交付的物品仍可能需要手动确认。战斗中不会提前享用本场掉落。
-- [逻辑回归](../../tests/encounters.test.mjs)检查门槛、互斥、顺序、掉落时点与重载。[节点操作](../../tests/graph-actions.test.mjs)核对独立加战、替代入口、排除和恢复。[桌面回归](../../tests/encounters-browser.mjs)覆盖分层节点总数、跨层跳转、局部关系、搜索、缩放、平移、单击、双击、右键菜单、护符前置战提前、撤销与清单联动。[旧布局回归](../../prototypes/p39/fusion/check-map.mjs)只针对工作台网格。
+- [逻辑回归](../../tests/encounters.test.mjs)检查门槛、互斥、顺序、掉落时点与重载。[节点操作](../../tests/graph-actions.test.mjs)核对独立加战、替代入口、排除和恢复。[桌面回归](../../tests/encounters-browser.mjs)覆盖分层节点总数、跨层跳转、局部关系、搜索、缩放、平移、单击、双击、右键菜单、护符前置战提前、撤销与清单联动。
 
 ## 资料和边界
 
@@ -64,3 +64,18 @@
 | 互斥奖励 | 圣树协助或挑战米莉森，大书库协助瑟濂或杰廉。已接入对应战斗、奖励和部分前置。完整对话阶段、提前击杀与其他收束路径留在 P4.2 | [米莉森任务](https://eldenring.wiki.gg/wiki/Millicent)、[瑟濂任务](https://www.pcgamer.com/elden-ring-sellen-quest-location/) |
 
 P1 继续细化各区入口和替代路径，P3.6 补缺失的战斗与掉落，P4.1 和 P4.2 处理世界状态、结局和任务阶段。全图验收需要按外部本体清单对账，见[开发计划](../roadmap.md#p4-status)。上表只统计已录入内容。
+
+## 早期地区战复核
+
+按[触发方式](../p4/coverage.md#无进度父边的额外遭遇)复核 27 场。两场需要独立进度规则，其余 25 场保留当地触发。没有父边只表示尚无其他必做行动。昼夜、地点和进入地牢仍然重要。
+
+| 场景 | 处理与依据 |
+| --- | --- |
+| 判律者亨利克斯 | [加入火山官邸后不再入侵](https://eldenring.wiki.gg/wiki/Recusant_Henricus)。选择大槌护符时将入侵排到入会前。已入会时不能再补领。排除入侵时不能按该来源取得。 |
+| 萨米尔古英雄 | [啜泣的封印监牢](https://www.powerpyx.com/elden-ring-all-talisman-locations/)需要石剑钥匙。拉达冈的烙印须在赢得这场战斗后获得，封印计入计划消耗。 |
+| 7 场夜战 | [黑夜骑兵](https://www.neoseeker.com/elden-ring/Bosses/Nights_Cavalry)和[铃珠猎人](https://eldenring.wiki.gg/wiki/Bell_Bearing_Hunter)保留夜间要求，后者需等当地 NPC 离开。时段和刷新不生成虚构的前置 Boss。 |
+| 11 场地下城 | [骨灰与墓地](https://www.powerpyx.com/elden-ring-all-ashen-remains-locations/)、[绝路地下墓地](https://www.pushsquare.com/guides/elden-ring-how-to-complete-roads-end-catacombs)、[摩恩坑道](https://eldenring.wiki.gg/wiki/Morne_Tunnel)、[瑟利亚结晶坑道](https://eldenring.wiki.gg/wiki/Sellia_Crystal_Tunnel)、[学院结晶坑道](https://eldenring.wiki.gg/wiki/Raya_Lucaria_Crystal_Tunnel)。本组分别补充进洞或开门提示与掉落。采集沿途矿石无需击败守关者，铃珠等战利品需等战后。 |
+| 5 场小黄金树 | [黄金树化身](https://eldenring.wiki.gg/wiki/Erdtree_Avatar)按树所在位置区分。掉落的结晶露滴按地点和战斗关联。 |
+| 2 场当地入侵 | [涅利乌斯](https://eldenring.wiki.gg/wiki/Bloody_Hunter_Nerijus)在蒙流峡谷、[安娜塔西亚](https://eldenring.wiki.gg/wiki/Anastasia_Tarnished-Eater)在熏火教堂附近触发。途经该地区不强制完成入侵。 |
+
+[规则回归](../../tests/encounters.test.mjs)核对入会时限、取得顺序和监牢用钥。[覆盖检查](../../scripts/check-story.mjs)逐项比对剩余名单、夜战标记和本组地下城的掉落。

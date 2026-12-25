@@ -1,3 +1,4 @@
+import { isSomber } from '../games/elden-ring/equipment'
 import { weaponStats } from './attributes'
 import { stoneOptions } from './stoneHelp'
 import type { View } from './model'
@@ -64,7 +65,7 @@ export function Loadout({ desk, a, trial }: Props) {
     sheet.scheduled && (missing.length || (!trial && sheet.gaps.length)) ? supplyOffers(preview, a) : []
   const otherOffers = offers.filter((o) => !missing.some((w) => w.id === o.weaponId))
   const current = sheet.stage
-  const explore = !!current && seven(current) && a.host === 'wolf' && !a.source
+  const explore = !!current && seven(current) && !a.source
   const tryLevel = (w: Weapon, n: number) => {
     if (trial) set(w.chosen && n === w.target ? undefined : { id: w.id, level: n, base: v.d })
     else apply(w.change(n), '已试算' + a.name + ' · ' + w.name + (n ? ' +' + n : '沿用'))
@@ -199,7 +200,9 @@ export function Loadout({ desk, a, trial }: Props) {
             ) : (
               !offer && <small>{w.hint}</small>
             )}
-            {explore && w.id === 'glaive' && <small>{sevenNote(current)}</small>}
+            {explore && w.id === rack(v.d).preference.weapon && !isSomber(w.id) && (
+              <small>{sevenNote(current)}</small>
+            )}
             {(pending || (!w.chosen && !a.source && !edits)) && (
               <div className="save">
                 <button
@@ -209,7 +212,11 @@ export function Loadout({ desk, a, trial }: Props) {
                     set(undefined)
                   }}
                 >
-                  {explore && w.id === 'glaive' ? '仅保存下限' : prior.chosen ? '采用' : '设为本场下限'}{' '}
+                  {explore && w.id === rack(v.d).preference.weapon && !isSomber(w.id)
+                    ? '仅保存下限'
+                    : prior.chosen
+                      ? '采用'
+                      : '设为本场下限'}{' '}
                   +{value}
                 </button>
                 {pending && <button onClick={() => set(undefined)}>取消</button>}

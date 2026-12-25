@@ -1,19 +1,37 @@
+import {
+  equipment,
+  indexes,
+  statIndex as panelIndex,
+  charmAliases,
+} from '../games/elden-ring/equipment.ts'
+export { statIndex as panelIndex, weaponStats } from '../games/elden-ring/equipment.ts'
 import type { PanelValues, Profile } from './readiness.ts'
 
-export const weaponStats = ['力气', '灵巧', '智力', '信仰', '感应']
-export const panelIndex = [1, 2, 3, 7, 8]
 export type Kit = { slots: number; ids: string[] }
-type Charm = { id: string; name: string; indices: number[]; bonus: number; family?: string }
-// Panel order follows readiness.fields. Bonuses are applied to a copy for one encounter.
-export const charms: Charm[] = [
-  { id: 'starscourge', name: '碎星的传说', indices: [1], bonus: 5 },
-  { id: 'prosthesis', name: '义手剑士的传说', indices: [2], bonus: 5 },
-  { id: 'stargazer', name: '观星少女的传说', indices: [3], bonus: 5 },
-  { id: 'radagon', name: '拉达冈的烙印', indices: [1, 2, 4, 6], bonus: 3, family: 'radagon' },
-  { id: 'radagon-sore', name: '拉达冈的糜烂烙印', indices: [1, 2, 4, 6], bonus: 5, family: 'radagon' },
-  { id: 'marika', name: '玛莉卡的烙印', indices: [3, 5, 7, 8], bonus: 3, family: 'marika' },
-  { id: 'marika-sore', name: '玛莉卡的糜烂烙印', indices: [3, 5, 7, 8], bonus: 5, family: 'marika' },
-]
+// Keep the existing proposal order for saved builds. Newly cataloged stat
+// talismans follow it automatically, regardless of the current translation.
+const prior = Object.keys(charmAliases)
+const priority = (id: string) => (prior.includes(id) ? prior.indexOf(id) : prior.length)
+export const charms = equipment
+  .filter((t) => t.kind === 'charm' && t.bonus && Object.keys(t.bonus).some((key) => indexes[key]))
+  .sort((a, b) => priority(a.id) - priority(b.id))
+  .map((t) => {
+    const bonuses = Object.entries(t.bonus!)
+      .filter(([key]) => indexes[key])
+      .sort(([a], [b]) => indexes[a] - indexes[b])
+    return {
+      id: charmAliases[t.id] ?? t.id,
+      item: t,
+      name: t.name,
+      indices: bonuses.map(([key]) => indexes[key]),
+      effects: Object.fromEntries(bonuses.map(([key, n]) => [indexes[key], n])) as Record<
+        number,
+        number
+      >,
+      family: t.family,
+    }
+  })
+type Charm = (typeof charms)[number]
 export const charmById = new Map(charms.map((t) => [t.id, t]))
 export function validKit(kit: Kit) {
   if (!Array.isArray(kit.ids) || kit.ids.length > kit.slots) return false
@@ -59,7 +77,7 @@ export function attributes(
       continue
     }
     if (index >= limit) continue
-    for (const i of t.indices) if (values[i] != null) values[i] = Math.min(99, values[i]! + t.bonus)
+    for (const i of t.indices) if (values[i] != null) values[i] = Math.min(99, values[i]! + t.effects[i])
   }
   return { inherited: previous, base, values, unavailable, kit, candidates, limit, blocks }
 }
@@ -73,8 +91,7 @@ export function suggestKit(panel: ReturnType<typeof attributes>, requirements: n
       (idx, i) =>
         !needs[i] ||
         (values[idx] != null &&
-          values[idx]! + items.reduce((n, t) => n + (t.indices.includes(idx) ? t.bonus : 0), 0) >=
-            needs[i]),
+          values[idx]! + items.reduce((n, t) => n + (t.effects[idx] ?? 0), 0) >= needs[i]),
     )
   if (fits([]) || panel.unavailable.length) return
   let options: Charm[][] = [[]]

@@ -23,6 +23,8 @@ const viaLift = [
   'wolf',
   'queen',
   'sentinel',
+  'hold',
+  'audience',
   'capital',
   'shade',
   'bolt',
@@ -126,4 +128,14 @@ test('Local snapshots are independent and corrupt entries do not obscure valid o
   forgetPlan(storage, saved)
   assert.equal(data.get('other'), 'private')
   assert.equal(data.size, 2)
+})
+
+test('pin both patch numbers, load unversioned saves without overwriting and reject other patches', () => {
+  const plan = makePlan({ ...clean, route: viaLift }, ['mend'], '通关', true)
+  assert.equal(plan.patch, '1.17.2/1.17.3')
+  const prior = JSON.stringify({ ...plan, patch: 'unverified' })
+  assert.deepEqual(readPlan(prior), plan)
+  assert.equal(JSON.parse(prior).patch, 'unverified')
+  for (const patch of ['1.17.2/1.17.2', '1.17.1/1.17.3', '', null, undefined])
+    assert.throws(() => readPlan(JSON.stringify({ ...plan, patch })), /patch/)
 })

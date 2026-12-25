@@ -1,3 +1,5 @@
+import { packVersion } from '../src/games/elden-ring/version.ts'
+import { targetPatch } from '../src/games/elden-ring/version.ts'
 import { equipment, itemsById } from '../src/games/elden-ring/equipment.ts'
 import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
@@ -102,8 +104,8 @@ export function auditData() {
     ]),
   )
   return {
-    pack: 'base-4',
-    patch: 'unverified',
+    pack: packVersion,
+    patch: targetPatch,
     locations: ids.length,
     connections: edges.length,
     steps: keys.length,

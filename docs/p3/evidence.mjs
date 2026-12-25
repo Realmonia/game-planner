@@ -64,6 +64,18 @@ export function evidence() {
   }
   for (const [id, [k, , bonus]] of Object.entries(talismans))
     add('talisman.' + id + '.bonus', bonus, [github('talismans'), wiki(pages[id])], k)
+  add(
+    'talisman.20000442.bonus',
+    5,
+    ['https://www.gamerguides.com/elden-ring/database/items//talismans/two-fingers-heirloom'],
+    '净化废墟地下室，信仰',
+  )
+  add(
+    'talisman.200004E2.bonus',
+    5,
+    ['https://eldenring.wiki.gg/wiki/Millicent%27s_Prosthesis'],
+    '风车村或挑战分支，灵巧',
+  )
   for (const [id, ids] of Object.entries(flaskIds)) {
     const other = ['eternal', 'temple-lift', 'temple-roof', 'minor-altus'].includes(id)
       ? wiki('Golden_Seed')
@@ -84,15 +96,109 @@ export function evidence() {
   add('site.sellia-beast.somber6', 1, beast, '仅战后')
   add('site.altus-beast.somber5', 1, beast, '仅战后')
   const stone = (id, tier, n, refs, note = '') => add('site.' + id + '.count', n, refs, note, tier)
-  stone('limgrave-tunnels', 1, 8, [
-    'https://www.gamepur.com/guides/elden-ring-all-smithing-stone-locations-in-limgrave-tunnels',
-  ])
+  for (const [id, tier] of Object.entries({
+    'artist-body': 1,
+    'marika-pond': 2,
+    'storm-kegs': 2,
+    'storm-hawks': 3,
+    'precipice-post': 3,
+    'precipice-wall': 4,
+    'caria-fountain': 2,
+    'caria-altar': 4,
+    'academy-arch': 5,
+    'coffin-cart': 5,
+    'capital-church': 6,
+    'capital-fire': 4,
+  }))
+    stone(id, tier, 1, [ordinary], '仅按可定位的单点取一块，不推算周边总数')
+  const stormWalk = 'https://www.powerpyx.com/elden-ring-stormveil-castle-walkthrough/'
+  const statue = [
+    'https://video-game-guide-walkthrough.supersoluce.com/solution/elden-ring-guide-walkthrough/er-main-areas/stormveil-castle/stormveil-castle-part-2/',
+    'https://www.neoseeker.com/elden-ring/walkthrough/Stormveil_Castle',
+  ]
+  stone('storm-statue-one', 1, 5, statue, '两份图解均列五块普通一，采用图示数量，另有二级石')
+  stone('storm-statue-two', 2, 1, statue, '中庭雕像的另一档材料')
+  stone(
+    'stormhill-statue-two',
+    2,
+    1,
+    [wiki('Smithing_Stone_%282%29'), tracker(1)],
+    '破屋南雕像的另一档材料',
+  )
+  stone('storm-nepheli', 1, 4, [ordinary, stormWalk], '屋内角落，无需对话')
+  stone('storm-lower', 1, 1, [ordinary, stormWalk], '仅按可定位的下层平台计一块')
+  for (const id of ['storm-upper', 'storm-breach', 'storm-stairs', 'storm-lane'])
+    stone(
+      id,
+      2,
+      1,
+      id === 'storm-breach' ? [ordinary] : [ordinary, stormWalk],
+      '分开计算上层、断墙和两条岔路',
+    )
+  stone(
+    'caria-upper',
+    3,
+    1,
+    [ordinary, 'https://www.neoseeker.com/elden-ring/walkthrough/Caria_Manor'],
+    '上层平台活壶附近',
+  )
+  stone(
+    'yura-thanks',
+    5,
+    1,
+    [wiki('Yura'), 'https://www.dualshockers.com/elden-ring-complete-yuras-questline/'],
+    '协战结束后在桥上对话领取',
+  )
+  stone('siofra-right', 4, 1, [ordinary, eip('siofra-river-dungeon')], '与门内左阶和瀑布拾取分开')
+  stone('highroad-bats', 1, 3, [ordinary, eip('highroad-cave-dungeon')], '蝙蝠旁一组拾取')
+  stone('crystal-deep', 4, 1, [ordinary, eip('lakeside-crystal-cave-dungeon')])
+  stone('lucaria-white', -3, 4, [eip('raya-lucaria-crystal-tunnel-dungeon')], '雕像、横梁和两段升降井')
+  stone('lucaria-shaft', -2, 1, [eip('raya-lucaria-crystal-tunnel-dungeon')], '中段井壁支路，不是入口箱')
+  stone('gael-shaft', -2, 1, [eip('gael-tunnel-dungeon'), guide('caelid/gael-tunnel')])
+  stone('gael-octopus', -4, 1, [eip('gael-tunnel-dungeon'), rare])
+  stone('sealed-white', -5, 1, [eip('sealed-tunnel-dungeon')])
+  stone('sealed-statue', 6, 1, [eip('sealed-tunnel-dungeon')], '铁少女击碎裂像后拾取')
+  const old = [eip('old-altus-tunnel-dungeon')]
+  stone('old-wall', 5, 6, old, '召唤池、爆桶、木屋两侧、犬室两块，仅计流程正文')
+  stone('old-white', -6, 2, old, '两间木屋各一块')
+  stone('old-shack', -4, 1, old)
+  stone('old-dog', -5, 1, old)
+  const yelough = [eip('yelough-anix-tunnel')]
+  stone('yelough-wall', 8, 9, yelough, '下层四处、篝火和梯子两处、冰室两处、捷径一处')
+  stone('yelough-white', -8, 1, yelough)
+  stone('yelough-north', -9, 1, yelough)
+  stone('stormhill-chairs', 1, 3, [wiki('Smithing_Stone_%281%29')])
+  stone('saintsbridge-body', 1, 2, [wiki('Smithing_Stone_%281%29')])
+  stone('stormhill-statue', 1, 5, [wiki('Smithing_Stone_%281%29')])
+  stone('sacrifice-bridge', 1, 3, [wiki('Smithing_Stone_%281%29')])
+  stone('sacrifice-road', 2, 1, [wiki('Smithing_Stone_%282%29')])
+  stone('morne-yard', 1, 3, [wiki('Smithing_Stone_%281%29')])
+  stone('morne-stairs', 2, 1, [wiki('Smithing_Stone_%282%29')])
+  stone('morne-beam', 2, 1, [wiki('Smithing_Stone_%282%29')])
+  stone('morne-tunnel-wall', 1, 9, [wiki('Smithing_Stone_%281%29')])
+  stone('storm-courtyard', 1, 3, [wiki('Smithing_Stone_%281%29')])
+  stone('storm-secluded', 2, 3, [wiki('Smithing_Stone_%282%29')])
+  const limgrave =
+    'https://www.gamepur.com/guides/elden-ring-all-smithing-stone-locations-in-limgrave-tunnels'
+  stone(
+    'limgrave-tunnels',
+    1,
+    8,
+    [limgrave, ordinary],
+    'PowerPyx 概述 7。采用 Gamepur 可逐点定位的第 1 至 6、8、9 处，另列第 7 处失色矿。',
+  )
+  stone('limgrave-white', -1, 1, [limgrave], '第 7 处，升降井石台')
   stone(
     'lucaria-yellow',
     3,
-    8,
-    ['https://steamcommunity.com/sharedfiles/filedetails/?id=3067080786', ordinary, rlc],
-    '分歧 · 三份清单分别列 8、10 和 11。采集范围可能不同，矿壁路线取 8。',
+    9,
+    [
+      'https://steamcommunity.com/sharedfiles/filedetails/?id=3067080786',
+      ordinary,
+      rlc,
+      eip('raya-lucaria-crystal-tunnel-dungeon'),
+    ],
+    '分歧 · 总数有 8、10、11 等说法。按图 5、9、10、19、27、28 的固定拾取点分六组，1 + 1 + 1 + 2 + 3 + 1 = 9。不含失色、其他档位和刷怪。',
   )
   stone(
     'sellia-yellow',
@@ -113,8 +219,8 @@ export function evidence() {
     'sealed-yellow',
     5,
     4,
-    [guide('capital-outskirts/sealed-tunnel'), eso(5)],
-    '分歧 · 4 与 5，暂取 4',
+    [guide('capital-outskirts/sealed-tunnel'), eso(5), eip('sealed-tunnel-dungeon')],
+    '分歧 · 总数 4 或 5。正文定位首间矿室、升降井、爆炸房西壁和末段树根。EIP 留言提出爆炸房第二段楼梯下东壁，未独立确认，不计入。',
   )
   stone('shaded', 5, 5, [guide('altus-plateau/the-shaded-castle')])
   stone('auriza', 6, 2, [eso(6), tracker(6)])
@@ -161,10 +267,12 @@ export function evidence() {
     7,
     [
       guide('caelid/gael-tunnel'),
+      eip('gael-tunnel-dungeon'),
+      ordinary,
       'https://gamefaqs.gamespot.com/ps5/398082-elden-ring-shadow-of-the-erdtree/faqs/79824/caelid-dragonbarrow',
       'https://note.com/amizay/n/nd599cd8c0357',
     ],
-    '分歧 · 7 与 8，暂取 7',
+    '分歧 · 总数 7 或 8。按正门大洞 1、水洞 2、木台下 2、下层和雾门各 1 计算 7 处。PowerPyx 另列后门，未能排除与雾门附近重复。',
   )
   stone('aeonia', 4, 3, [eso(4), tracker(4)])
   stone('shaded-timber', 4, 2, [tracker(4)], '外院木棚与内院马厩各一块')

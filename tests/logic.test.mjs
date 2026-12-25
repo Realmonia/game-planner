@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { all, any, not, replay } from '../src/core/rules.ts'
-import { routes, simulate } from '../src/games/elden-ring/logic.ts'
+import { routes, simulate } from './fixtures/legacyRoute.ts'
 import { atlas, ids, layouts, visible, edges, sources } from '../src/games/elden-ring/world.ts'
 
 test('Every diagram edge, node and source resolves', () => {

@@ -1,3 +1,5 @@
+import { nightGate } from '../games/elden-ring/progress'
+import { SupplyReason } from './SupplyReason'
 import { ChevronRight, Swords, ArrowRight } from 'lucide-react'
 import { rules } from '../games/elden-ring/progress'
 import { byId, label, type Key, type Sheet } from './model'
@@ -37,7 +39,7 @@ export function SourceNode({
   const automatic = v.supply?.used.has(id)
   return (
     <>
-      <h2>{enemy[id]}</h2>
+      <h2>{site.name}</h2>
       {site.rewards && (
         <small>
           {site.kind} · 战后 · {site.rewards.join('、')}
@@ -59,7 +61,11 @@ export function SourceNode({
         </p>
       )}
       {site.beforeBoss && <small>须在{enemy[site.beforeBoss]}之前完成</small>}
-      {site.night && !pref.night && <p className="bad">需在补给支线允许夜战。</p>}
+      {site.night && !pref.night && (
+        <p className="bad">
+          {desk.v.d.excluded?.includes(nightGate) ? '周目目标已限制夜战。' : '需在补给支线允许夜战。'}
+        </p>
+      )}
       {!gates.length && !battleParents(id).length && !entry && (
         <small>
           {site.region} · 可独立安排{site.night ? ' · 需夜间' : ''}
@@ -68,9 +74,7 @@ export function SourceNode({
       )}
       {entry ? (
         <>
-          <small>
-            {title(entry.host)}前 · {automatic ? '补给支线安排' : '手动加入'}
-          </small>
+          <SupplyReason v={v} f={entry.source!} />
           <Loadout desk={desk} a={entry} trial={(next) => trial(next, id)} />
           <BranchLink open={branches} />
           <Stones desk={desk} a={entry} />
@@ -110,9 +114,6 @@ export function SourceNode({
           <ChevronRight />
         </button>
       ))}
-      {id === 'roots' && (
-        <small>此处按希芙拉导水桥支线。前置连线表示通行条件，和红狼的先后取决于取材计划。</small>
-      )}
       {!automatic && hosts.length > 0 && (
         <form
           className="placeForm"

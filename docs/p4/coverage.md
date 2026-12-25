@@ -1,152 +1,168 @@
 # P4.9 · 本体范围与缺口
 
-由 [检查脚本](../../scripts/check-story.mjs) 生成。修改规则或下方核对索引后运行 `npm run coverage:write`。CI 用 `npm run data:check` 核对引用和报告差异。数据包为 base-4，本体首周目，资料对照日期 2026-12-25，未指定实机补丁。
+由 [检查脚本](../../scripts/check-story.mjs) 生成。修改规则或下方核对索引后运行 `npm run coverage:write`。CI 用 `npm run data:check` 核对引用和报告差异。数据包为 base-7，本体首周目，按[官方补丁 App 1.17.2 · Regulation 1.17.3](https://en.bandainamcoent.eu/elden-ring/news/elden-ring-patch-notes-version-1172) 规划，核对日期 2026-12-25。
 
 ## 关系图与回放
 
-共 147 个进度记录，含 56 个可做战前准备的行动和 2 个自动事实。另有 117 场地区战斗，其中 33 场和进度记录同 ID。去重后 231 个节点，140 个战斗节点，247 条候选关系，17 条跨层。地上 206，地下 25。
+共 585 个进度记录，含 230 个可做战前准备的行动和 6 个自动事实。另有 117 场地区战斗，其中 73 场和进度记录同 ID。去重后 629 个节点，274 个战斗节点，843 条候选关系，29 条跨层。地上 580，地下 49。
 
-[剧情回归](../../tests/story.test.mjs)逐个从空白起点推导、重载、核对图中父节点并尝试破坏前置或时限。包含 6 种互斥结局、4 个计数条件、4 个任选入口和 39 个截止条件。[王城用例](../../tests/progress-gates.test.mjs)覆盖十对来源及老翁掉落先于碎星，[桌面回归](../../tests/encounters-browser.mjs)覆盖交互。测试验证规则内的一致性，无法发现所有尚未录入的条件。
+[剧情回归](../../tests/story.test.mjs)逐个从空白起点推导、重载、核对图中父节点并尝试破坏前置或时限。包含 6 种互斥结局、15 个计数条件、41 个任选入口和 147 个截止条件。[王城用例](../../tests/progress-gates.test.mjs)覆盖十对来源及老翁掉落先于碎星，[桌面回归](../../tests/encounters-browser.mjs)覆盖交互。测试验证规则内的一致性，无法发现所有尚未录入的条件。
+
+## 获取路径与战斗覆盖
+
+[逐项清单](acquisitions.md)对照 [Roundtable 地区战斗](https://roundtablehold.net/checklists/bosses.html)的 242 行，映射到 240 个本地战斗。两场多阶段战斗各合并一次。该清单不涵盖游戏中的所有敌人。
+
+在 1359 条路径中，1064 条有进度或战斗门槛，其中 1012 条使用进度条件。644 条通过[逐路径映射](../../src/games/elden-ring/acquisitionGates.ts)细化了来源。其余 295 条中，128 条为刷取，1 条保留当地条件确认，166 条按当地拾取或交易安排。各条核对结果见[当地来源](local-review.md)。
+
+装备来源按物品 ID 和路径编号绑定。交付类技能会约束书籍、老师和时限。同一卷轴或祷告书的不同教师互斥。追忆兑换与恩雅出售的装备同时检查对应战斗和面见恩雅。手动确认不能越过未达成的门槛。
 
 ## 分区盘点
 
-节点和战斗按图中分区统计。装备按取得路径统计，共 1313 件、1353 条路径。无门槛字段表示没有 gate 或 boss，共 561 条，可能还需寻找、购买或对话。条件确认 770 条，随机刷取 279 条，各列可以重叠。地区战无父边一栏仅统计额外遭遇，共 43 场，不代表开局可达。
+节点和战斗按图中分区统计。装备按取得路径统计，共 1313 件、1359 条路径。无门槛字段表示没有 gate 或 boss，共 295 条，可能还需寻找、购买或对话。条件确认 745 条，随机刷取 284 条，各列可以重叠。地区战无父边一栏仅统计额外遭遇，共 25 场，不代表开局可达。
 
 | 地区 | 节点 | 战斗 | 地区战无父边 | 装备路径 | 无门槛字段 | 条件确认 | 刷取 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 宁姆格福 | 18 | 15 | 11 | 217 | 206 | 122 | 67 |
-| 啜泣半岛 | 8 | 7 | 6 | 46 | 42 | 19 | 9 |
-| 史东薇尔城 | 5 | 3 | 0 | 54 | 0 | 32 | 18 |
-| 湖之利耶尼亚 | 29 | 15 | 11 | 163 | 143 | 95 | 34 |
-| 卡利亚城寨 | 7 | 1 | 0 | 37 | 10 | 16 | 0 |
-| 雷亚卢卡利亚 | 7 | 5 | 0 | 43 | 0 | 27 | 2 |
-| 盖利德 | 11 | 10 | 7 | 110 | 97 | 54 | 26 |
-| 桂奥尔龙墓 | 7 | 5 | 5 | 37 | 36 | 25 | 6 |
-| 红狮子城 | 4 | 2 | 0 | 5 | 4 | 3 | 0 |
-| 亚坛高原 | 29 | 20 | 0 | 142 | 0 | 74 | 20 |
-| 格密尔火山 | 5 | 4 | 0 | 55 | 0 | 25 | 7 |
-| 火山官邸 | 9 | 3 | 0 | 31 | 0 | 13 | 3 |
-| 王城罗德尔 | 18 | 6 | 0 | 93 | 0 | 60 | 28 |
-| 巨人山顶 | 12 | 8 | 0 | 86 | 0 | 61 | 15 |
-| 化圣雪原 | 8 | 6 | 0 | 39 | 0 | 14 | 6 |
-| 米凯拉的圣树 | 10 | 5 | 0 | 41 | 0 | 26 | 12 |
-| 天空城 | 6 | 5 | 0 | 39 | 0 | 30 | 3 |
-| 灰城罗德尔 | 3 | 2 | 0 | 19 | 0 | 13 | 0 |
-| 黄金树内部 | 7 | 1 | 0 | 2 | 0 | 2 | 0 |
-| 希芙拉河 | 3 | 2 | 2 | 15 | 15 | 12 | 9 |
-| 诺克隆恩 | 6 | 3 | 0 | 17 | 0 | 9 | 1 |
-| 深根底层 | 6 | 3 | 0 | 17 | 0 | 10 | 0 |
-| 安瑟尔河下游 | 1 | 1 | 1 | 8 | 8 | 2 | 1 |
-| 安瑟尔河主流 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
+| 宁姆格福 | 112 | 30 | 4 | 284 | 89 | 179 | 50 |
+| 啜泣半岛 | 18 | 12 | 5 | 50 | 33 | 19 | 13 |
+| 史东薇尔城 | 22 | 7 | 0 | 52 | 0 | 31 | 20 |
+| 湖之利耶尼亚 | 89 | 32 | 8 | 169 | 84 | 99 | 37 |
+| 卡利亚城寨 | 27 | 5 | 0 | 42 | 8 | 15 | 2 |
+| 雷亚卢卡利亚 | 15 | 6 | 0 | 38 | 0 | 18 | 5 |
+| 盖利德 | 35 | 22 | 5 | 107 | 62 | 55 | 30 |
+| 桂奥尔龙墓 | 21 | 10 | 3 | 37 | 18 | 11 | 6 |
+| 红狮子城 | 9 | 4 | 0 | 4 | 1 | 0 | 0 |
+| 亚坛高原 | 66 | 40 | 0 | 140 | 0 | 74 | 22 |
+| 格密尔火山 | 16 | 11 | 0 | 55 | 0 | 25 | 7 |
+| 火山官邸 | 29 | 8 | 0 | 29 | 0 | 14 | 3 |
+| 王城罗德尔 | 38 | 14 | 0 | 83 | 0 | 50 | 28 |
+| 巨人山顶 | 26 | 15 | 0 | 77 | 0 | 48 | 15 |
+| 化圣雪原 | 17 | 11 | 0 | 40 | 0 | 16 | 7 |
+| 米凯拉的圣树 | 11 | 5 | 0 | 30 | 0 | 17 | 13 |
+| 天空城 | 11 | 9 | 0 | 27 | 0 | 18 | 3 |
+| 灰城罗德尔 | 3 | 2 | 0 | 12 | 0 | 6 | 0 |
+| 黄金树内部 | 7 | 1 | 0 | 0 | 0 | 0 | 0 |
+| 希芙拉河 | 6 | 2 | 0 | 15 | 0 | 12 | 9 |
+| 诺克隆恩 | 13 | 7 | 0 | 14 | 0 | 8 | 1 |
+| 深根底层 | 13 | 5 | 0 | 15 | 0 | 8 | 0 |
+| 安瑟尔河下游 | 3 | 2 | 0 | 8 | 0 | 2 | 1 |
+| 安瑟尔河主流 | 3 | 0 | 0 | 0 | 0 | 0 | 0 |
 | 诺克史黛拉 | 1 | 1 | 0 | 14 | 0 | 12 | 12 |
-| 腐败湖 | 4 | 3 | 0 | 6 | 0 | 4 | 0 |
-| 月光祭坛 | 3 | 1 | 0 | 4 | 0 | 0 | 0 |
-| 蒙格温王朝 | 3 | 3 | 0 | 13 | 0 | 10 | 0 |
+| 腐败湖 | 6 | 4 | 0 | 4 | 0 | 2 | 0 |
+| 月光祭坛 | 8 | 6 | 0 | 4 | 0 | 0 | 0 |
+| 蒙格温王朝 | 4 | 3 | 0 | 9 | 0 | 6 | 0 |
 
-仍需区分无剧情门槛、夜间、点火、传送和其他未拆前置的地区战如下。
+### 无进度父边的额外遭遇
 
-| 地区 | 没有父边的额外遭遇 |
+原 27 场中，亨利克斯已接入加入官邸前的时限，萨米尔古英雄接入监牢用钥条件。这两场已进入进度规则。下表按当地触发方式核查其余遭遇，不强制添加无关战斗。见[逐组依据](../p3/encounters.md#早期地区战复核)。
+
+| 触发方式 | 遭遇 |
 | --- | --- |
-| 宁姆格福 | 飞龙亚基尔、宁姆格福黑夜骑兵、战灰破屋猎人、挖石山妖、边境英雄墓树灵、蒙流墓地斗士、风暴根脚归树看门犬、死亡降临黑刀刺客、血指涅利乌斯、判律者亨利克斯、发狂之舌阿尔佩利希 |
-| 啜泣半岛 | 半岛黑夜骑兵、萨米尔古英雄、片鳞混种、穿刺墓地看门犬、灵庙原野墓地影子、半岛黄金树化身 |
-| 湖之利耶尼亚 | 湖区黑夜骑兵、结晶人、辉石龙史玛拉格、湖东黑夜骑兵、结缘教堂猎人、绝路墓地唤灵蜗牛、黑刀墓地影子、黑刀墓地刺客、断崖下墓地看门犬、湖西黄金树化身、湖东黄金树化身 |
-| 盖利德 | 瑟利亚坠星兽、腐败龙艾格基斯、盖利德黑夜骑兵、盖利德墓地影子、小黄金树双看门犬、安娜塔西亚·教堂、盖利德腐败化身 |
-| 桂奥尔龙墓 | 桂奥尔、龙墓桥黑夜骑兵、飞龙桂雷尔、隐居商人猎人、龙墓腐败化身 |
-| 希芙拉河 | 祖灵、希芙拉河龙人士兵 |
-| 安瑟尔河下游 | 诺克史黛拉龙人 |
+| 夜间出现 | 湖区黑夜骑兵、龙墓桥黑夜骑兵、战灰破屋猎人、半岛黑夜骑兵、湖东黑夜骑兵、结缘教堂猎人、隐居商人猎人 |
+| 进入当地地下城 | 结晶人、瑟利亚坠星兽、蒙流墓地斗士、风暴根脚归树看门犬、片鳞混种、穿刺墓地看门犬、灵庙原野墓地影子、绝路墓地唤灵蜗牛、断崖下墓地看门犬、盖利德墓地影子、小黄金树双看门犬 |
+| 到场触发入侵 | 血指涅利乌斯、安娜塔西亚·教堂 |
+| 当地小黄金树 | 半岛黄金树化身、湖西黄金树化身、湖东黄金树化身、盖利德腐败化身、龙墓腐败化身 |
 
 ## 世界入口索引
 
-索引列出当前世界图的全部连接。关联行动可以是经过该入口的示例，未必是唯一入口或硬性条件。横线表示只有通行记录。分区缺少的其他入口见 [P1](../p1-coverage.md)。
+索引列出当前世界图的全部连接。关联行动可以是经过该入口的示例，未必是唯一入口或硬性条件。横线表示只有通行记录。四条无独立行动的道路见[通行依据](../p1-coverage.md#普通道路复核)。分区缺少的其他入口见 [P1](../p1-coverage.md)。
 
 | 通行 | 关联行动 ID | 处理方式 |
 | --- | --- | --- |
-| 献祭大桥 | - | 道路 |
+| 献祭大桥 | morneRoad | 半岛道路 |
+| 龙息废墟传送陷阱 | selliaTrap | 龙息废墟至坑道，回程限制 |
+| 水车下铁少女 | abductor virgins | 水车底被吞入后传送至拷问所 |
+| 菈雅的邀请 | ryaNecklace ryaRide | 取回项链后经菈雅传送 |
+| 四钟楼 · 候王礼拜堂 | chapelWay | 四钟楼回访开局礼拜堂 |
+| 四钟楼 · 崩毁土地 | belfrySky | 四钟楼孤岛，仅能取得平台物品 |
+| 四钟楼 · 永恒之城 | belfryNok | 四钟楼孤立平台，不能绕过陨石坑 |
+| 癫火封印暗墙 | sewerPass deepAccess | 王城下水道暗墙，毋须接受癫火 |
 | 通城隧道 | iron | 关卡 |
 | 接肢葛瑞克 | godrick | 关卡 |
 | 断桥旁山路 | - | 山路，不强制击杀葛瑞克 |
 | 学院封印 | academyKey | 钥匙 |
-| 通往城寨的道路 | - | 道路 |
-| 熏火教堂 | - | 道路 |
-| 盖利德北部 | - | 道路 |
-| 野兽神殿传送门 | - | 传送点索引 |
+| 通往城寨的道路 | - | 王室领地废墟北侧幻影墙，无需打地下室 Boss |
+| 熏火教堂 | - | 沿路进入盖利德，教堂入侵不作为区域门槛 |
+| 盖利德北部 | - | 从奇列姆废墟向东越沟至龙墓西方，不强制走瑟利亚 |
+| 野兽神殿传送门 | sanctumWay | 第三教堂后传送 |
 | 不破大桥 | festival radahn | 祭典触发与参战 |
 | 迪可达斯大升降机 | lift | 完整符节 |
 | 古遗迹断崖 | cliff | 断崖登顶 |
-| 罪人桥方向 | altus | 常规方向，近路未全拆 |
-| 火山山路 | noble rykard | 牢镇或觐见，官邸入口未独立拆分 |
-| 王城东边城墙 | sentinel capital | 守卫与大卢恩 |
+| 罪人桥方向 | volcanoRoad manorGate | 山路入官邸 |
+| 火山山路 | guestKey prisonTown noble manorDoor juno rykard | 牢镇或委托觐见 |
+| 王城东边城墙 | hold audience sentinel capital | 守卫与大卢恩 |
 | 洛德大升降机 | rold | 禁域和升降机合并 |
-| 圣树秘密符节 | secret | 两半符节 |
-| 仪典镇奥缇那 | tree-knight | 谜题仅为文字条件 |
+| 圣树秘密符节 | albus niall solHalf secret | 两半符节 |
+| 仪典镇奥缇那 | ordina tree-knight | 点四灯后传送入圣树 |
 | 巨人火焰大锅 | forge | 点火 |
 | 释放命定之死 | maliketh | 灰城切换 |
 | 黄金树入口 | loux beast | 黄金树 |
-| 希芙拉河井 | - | 升降井索引 |
+| 希芙拉河井 | siofraWell | 乘井下行 |
 | 陨石坑 | radahn nokron | 陨石坑 |
 | 大瀑布水潭 | roots | 石像鬼与石棺合并 |
-| 死王子宝座 | champions capital | 深根传送门与大卢恩 |
-| 无名永恒之城 | roots lakeRot | 棺材路线合并 |
-| 安瑟尔河井 | - | 升降井索引 |
-| 蕾娜魔法师塔 | delivered doll | 交刀与传送合并 |
+| 死王子宝座 | champions audience capital | 深根传送门与大卢恩 |
+| 无名永恒之城 | deepAccess necropolis lakeRot | 深根至主流 |
+| 安瑟尔河井 | ainselWell | 仅到下游 |
+| 蕾娜魔法师塔 | delivered ranniPortal doll | 交刀后使用塔顶传送门 |
 | 乌鲁王朝遗迹 | doll shadow | 地下段合并 |
-| 诺克史黛拉水潭 | lakeRot | 双入口共用 |
+| 诺克史黛拉水潭 | lakeRot waterfall | 大回廊石棺 |
 | 黑暗弃子 | astel moon | 登坛另需戒指 |
-| 纯血骑士勋章 | dynasty | 勋章与委托合并 |
-| 雪原西侧传送门 | secret blood-lord | 西侧传送门未独立拆分 |
+| 纯血骑士勋章 | rose dynasty favor medal | 入侵、染布与勋章 |
+| 雪原西侧传送门 | secret snowPortal mohgAccess | 雪原西侧传送门 |
 
 ## NPC 与跨任务影响
 
-对照 [Roundtable 本体 NPC 清单](https://roundtablehold.net/checklists/npc_questlines.html) 的 42 组人物，列出已关联行动和人工核对范围。共享任务可以引用同一行动。仅有关联提示、对话合并和商店条件的项目保留在 P4.2。未复制攻略正文。
+对照 [Roundtable 本体 NPC 清单](https://roundtablehold.net/checklists/npc_questlines.html) 的 42 组人物，列出已关联行动和人工核对范围。共享任务可以引用同一行动。动作覆盖与全部对白分支分别核对。未复制攻略正文。
+逐项核对 249 个关联进度（含自动事实）。对可执行行动从空白起点求解，按已有截止条件构造 169 条真实失效路线，检查截止后拒绝补排。其中 145 条撤回最后一步后可重新推导，其余须回到更早的分岔。逐步回放恢复动作并验证清单截止提示与排除项。另有 90 对条件能同时满足，已检查先后顺序。单项求解不代表同一周目可完成全部分支。
+
 
 | 人物 | 关联行动 ID | 触发、分歧与限制 |
 | --- | --- | --- |
 | 白金之子艾尔帕斯 | albus secret | 秘密符节右半与合符，拟态罐子定位靠提示 |
-| 贝纳尔 | vargram | 王城双人委托，天空城入侵触发细节待核 |
-| 黑卫兵 | boggart moatCurse | 迁至外壕与诅咒窗口，对话和购买手验 |
-| 铁匠修古 | roderika | 关联调灵对话，武器强化另由库存回放，未拆铁匠全部阶段 |
-| 布莱泽 | intel iji | 祭典线索与善后，监牢对话未拆 |
-| 尤拉 | ravenmount eleonora shabriri | 学院红符和第二教堂，非全程护送 |
-| 柏克 | boc beautiful rebirth | 赞美与重生互斥，道具持有手验 |
-| 柯林与金面具 | mask regression maskSnow runeOrder | 回归性原理、雪山和灰城，临时换装手验 |
-| 狩猎死亡的 D | dagger | 短剑交付，对话阶段合并 |
-| D 的弟弟 | twin dBrother | 交付孪生套装和回访，穿戴状态手验 |
-| 狄亚罗斯 | diallos jarBairn | 官邸与壶村，刷新次数手验 |
-| 食粪者 | gaol dung-eater runeCurse potionDung | 开门、外壕、五枚诅咒或药水 |
-| 艾德格 | irina morne edgar | 送信与复仇者，城堡回访合并 |
+| 贝纳尔 | merchantBernahl manorBernahl bernahlSword bernahlStock manorStock vargram bernahlReward bernahl | 破屋、官邸、王城双人委托及天空城入侵 |
+| 黑卫兵 | ryaNecklace meetBoggart boggart moatCurse killBoggart blackguardEnd | 先买虾可开启迁移，早杀与外壕冲突 |
+| 铁匠修古 | hold spiritTune roderika | 圆桌调灵对话，强化另走材料回放 |
+| 布莱泽 | blaiddHowl blaiddGaol blaiddStudy intel blaiddFree endBlaidd | 雾林、监牢、调查、获释与塔外决战 |
+| 尤拉 | killYura ravenmount yuraLast yuraRelic yuraSword yuraArt eleonora shabririEnd | 早杀与学院红符互斥，第二教堂与雪山分别判定 |
+| 柏克 | coastChiefs boc bocGold prattle beautiful rebirth | 取针、黄金针、唤声泥颅与重生选择 |
+| 柯林与金面具 | corhyn corhynRoad corhynDeath corhynRelics mask corhynCity maskAlone immutableShield law lawMiriel lawCorhyn smithRetort regression maskSnow runeOrder | 两位教师、雕像前临时智力与 FP、可选雪山回访及灰城 |
+| 狩猎死亡的 D | killD dShop dagger dArmor dGone dBell dStock | 初遇早杀、死根教学、短剑、孪生套装与铃珠转售 |
+| D 的弟弟 | dArmor twin dBrother dRevenge twinSword | 宝座回访或导水桥复仇，取回孪生套装与剑 |
+| 狄亚罗斯 | diallosLake diallosManor diallos diallosKill jarAttack jarFarewell diallosLoot | 早杀或官邸至壶村，委托或拉卡德、遇袭与刷新 |
+| 食粪者 | gaol gaolKill dung-eater runeCurse potionDung dungArmorNow dungPuppet gavel | 开门、外壕、五枚诅咒或药水、监牢早杀 |
+| 艾德格 | irina morneKeep morne edgar killEdgar edgarLoot | 送信与城堡战、破屋入侵或提前击杀的葡萄和武器 |
 | 恩夏 | ensha | 入侵与符节，圆桌传送合并 |
-| 菲雅 | cursemark fiaHug lichdragon runeDusk | 死眠梦境和修复卢恩，拥抱对话合并 |
-| 葛托克 | throne | 王座商店关联，存活及库存待确认 |
-| 基甸 | gideonReport gideon | 情报和灰城战，其他情报未逐个拆分 |
-| 大壶 | great-jar | 三红符合并 |
-| 古兰格 | gurranq | 交付里程碑，死根数量与敌对恢复手验 |
-| 海妲 | hyetta seal | 葡萄与三指，单个葡萄未拆全 |
-| 伊吉 | iji | 善后，商店库存手验 |
+| 菲雅 | dagger cursemark fiaMove fiaRefuse fiaEmbrace fiaKill fiaHug lichdragon runeDusk | 点火跳过短剑、拒绝后再谈、早杀、交咒痕与入梦 |
+| 葛托克 | darkRoom gostocGate gostocShop gostocAway gostocTrade killGostoc gostocBell throne gostocThrone gostocStock | 两段商店窗口，早死保留普通货物，王座古龙岩失效 |
+| 基甸 | discardPotion gideonDynasty gideonTree gideonBlood gideonReport gideon | 处理药水、王朝与圣树情报、黑剑截止及灰城战 |
+| 大壶 | siofraWell elevatorJar great-jar | 升降机、峡谷及三场红符，合并为一项挑战 |
+| 古兰格 | rootGift1 rootGift2 rootGift3 rootGift4 quellBeast rootGift5 rootGift6 rootGift7 rootGift8 gurranq | 九个不同来源、累计交付、第四份后平息敌意 |
+| 海妲 | grapesCastle grapesRuins edgar hyettaLake hyettaRuins hyettaBridge vyke hyetta seal | 三枚普通葡萄、指痕葡萄、三指与印记 |
+| 伊吉 | ijiShop iji | 布莱泽或加入菈妮后解锁商店、任务善后 |
 | 伊蕾娜 | irina | 送信起点 |
 | 亚历山大 | alexEarly alexDunes alexLava alexDuel | 早取与决斗互斥，非必需相遇未拆 |
-| 小壶 | jarBairn | 遗物与壶村，刷新对话合并 |
-| 肯尼斯 | kenneth throne | 要塞与王座 |
-| 勒缇娜 | latenna apostate | 加入与离教废屋，保守安排在索尔城前 |
-| 梅琳娜 | rold forge frenzy cure | 点火时序，离开不可逆，圆桌邀请为文字 |
-| 米莉森与格威 | millicent prosthesis windmill earlyProsthesis aid-millicent duel-millicent needle | 义手、协助和挑战分支，格威商店手验 |
-| 米利耶 | miriel | 结缘教堂，赎罪与卷轴未逐一建模 |
-| 涅斐丽 | nepheli potionNepheli throne | 风暴鹰与药水分支 |
-| 帕奇 | patchesMercy tragoth | 饶恕和大角委托，后续商店未拆 |
-| 毕迪 | pidia | 回访，傀儡掉落条件手验 |
-| 菈妮 | joined delivered sword endStars | 祭典暂停、交刀与结局 |
-| 罗德莉卡 | roderika | 调灵里程碑，骨灰强化另待建模 |
-| 罗杰尔 | rogier | 调查环节压缩，死亡阶段未全拆 |
-| 菈雅 | ryaNecklace ryaAmnion ryaLeave ryaForget | 项链、羊膜与离开或遗忘，提前击杀未拆 |
-| 瑟濂与杰廉 | sellenSoul aid-sellen aid-jerren | 移植与大书库分支，起源魔法走访合并 |
-| 塞尔维斯 | scheme charm potionNepheli potionDung | 药水分配与交刀截止，傀儡库存手验 |
-| 夏玻利利 | shabriri | 雪山相遇，不作为三指硬门槛 |
-| 塔妮丝 | istvan rileigh juno tanithVisit | 三次委托和回访 |
-| 托普斯 | thops | 第二把钥匙和回访合并 |
-| 梵雷 | rose dynasty | 首枚大卢恩与离线委托，联网入侵未拆 |
+| 小壶 | jarTalk jarKill jarAttack jarFarewell jarBairn | 交遗物可独立进行，若狄亚罗斯迁入则先完成盗猎事件 |
+| 肯尼斯 | kennethFort kenneth throne | 要塞回报可独立完成，涅斐丽继位不强制肯尼斯在场 |
+| 勒缇娜 | lakeHound albus latenna solHalf secret apostate | 洞窟、右半、左半截止、离教废屋 |
+| 梅琳娜 | hold audience rold forge frenzy cure | 邀请、圆桌、恩雅与点火时序 |
+| 米莉森与格威 | oneil repairNeedle millicent gowryShop prosthesis pestThreads windmill earlyProsthesis aid-millicent duel-millicent gowryEnd needle | 修针、商店、义手、协助与挑战、格威遗物 |
+| 米利耶 | teachMiriel academyScrollMiriel lawMiriel miriel ranniAbsolve sellenAbsolve | 授课与赎罪分开。三卷轴、八祷告书分别选择教师 |
+| 涅斐丽 | killNepheli spearGift nepheliVillage hawk nepheli potionNepheli throne | 早杀、白金村、风暴鹰、药水和王座 |
+| 帕奇 | patchesChest patchesKill patchesMercy patchesShop patchesBell patchesStock tragoth patchesReturn deadPatches | 饶恕与击杀互斥、商店、委托、回访 |
+| 毕迪 | pidiaShop tutorsGone pidia pidiaNepheli pidiaDolores pidiaBell pidiaStock | 交刀或下药后回收铃珠，按涅斐丽是否服药区分傀儡 |
+| 菈妮 | joined amberBetrayal ranniAbsolve delivered sword endStars | 祭典暂停、下药暂停与赎罪、交刀与结局 |
+| 罗德莉卡 | hold spiritTune roderika | 圆桌修古对话，骨灰强化不在装备库 |
+| 罗杰尔 | rogierStorm rogierRapier black-assassin rogier rogierDeath | 城内教学、圆桌赠剑、烙印、沉睡后遗物 |
+| 菈雅 | ryaNecklace ryaRide ryaAmnion ryaLeave ryaForget ryaKill ryaReward | 邀请传送、羊膜、离开、遗忘及击杀结局 |
+| 瑟濂与杰廉 | pumpkin sellenHostile sellenAbsolve sellenStudy azur sealbreaker lusat sellenSoul castleReset jerrenRuins aid-sellen aid-jerren sellenFinal | 拜师、起源法术、解封、移植、杰廉和大书库分支 |
+| 塞尔维斯 | blaidPotion discardPotion potionNepheli potionDung selShop potionCellar puppets scheme charm amberBetrayal tutorsGone selRuins selBell selStock dungPuppet | 三种处置互斥、傀儡、交刀或下药截止与遗物 |
+| 夏玻利利 | shabriri shabririEnd | 雪山相遇，不作为三指硬门槛 |
+| 塔妮丝 | guestKey istvan rileigh juno tanithVisit tanithStrike tanithKnight | 三次委托、回访和骑士 |
+| 托普斯 | thopsMeet academyRoof secondKey thops thopsReturn convertedTower | 第二把钥匙、交付、回访和边境塔 |
+| 梵雷 | audience rose dynasty favor maidenInhibit maidenChapel medal varre | 恩雅、离线入侵、两处染布、勋章及红符，联网不计入 |
 
-## 未签全量验收的项目
+## 本轮交叉检查与资料边界
 
-- P1 与 P3.6 对照 [地区战斗索引](https://roundtablehold.net/checklists/bosses.html) 仍有遗漏，例如宁姆格福的大树守卫。索引有同名多地点、合战和野外遭遇，未逐个确认对应关系。现有 [资源清单](../p3/coverage.md) 也不含全部地图散落材料。
-- P3.3b、P3.3c 逐件试排与重载见 [装备测试](../../tests/equipment.test.mjs)。任务道具、商店解锁、特殊效果和随机结果仍需核对。DLC 未计入。
-- P3.5 有 [170 个网络对照值](../p3/network.md)，三处矿点分歧按保守值。实机记录 0 条。
-- P4.1 和 P4.2 仍须按补丁核对跳步、死亡、敌对、赎罪和隐藏分支。圆桌面见恩雅是取得与进城步骤的操作提示，未独立检查。换装施法、钥匙消耗和个别 NPC 存活也不在自动判断范围。
+- 世界与战斗对照 242 行参考战斗、53 处[地牢](world-review.md)和[固定采集点](../p3/coverage.md)。地下城不按每条走廊拆节点，散落材料未取得穷尽目录。
+- 装备逐件试排与重载见[装备测试](../../tests/equipment.test.mjs)。[当地来源](local-review.md)区分刷取、开局自报与独立门槛。
+- 学院、封印和盖尔坑道按可定位的固定采集段分别规划 9、4、7 块，保留[整矿数量分歧](../p3/network.md)。
+- 人物的跳步、死亡、商店、敌对和赎罪见[分支核对](npc-review.md)。[路线资源](route-supplies.md)包括钥匙、龙飨、复制和施法检查。无需读取游戏存档。具体适用范围见[桌面评审](readiness.md)。

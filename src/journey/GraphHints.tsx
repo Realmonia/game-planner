@@ -1,5 +1,6 @@
+import { melinaLeft } from '../games/elden-ring/itinerary'
 import { rules, type Key, engine } from '../games/elden-ring/progress'
-import { runeSources, capitalRunes, requiredRunes } from '../games/elden-ring/greatRunes'
+import { runeGate, runeSources, capitalRunes, requiredRunes } from '../games/elden-ring/greatRunes'
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
 import { ArrowRight, Ban, Check, CircleHelp, Layers, Minus, Plus, X } from 'lucide-react'
 import { by, type Journey, type Node } from './model'
@@ -20,11 +21,11 @@ export function GraphRelations({
   node: Node
   choose: (id: string) => void
 }) {
-  const edges = node.id === 'capital' ? [] : cross.filter((e) => e.from === node.id || e.to === node.id)
+  const edges = node.id === runeGate ? [] : cross.filter((e) => e.from === node.id || e.to === node.id)
   const battle = j.battles.find((b) => (b.source?.id ?? b.id) === node.id)
   const sources = battle ? j.battles.filter((b) => b.source && b.host === battle.host) : []
   const isSource = runeSources.some((id) => id === node.id)
-  const city = node.id === 'capital'
+  const city = node.id === runeGate
   const runes = capitalRunes(j.items)
   const timing = { before: '进城前', late: '进城后 · 不计入', absent: '未排入', pending: '未安排进城' }
   const key = node.id as Key
@@ -39,7 +40,11 @@ export function GraphRelations({
     if (prerequisites.length) groups.push([rule.oneOf ? '任选一条' : '行动前置', prerequisites])
     if (rule.via) groups.push(['任选一个入口', rule.via])
     if (count) groups.push(['任选 ' + count.min + ' 项 · 已排 ' + count.have.length + ' 项', count.of])
-    if (rule.pause && state[rule.pause.from] === true && !state[rule.pause.until])
+    if (
+      rule.pause &&
+      engine.value(state, rule.pause.from) === true &&
+      engine.value(state, rule.pause.until) !== true
+    )
       groups.push(['暂停中 · 需先完成', [rule.pause.until]])
     if (rule.before?.length) groups.push(['须先于这些行动', rule.before])
   }
@@ -59,7 +64,7 @@ export function GraphRelations({
             <small>{flame}</small>
           </strong>
           <small>
-            {j.seq.includes('frenzy') && j.seq.indexOf('frenzy') < j.seq.indexOf('forge')
+            {melinaLeft(j.seq)
               ? '继承癫火后梅琳娜离开，解除也不会回归。'
               : '按点火时的状态判断梅琳娜去向。'}
           </small>
@@ -90,6 +95,14 @@ export function GraphRelations({
       )}
       {city && (
         <div className="runeGate">
+          {prerequisites.map((id) => (
+            <button key={id} onClick={() => choose(id)} data-jump={id}>
+              前置 · {by[id].short}
+              <small>
+                {state[id] ? '已排入' : '查看'} <ArrowRight />
+              </small>
+            </button>
+          ))}
           <strong>进城入口 · 任选一条</strong>
           {rules.capital.via!.map((key) => (
             <button key={key} className="guardGate" onClick={() => choose(key)} data-jump={key}>
@@ -124,8 +137,8 @@ export function GraphRelations({
           <small>只计算进城前取得的大卢恩。右键移出或排除某场，按剩余来源重新推导。</small>
         </div>
       )}
-      {isSource && !edges.some((e) => e.to === 'capital') && (
-        <button className="runeLink" onClick={() => choose('capital')}>
+      {isSource && !edges.some((e) => e.to === runeGate) && (
+        <button className="runeLink" onClick={() => choose(runeGate)}>
           大卢恩 · {timing[runes.status(node.id)]}
           <ArrowRight />
           王城
@@ -143,7 +156,7 @@ export function GraphRelations({
               <span className={id === other ? 'destination' : ''}>
                 <small>
                   {planeNames[planeOf(by[id])]}
-                  {to === 'capital' && id === from && runeSources.some((k) => k === id)
+                  {to === runeGate && id === from && runeSources.some((k) => k === id)
                     ? ' · 大卢恩'
                     : ''}
                 </small>
@@ -343,6 +356,10 @@ export function GraphKey({
             </button>
           </div>
           <dl>
+            <dt>关键节点</dt>
+            <dd>
+              保留当前路线、目标、装备来源和直接前置。搜索可临时显示隐藏节点。「全部节点」展开全图，「局部」查看附近的所有分支。切换视图不改路线。
+            </dd>
             <dt>单击</dt>
             <dd>查看节点详情，保留原路线。</dd>
             <dt>双击</dt>

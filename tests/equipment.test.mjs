@@ -106,7 +106,7 @@ test('each source can drive a battle check, including alternate routes and condi
       sources++
     }
   }
-  assert.equal(sources, 1353)
+  assert.equal(sources, 1359)
 })
 
 test('a deadline brings in Moonveil before the wolf and never credits the boss itself', () => {
@@ -256,7 +256,7 @@ test('the weapon for Malenia must be collected before her, not merely before the
     assert.equal(offerAt(j, 'giant').length, 0)
     assert.ok(fix.next, fix.reason)
     assert.match(fix.detail, /安歇教堂/)
-    assert.match(fix.timing, /第 12 步.*洛德符节/)
+    assert.match(fix.timing, /第 14 步.*洛德符节/)
     assert.match(fix.timing, late ? /排在.*之后/ : /未安排/)
     const fixed = project(restore(JSON.parse(JSON.stringify(prepared(p, fix.next)))))
     assert.deepEqual(fixed.seq, j.seq)

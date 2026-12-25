@@ -1,0 +1,19 @@
+{
+  "format": 1,
+  "game": "elden-ring",
+  "pack": "base-5",
+  "patch": "1.17.2/1.17.3",
+  "id": "example-glaive-route-prefix",
+  "name": "先碎星后满月 · 仅进度至火焰巨人，不含配装与技巧",
+  "start": "empty",
+  "goals": ["sword", "giant"],
+  "excluded": [],
+  "avoid": false,
+  "blade": false,
+  "route": [
+    "right", "left", "academyKey", "lift", "grace", "radahn", "loretta",
+    "joined", "nokron", "mimic", "knife", "delivered", "ranniPortal", "doll", "shadow",
+    "lakeRot", "wolf", "queen", "ring", "waterfall", "astel", "moon", "sword",
+    "sentinel", "hold", "audience", "capital", "shade", "morgott", "rold", "giant"
+  ]
+}

@@ -1,14 +1,24 @@
-import { type Outfit, type Item, armId, choices, itemsById } from '../games/elden-ring/equipment.ts'
+import type { Build } from '../games/elden-ring/build.ts'
+import { materialTrack, upgradeRack, bonusGoal } from '../storage/legacyArms.ts'
+import {
+  armItem,
+  isSomber,
+  recipeCode,
+  presetItems,
+  type Outfit,
+  type Item,
+  armId,
+  choices,
+  itemsById,
+} from '../games/elden-ring/equipment.ts'
 import type { StoredDraft } from '../storage/plans.ts'
 import type { Profile } from './readiness.ts'
 import type { Settings } from './supplyReplay.ts'
 import { newPrep } from '../games/elden-ring/preparation.ts'
-import { defaultCampaign } from '../games/elden-ring/campaign.ts'
-import { checkpoints, kit, isBattle, steps, byId, type Sheet, type View, type Key } from './model.ts'
-import { weapons, type Campaign } from '../games/elden-ring/campaign.ts'
-import { engine } from '../games/elden-ring/progress.ts'
-import { type Build } from '../games/elden-ring/build.ts'
-import { glaiveRequires, type Prep } from '../games/elden-ring/preparation.ts'
+import { isBattle, steps, byId, type Sheet, type View, type Key } from './model.ts'
+import { type Campaign } from '../games/elden-ring/campaign.ts'
+import { engine, nightGate } from '../games/elden-ring/progress.ts'
+import { type Prep } from '../games/elden-ring/preparation.ts'
 
 export type Arm = {
   id: string
@@ -23,10 +33,12 @@ export type Arm = {
   at?: string
   fixed?: boolean
 }
-export const catalog: Arm[] = [
-  { id: 'glaive', name: '黑夜骑兵剑刃戟', recipe: 'glaive' },
-  ...(['veil', 'sword', 'uchi'] as const).map((id) => ({ id, name: weapons[id].name, recipe: id })),
-]
+export const catalog: Arm[] = [...presetItems].map(([id, t]) => ({
+  id,
+  name: t.name,
+  recipe: id as Arm['recipe'],
+}))
+export const presetGate = (id: string) => presetItems.get(id)?.paths[0].gate
 // One identity for goal equipment, battle selections and legacy weapon presets.
 export function itemArm(t: Item): Arm {
   const id = armId(t.id)
@@ -37,27 +49,28 @@ export function itemArm(t: Item): Arm {
       custom: true,
       name: t.name,
       minimum: t.mat ? t.req : undefined,
-      recipe: t.mat === 10 ? 'veil' : 'uchi',
+      recipe: recipeCode(t.mat),
       ...(t.group === '法杖' || t.group === '圣印记'
         ? { catalyst: t.group, fixed: t.mat === 0, at: '' }
         : {}),
     }
   )
 }
+export function outfitIncludes(outfit: Outfit | undefined, id: string) {
+  return !!outfit && (Object.values(outfit.parts).includes(id) || !!outfit.obtain?.includes(id))
+}
 export function armPickups(list: Arm[], outfit?: Outfit) {
-  const equipped = new Set(Object.values(outfit?.parts ?? {}))
   return list.flatMap((w) => {
     if (!w.pickup) return []
     const item = itemsById.get(w.pickup.split('/')[0])
-    if (!item || equipped.has(item.id)) return []
+    if (!item || outfitIncludes(outfit, item.id)) return []
     const source = choices(item).find((c) => c.id === w.pickup)
     return source ? [{ item, source, confirmed: !!w.confirmed, weaponId: w.id }] : []
   })
 }
-export const somber = (w: Arm) => w.recipe === 'sword' || w.recipe === 'veil'
+export const somber = (w: Arm) => isSomber(armItem(w.id) ? w.id : w.recipe)
 export const limit = (w: Arm) => (somber(w) ? 10 : 25)
-export const requires = (w: Arm) =>
-  w.custom ? (w.minimum ?? []) : w.recipe === 'glaive' ? glaiveRequires : weapons[w.recipe].requires
+export const requires = (w: Arm) => armItem(w.id)?.req ?? w.minimum ?? []
 export const usesBothHands = (w: Arm, p: Prep) => (w.id === p.weapon ? p.twoHand : !!w.twoHand)
 export const gripNeeds = (w: Arm, both: boolean) =>
   requires(w).map((n, i) => (both && i === 0 ? Math.ceil((n * 2) / 3) : n))
@@ -82,6 +95,7 @@ export type Rack = {
   charm?: Key
 }
 export type Session = Sheet & {
+  regression?: import('../games/elden-ring/npcCasting.ts').RegressionSetup
   outfit?: Outfit
   autoGear?: Record<string, Key>
   rack?: Rack
@@ -99,13 +113,7 @@ export function configure(d: Session, patch: Partial<Rack>): Session {
   r.cash = 0
   r.flask = { ...r.flask, income: false, farm: 0 }
   const current = patch.preference ?? d.prep ?? r.preference
-  const hasGlaive = Object.values(r.goals).some((row) => row.glaive != null)
-  const weapon = hasGlaive
-    ? 'glaive'
-    : Object.values(rack(d).goals).some((row) => row.glaive != null) &&
-        Object.values(r.goals).some((row) => row.veil != null)
-      ? 'veil'
-      : current.weapon
+  const weapon = materialTrack(rack(d), r, current)
   if (weapon !== current.weapon) {
     r.list = r.list.map((w) => (w.id === current.weapon ? { ...w, twoHand: current.twoHand } : w))
   }
@@ -116,17 +124,18 @@ export function configure(d: Session, patch: Partial<Rack>): Session {
   )
   const pref: Prep = {
     ...current,
+    night: d.excluded?.includes(nightGate) ? false : current.night,
     weapon,
     twoHand:
       weapon === current.weapon ? current.twoHand : !!r.list.find((w) => w.id === weapon)?.twoHand,
-    affinity: weapon === 'veil' ? 'none' : current.affinity,
+    affinity: isSomber(weapon) ? 'none' : current.affinity,
     path:
-      weapon === 'veil' && current.path === 'thrift'
+      isSomber(weapon) && current.path === 'thrift'
         ? 'gather'
-        : weapon === 'glaive' && current.path === 'road'
+        : !isSomber(weapon) && current.path === 'road'
           ? 'gather'
           : current.path,
-    stock: weapon === 'veil' ? r.stock : r.normal,
+    stock: isSomber(weapon) ? r.stock : r.normal,
     runes: 0,
     keep: 0,
     extra: 0,
@@ -151,6 +160,7 @@ export function forStorage(d: Session, stars: Key[]): StoredDraft {
     avoid,
     blade,
     workspace: {
+      regression: d.regression,
       outfit: d.outfit,
       autoGear: d.autoGear,
       ending: d.ending,
@@ -187,13 +197,14 @@ function importLoadout(d: Session) {
     { list, next },
   )
 }
-export function setup(input: Sheet & StoredDraft, example = ''): Session {
+export function setup(input: Sheet & StoredDraft): Session {
   const { workspace, ...d } = input
   if (workspace) {
     const { rack: r, hero, support } = workspace
     const preference = { ...newPrep(r.preference.weapon), ...r.preference }
     return importLoadout({
       ...d,
+      regression: workspace.regression,
       outfit: workspace.outfit,
       autoGear: workspace.autoGear,
       ending: workspace.ending,
@@ -202,47 +213,7 @@ export function setup(input: Sheet & StoredDraft, example = ''): Session {
       rack: { ...r, preference },
     })
   }
-  const b = d.build,
-    preset = b?.campaign,
-    multi = example === 'arsenal'
-  const p = d.prep ?? checkpoints
-  const side = preset?.side ?? 'none'
-  const names = multi
-    ? ['veil', 'sword', 'glaive']
-    : !b
-      ? [p.weapon]
-      : side === 'none'
-        ? ['sword']
-        : preset?.reserve
-          ? ['sword', side]
-          : [side, 'sword']
-  const goals: Rack['goals'] = {}
-  for (const c of d.prep?.checks ?? []) goals[c.boss] = { [p.weapon]: c.target }
-  const checkpoint = preset?.boss ?? [...d.route].reverse().find((k) => steps[k].boss) ?? 'beast'
-  if (b)
-    goals[checkpoint] = {
-      sword: b.target,
-      ...(side === 'none' ? {} : { [side]: multi ? 5 : preset!.sideTarget }),
-      ...(multi ? { glaive: 16 } : {}),
-    }
-  if (example === 'magic') goals.wolf = { veil: 3 }
-  const r: Rack = {
-    list: names.map((id) => catalog.find((x) => x.id === id)!),
-    goals,
-    stock: [...(p.weapon === 'veil' ? p.stock : (b ?? kit).stock)],
-    normal: [...(preset?.regular ?? (p.weapon === 'veil' ? Array(9).fill(0) : p.stock))],
-    sources: [...(b ?? kit).sources],
-    cash: 0,
-    flask: preset ?? { ...defaultCampaign(), income: false },
-    pins: {},
-    next: 1,
-    preference: {
-      ...p,
-      level: preset ? 55 : p.level,
-      stats: preset?.stats ?? (b ? [16, 11, 38] : p.stats),
-    },
-    ...(preset?.charm ? { charm: checkpoint } : {}),
-  }
+  const r = upgradeRack(d, catalog)
   return importLoadout({ ...d, rack: r })
 }
 export function assign(d: Sheet, id: string, weapon: string, n: number | undefined): Session {
@@ -342,7 +313,6 @@ export function allowedAt(v: View, id: string, k: Key): boolean {
     !Object.entries(pins).some(
       ([other, host]) => byId.get(other)?.beforeBoss === id && v.d.route.indexOf(host) > i,
     ) &&
-    !(id === 'iron' && v.history[i].morgott === true) &&
     canEnter &&
     (!site.threshold || engine.count(v.history[i], site.threshold)?.met === true) &&
     (!site.night || pref.night) &&
@@ -367,9 +337,12 @@ export function place(d: Sheet, id: string, host?: Key) {
 export function needs(d: Sheet) {
   const goals: Key[] = []
   for (const [fight, req] of Object.entries(rack(d).goals)) {
-    if (req.sword != null && rack(d).charm === fight) goals.push('charm')
-    if (req.veil != null) goals.push('veil')
-    if (req.sword != null) goals.push('sword')
+    const bonus = bonusGoal(rack(d), fight)
+    if (bonus) goals.push(bonus)
+    for (const id of Object.keys(req)) {
+      const gate = presetGate(id)
+      if (gate) goals.push(gate)
+    }
     if (Object.hasOwn(steps, fight)) goals.push(fight as Key)
   }
   return [...new Set(goals)]

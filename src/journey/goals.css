@@ -75,6 +75,7 @@
   white-space: nowrap;
 }
 .targetRows {
+  max-height: 340px;
   display: grid;
   gap: 7px;
 }
@@ -127,20 +128,6 @@
   width: 14px;
   color: var(--mint);
 }
-.goalPriorities {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
-}
-.goalPriorities button {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  border: 1px solid #40564e;
-  font-size: 13px;
-  padding: 10px 0;
-}
-.goalPriorities [aria-pressed='true'],
 .goalCategories [aria-pressed='true'] {
   background: #374035;
   border-color: #a88a55;
@@ -176,7 +163,7 @@
   color: var(--gold);
 }
 .goalPicker {
-  width: min(540px, 95vw);
+  width: min(610px, 95vw);
   padding: 20px;
 }
 .goalPicker[open] {
@@ -277,8 +264,7 @@
     font-size: 12px;
     padding: 5px 2px;
   }
-  .goals .openLibrary,
-  .goalPriorities button {
+  .goals .openLibrary {
     font-size: 12px;
   }
   .routeNumbers {
@@ -595,4 +581,32 @@
   .kitGrid .kitTile {
     padding: 6px 8px;
   }
+}
+
+.pickerFilters {
+  display: grid;
+  gap: 10px;
+}
+.goalCategories.types button {
+  font-size: 12px;
+  padding: 4px 9px;
+  border-radius: 5px;
+}
+.pickList button.moreResults {
+  display: block;
+  text-align: center;
+  color: var(--gold);
+}
+
+.pickList.scroll {
+  max-height: 100%;
+  min-height: 0;
+}
+.routeChoices summary {
+  cursor: pointer;
+  color: var(--mint);
+}
+.goalSummary .routeChoices p {
+  font-size: 13px;
+  margin: 5px 0;
 }

@@ -1,0 +1,22 @@
+{
+  "format": 1,
+  "game": "elden-ring",
+  "pack": "base-5",
+  "patch": "1.17.2/1.17.3",
+  "id": "example-altus-ranni-finale",
+  "name": "亚坛 · 菈妮 · 修复法环",
+  "start": "empty",
+  "goals": ["charm", "sword", "bolt", "mend"],
+  "excluded": ["killed"],
+  "avoid": false,
+  "blade": false,
+  "route": [
+    "left", "right", "lift",
+    "loretta", "joined", "hold", "blaidPotion", "discardPotion", "selShop", "potionCellar", "puppets", "scheme", "amber", "charm",
+    "academyKey", "wolf", "queen",
+    "grace", "radahn", "nokron", "mimic", "knife", "delivered",
+    "ranniPortal", "doll", "shadow", "ring", "lakeRot", "waterfall", "astel", "moon", "sword",
+    "sentinel", "audience", "capital", "shade", "bolt", "morgott", "rold",
+    "giant", "forge", "duo", "maliketh", "gideon", "loux", "beast", "mend"
+  ]
+}

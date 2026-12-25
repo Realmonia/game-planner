@@ -1,3 +1,7 @@
+import {oldPrep as newPrep} from './fixtures/oldPrep.mjs'
+import { loadFixture } from './fixtures/compat.mjs'
+import { approach } from '../src/planning/approach.ts'
+import { supplyOffers } from '../src/planning/supplyHelp.ts'
 import { stops } from '../src/games/elden-ring/campaign.ts'
 import { veins, byId, yieldCount } from '../src/games/elden-ring/sources.ts'
 import { fieldBattles } from '../src/games/elden-ring/field.ts'
@@ -7,7 +11,6 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { makePlan, readPlan, loadPlan } from '../src/storage/plans.ts'
 import { snapshot, freshStart } from '../src/games/elden-ring/progress.ts'
-import { newPrep } from '../src/games/elden-ring/preparation.ts'
 import {
   place,
   setup,
@@ -20,7 +23,8 @@ import {
 } from '../src/planning/arsenal.ts'
 import { record, results } from '../src/planning/readiness.ts'
 import { book } from '../src/planning/ledger.ts'
-import { initial, inspectPlan } from '../src/planning/plan.ts'
+import { initial } from './fixtures/compat.mjs'
+import { inspectPlan } from '../src/planning/plan.ts'
 import { stoneOptions } from '../src/planning/stoneHelp.ts'
 import { validWorkspace } from '../src/storage/workspace.ts'
 
@@ -155,7 +159,7 @@ function offers(d, id, weapon) {
   return stoneOptions(v, a, weapon, a.sheet.frame.weapons[weapon].gap)
 }
 test('one extra somber [5] resolves competition without stealing a weapon or duplicating pickup', () => {
-  const d = setup(initial('gear'), 'arsenal')
+  const d = loadFixture(initial('gear'), 'arsenal')
   const options = offers(d, 'morgott', 'sword')
   assert.ok(!options.find((x) => x.site.id === 'nokron-bridge').next)
   const next = reload(options.find((x) => x.site.id === 'altus-somber-five').next)
@@ -238,10 +242,20 @@ test('a planned quest pickup needs the encounter first and never applies to its 
   assert.equal(row(d, 'loretta').sheet.values[2], 13)
   const fixed = reload(record(d, { obtained: { prosthesis: '>site/oneil' } }))
   assert.equal(row(fixed, 'site/oneil').sheet.values[2], 13)
-  assert.equal(row(fixed, 'loretta').sheet.values[2], 18)
+  assert.equal(row(fixed, 'loretta').sheet.values[2], 13)
+  // Killing O'Neil is insufficient until Gowry repairs the needle and Millicent receives it.
+  const before = inspectPlan(fixed)
+  const offer = supplyOffers(
+    before,
+    results(before).find((b) => b.id === 'loretta'),
+  ).find((o) => o.charm === 'prosthesis')
+  assert.ok(offer?.next, offer?.reason)
+  const completed = reload(offer.next)
+  assert.ok(completed.route.includes('repairNeedle') && completed.route.includes('millicent'))
+  assert.equal(row(completed, 'loretta').sheet.values[2], 18)
   assert.equal(row(place(fixed, 'oneil', 'wolf'), 'loretta').sheet.values[2], 13)
   assert.equal(
-    row(fixed, 'loretta').sheet.frame.events.filter((e) => e.source === 'charm/prosthesis').length,
+    row(completed, 'loretta').sheet.frame.events.filter((e) => e.source === 'charm/prosthesis').length,
     1,
   )
 })
@@ -274,7 +288,14 @@ test('optional battles keep their route gates, transit chain and invalid order d
 
 test('each field encounter can enter the shared route, save and replay in order', () => {
   const sample = initial('many')
-  const start = setup({ ...sample, route: [...sample.route, 'maliketh'] })
+  const start = setup({
+    ...sample,
+    route: [
+      'fringeEntry',
+      ...sample.route.flatMap(key => key === 'cliff' ? [key, 'oldAltusSeal', 'shadowDuelist'] : [key]),
+      'maliketh',
+    ],
+  })
   const d = configure(start, {
     goals: {},
     preference: { ...rack(start).preference, night: true, excluded: [] },
@@ -297,8 +318,8 @@ test('each field encounter can enter the shared route, save and replay in order'
   }
 })
 
-test('six partial mines share their parent claim with auto-gather and survive a round trip', () => {
-  assert.equal(Object.keys(veins).length, 6)
+test('ten partial deposits share their parent claim with auto-gather and survive a round trip', () => {
+  assert.equal(Object.keys(veins).length, 10)
   for (const [id, keys] of Object.entries(veins)) {
     const s = byId.get(id)
     assert.equal(yieldCount(s, [id]), 0)
@@ -353,8 +374,15 @@ test('Haligtree stone is scheduled after both gatekeepers and never credited to 
     'tree-knight',
     'giant',
   )
-  const v = inspectPlan(reload(path))
-  assert.ok(!book(v).frames.get('site/tree-knight').collected.has('halig-ancient'))
+  const short = inspectPlan(reload(path))
+  assert.ok(!book(short).frames.get('site/tree-knight').collected.has('halig-ancient'))
+  assert.ok(!book(short).frames.get('giant').collected.has('halig-ancient'))
+  const ready = approach(configure(d, { goals: {}, gather: { 'halig-ancient': 'giant' } }), 'giant', [
+    'tree-knight',
+  ])
+  assert.ok(ready?.path.includes('ordina'))
+  const v = inspectPlan(reload(ready.next))
+  assert.ok(!book(v).frames.get('tree-knight').collected.has('halig-ancient'))
   assert.ok(book(v).frames.get('giant').collected.has('halig-ancient'))
   const lost = inspectPlan(place(path, 'niall'))
   assert.ok(!book(lost).seen.has('halig-ancient'))

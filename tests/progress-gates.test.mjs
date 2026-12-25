@@ -37,7 +37,10 @@ test('threshold counts unique witnesses, unknown, lost, avoid and replay', () =>
   assert.throws(() => createEngine({ a: {}, b: { count: { of: ['a', 'a'], min: 2 } } }))
 })
 test('all ten pre-capital pairs work independently, no later or duplicate rune opens the gate', () => {
-  assert.deepEqual(new Set(by.capital.parents), new Set([...rules.capital.via, ...runeSources]))
+  assert.deepEqual(
+    new Set(by.capital.parents),
+    new Set(['audience', ...rules.capital.via, ...runeSources]),
+  )
   for (let i = 0; i < runeSources.length; i++) {
     const a = runeSources[i]
     const blocked = new Set(runeSources.filter((k) => k !== a))
@@ -169,7 +172,12 @@ test('capital truth table and route replay cover every snapshot and ban combinat
     ok = 0
   for (let mask = 0; mask < 3 ** 7; mask++) {
     const facts = conditions.map((k, i) => [false, true, null][Math.floor(mask / 3 ** i) % 3])
-    const state = { ...freshStart, ...Object.fromEntries(conditions.map((k, i) => [k, facts[i]])) }
+    const state = {
+      ...freshStart,
+      hold: true,
+      audience: true,
+      ...Object.fromEntries(conditions.map((k, i) => [k, facts[i]])),
+    }
     const evaluate = (fallback) =>
       facts.slice(0, 5).filter((f) => f ?? fallback).length >= 2 &&
       facts.slice(5).some((f) => f ?? fallback)
