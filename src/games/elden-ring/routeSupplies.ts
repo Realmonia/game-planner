@@ -59,6 +59,14 @@ const stock: Record<string, Stock[]> = {
 }
 export const imbuedSources = stock.魔石剑钥匙.flatMap(([, , gate]) => (gate ? [gate] : []))
 export const imbuedDoor = (k: Key) => lockCost(k)?.type === '魔石剑钥匙'
+// 无法确定每把钥匙来自哪个宝箱。先为已开的门和随身钥匙各预留一个来源，
+// 只把其余可达宝箱列为待核对的建议，避免为同一把钥匙绕路两次。
+export function imbuedSupply(done: ReadonlySet<string>, held: number) {
+  const open = stock.魔石剑钥匙.filter(([, , gate]) => !gate || done.has(gate))
+  const spent = [...done].filter((id) => imbuedDoor(id as Key)).length
+  const reserved = open.slice(0, held + spent)
+  return { count: held + open.length - reserved.length, reserved }
+}
 // Two bell-less sites take ordinary remembrances only. Reserve the bell
 // sites for shardbearers whenever possible.
 const mausoleums: { place: string; bell: boolean; gate?: Key }[] = [
@@ -92,13 +100,16 @@ export function heartsFrom(seq: Key[]) {
 }
 // Calculate the earliest paid pickup for each prayer in route order.
 // An earlier altar unlock never pays for a prayer with a later dragon.
-export function heartDates(seq: Key[], claims: Claim[], by?: Key) {
+type StartingSupplies = { done: ReadonlySet<string>; available: Record<string, number> }
+export function heartDates(seq: Key[], claims: Claim[], by?: Key, initial?: StartingSupplies) {
   const deadline = by ? seq.indexOf(by) : -1
   const wants = claims
     .flatMap(({ start, source: s, slot }) => {
       if (start || s?.spend !== 'heart' || !s.gate) return []
       const gate = seq.indexOf(s.gate)
-      return gate < 0 ? [] : [{ id: s.id, gate, amount: s.amount, deadline: slot ? deadline : -1 }]
+      return gate < 0 && !initial?.done.has(s.gate)
+        ? []
+        : [{ id: s.id, gate, amount: s.amount, deadline: slot ? deadline : -1 }]
     })
     .sort((a, b) => Number(b.deadline >= 0) - Number(a.deadline >= 0) || a.gate - b.gate)
   let used = 0
@@ -106,16 +117,20 @@ export function heartDates(seq: Key[], claims: Claim[], by?: Key) {
   for (const w of wants) {
     if (!w.amount) continue
     used += w.amount
-    let income = 0
+    let income = initial?.available.龙心脏 ?? 0
+    if (income >= used) {
+      dates.set(w.id, w.gate + 1)
+      continue
+    }
     const paid = seq.findIndex((k) => (income += dragonIncome.get(k) ?? 0) >= used)
     dates.set(w.id, paid < 0 ? -1 : Math.max(w.gate, paid) + 1)
   }
   return dates
 }
-export function planSupplies(claims: Claim[], visits: readonly string[]) {
+export function planSupplies(claims: Claim[], visits: readonly string[], initial?: StartingSupplies) {
   const advice = new Map<string, string>(),
     problems = new Map<string, string>()
-  const seen = new Set<string>(),
+  const seen = new Set<string>(initial?.done),
     paid = new Set<string>(),
     used = new Map<string, number>()
   const paths = new Map<string, Purchase>(
@@ -123,10 +138,26 @@ export function planSupplies(claims: Claim[], visits: readonly string[]) {
   )
   const memories = new Set<Key>(),
     assigned = new Set<string>()
-  let hearts = 0
+  const left = { ...initial?.available }
+  if (initial) {
+    const { reserved } = imbuedSupply(initial.done, left.魔石剑钥匙 ?? 0)
+    for (const [place, qty] of reserved) used.set(place, qty)
+  }
+  let hearts = left.龙心脏 ?? 0
+  for (const key of initial?.done ?? []) {
+    const lock = lockCost(key as Key)
+    if (lock) paid.add(lock.id)
+  }
   const note = (id: string, message: string) =>
     advice.set(id, [advice.get(id), message].filter(Boolean).join(' · '))
   function allocate(id: string, type: string, amount: number) {
+    const held = Math.min(amount, left[type] ?? 0)
+    if (held) {
+      note(id, '从背包使用' + type + ' ×' + held)
+      amount -= held
+      left[type] -= held
+      if (!amount) return
+    }
     const suggestions = []
     for (const [place, max, gate] of stock[type]) {
       if (gate && !seen.has(gate)) continue
@@ -138,7 +169,13 @@ export function planSupplies(claims: Claim[], visits: readonly string[]) {
       amount -= qty
       if (!amount) break
     }
-    if (suggestions.length) note(id, '事先取' + type + ' · ' + suggestions.join('、'))
+    if (suggestions.length)
+      note(
+        id,
+        (initial ? '缺' + type + '，请核对此前是否取过' : '事先取' + type) +
+          ' · ' +
+          suggestions.join('、'),
+      )
     if (amount) {
       const missing = stock[type].find(([, max, g]) => g && !seen.has(g) && max > 0)
       problems.set(

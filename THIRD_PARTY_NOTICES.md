@@ -2,9 +2,13 @@
 
 The Chinese location hints adapt entries from [Devin Cheung’s checklist](https://github.com/devinscheung/elden-ring-checklist/tree/49f50650abcc79ca453b563f94b341bbfb06105b/public/items). The following notice applies to those entries.
 
+Save event positions were checked against [the event group index](https://github.com/CyberGiant7/Elden-Ring-Automatic-Checklist/blob/be4060d21f4d88bb437bedf76c2a1b06a62590ac/assets/json/eventflag_bst.json) in Elden Ring Automatic Checklist. The same MIT terms apply.
+
 MIT License
 
 Copyright (c) 2024 Devin Cheung
+
+Copyright (c) 2022 Leonardo Dessì
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
