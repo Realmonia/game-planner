@@ -51,6 +51,7 @@ export function fightDetours(
   goals: Key[],
   blocked: ReadonlySet<Key>,
   extraFights: (seq: Key[]) => string[],
+  initial = freshStart,
 ) {
   if (!intent.fightPreferences?.length) return []
   const candidates: Key[][] = []
@@ -67,7 +68,7 @@ export function fightDetours(
     const key = alternatives.find((id): id is Key => !tried.has(id) && current.includes(id as Key))
     if (!key) return candidates
     tried.add(key)
-    const next = engine.solve(freshStart, goals, new Set([...removed, key]), route)
+    const next = engine.solve(initial, goals, new Set([...removed, key]), route)
     if (!next) continue
     candidates.push(next)
     removed.add(key)
@@ -83,25 +84,21 @@ export function detours(
   blocked: Set<Key>,
   prefer: Key[],
   dependencies: ReadonlySet<Key>,
+  initial = freshStart,
 ) {
   const relevant = (intent.avoidKeys ?? []).filter(
     (k) => dependencies.has(k) && !goals.includes(k) && !blocked.has(k),
   )
   if (!relevant.length) return []
   const actions = (k: Key) => rules[k].oneOf ?? [k]
-  const all = engine.solve(
-    freshStart,
-    goals,
-    new Set([...blocked, ...relevant.flatMap(actions)]),
-    prefer,
-  )
+  const all = engine.solve(initial, goals, new Set([...blocked, ...relevant.flatMap(actions)]), prefer)
   if (all) return [all]
   if (relevant.length === 1) return []
   const candidates: Key[][] = []
   let kept = blocked
   for (const key of relevant) {
     const test = new Set([...kept, ...actions(key)])
-    const route = engine.solve(freshStart, goals, test, prefer)
+    const route = engine.solve(initial, goals, test, prefer)
     if (route) {
       kept = test
       candidates.push(route)
