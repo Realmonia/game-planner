@@ -12,7 +12,7 @@ const checks = [
   ['tests/trial-browser.mjs'],
   ['tests/encounters-browser.mjs'],
 ]
-console.log(mobile ? 'Release UI checks · desktop + narrow layouts and touch' : 'Desktop Web UI checks')
+console.log(mobile ? 'Optional mobile checks · desktop + narrow layouts and touch' : 'Desktop Web UI checks')
 for (const args of checks) {
   const result = spawnSync(process.execPath, mobile ? [...args, '--with-mobile'] : args, {
     stdio: 'inherit',
