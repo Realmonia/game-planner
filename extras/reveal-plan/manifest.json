@@ -1,0 +1,8 @@
+{
+  "manifest_version": 3,
+  "name": "交界地手札 · 定位方案文件",
+  "version": "1.0.0",
+  "description": "仅在规划器请求定位的 JSON 下载完成后，在系统文件管理器中显示文件。",
+  "permissions": ["downloads"],
+  "background": { "service_worker": "reveal.js" }
+}

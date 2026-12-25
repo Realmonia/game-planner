@@ -1,6 +1,7 @@
+import { armItem, isSomber } from './equipment.ts'
 import { post, type Ledger } from '../../core/resources.ts'
 import { engine, routeBattles, steps, type Key, type RecordState } from './progress.ts'
-import { bosses, normalRecipe, rewards, veilFees, weapons, stats } from './campaign.ts'
+import { bosses, normalRecipe, rewards, veilFees, stats } from './campaign.ts'
 import { fmt, tiers } from './build.ts'
 import { byId, prices, routes, sites, yieldCount, sourceIds, type Site } from './sources.ts'
 import { sellia } from './early.ts'
@@ -38,15 +39,10 @@ export type Prep = {
   funding: boolean
 }
 export function newPrep(weapon: Prep['weapon'] = 'glaive'): Prep {
-  const moon = weapon === 'veil'
+  const moon = isSomber(weapon)
   return {
     weapon,
-    checks: moon
-      ? [{ boss: 'loretta', target: 4 }]
-      : [
-          { boss: 'radahn', target: 16 },
-          { boss: 'wolf', target: 20 },
-        ],
+    checks: [],
     level: 9,
     stats: moon ? [...origins.prisoner.stats] : [...origins.vagabond.stats],
     extra: 0,
@@ -67,18 +63,19 @@ const int = (n: unknown, max: number, min = 0) =>
 export function validPrep(value: unknown): value is Prep {
   return validCheckpoints(value, bosses)
 }
-function validCheckpoints(value: unknown, allowed: readonly Key[]): value is Prep {
+export function validPrepSettings(value: unknown): value is Omit<Prep, 'checks'> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false
   const c = value as Prep
   return (
-    Object.keys(c).length === Object.keys(newPrep()).length &&
+    !Object.hasOwn(c, 'checks') &&
+    Object.keys(c).length === Object.keys(newPrep()).length - 1 &&
     ['glaive', 'veil'].includes(c.weapon) &&
     typeof c.path === 'string' &&
     Object.hasOwn(paths, c.path) &&
-    (c.weapon === 'veil' ? c.path !== 'thrift' : c.path !== 'road') &&
+    (isSomber(c.weapon) ? c.path !== 'thrift' : c.path !== 'road') &&
     typeof c.affinity === 'string' &&
     Object.hasOwn(affinities, c.affinity) &&
-    (c.weapon === 'glaive' || c.affinity === 'none') &&
+    (!isSomber(c.weapon) || c.affinity === 'none') &&
     [c.night, c.extended, c.twoHand, c.funding].every((v) => typeof v === 'boolean') &&
     int(c.runes, 999999999) &&
     int(c.keep, 999999999) &&
@@ -88,13 +85,21 @@ function validCheckpoints(value: unknown, allowed: readonly Key[]): value is Pre
     c.stats.length === 3 &&
     c.stats.every((n) => int(n, 99, 1)) &&
     Array.isArray(c.stock) &&
-    c.stock.length === (c.weapon === 'veil' ? 10 : 9) &&
+    c.stock.length === (isSomber(c.weapon) ? 10 : 9) &&
     c.stock.every((n) => int(n, 999)) &&
     Array.isArray(c.excluded) &&
     c.excluded.length <= sourceIds.length &&
     new Set(c.excluded).size === c.excluded.length &&
-    c.excluded.every((x) => sourceIds.includes(x)) &&
-    Array.isArray(c.checks) &&
+    c.excluded.every((x) => sourceIds.includes(x))
+  )
+}
+function validCheckpoints(value: unknown, allowed: readonly Key[]): value is Prep {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false
+  const c = value as Prep
+  const { checks, ...settings } = c
+  return (
+    validPrepSettings(settings) &&
+    Array.isArray(checks) &&
     int(c.checks.length, 4, 1) &&
     c.checks.every(
       (v, i) =>
@@ -102,22 +107,21 @@ function validCheckpoints(value: unknown, allowed: readonly Key[]): value is Pre
         typeof v === 'object' &&
         Object.keys(v).length === 2 &&
         allowed.includes(v.boss) &&
-        int(v.target, c.weapon === 'veil' ? 10 : 25, 1) &&
+        int(v.target, isSomber(c.weapon) ? 10 : 25, 1) &&
         (i === 0 || v.target >= c.checks[i - 1].target),
     ) &&
     new Set(c.checks.map((v) => v.boss)).size === c.checks.length
   )
 }
-export const weaponTitle = (c: Prep) => (c.weapon === 'veil' ? '名刀月隐' : '黑夜骑兵剑刃戟')
+export const weaponTitle = (c: Prep) => armItem(c.weapon)!.name
 export const material = (c: Prep, t: number) =>
-  c.weapon === 'veil' ? tiers[t - 1].material : t === 9 ? '古龙岩锻造石' : '锻造石 [' + t + ']'
+  isSomber(c.weapon) ? tiers[t - 1].material : t === 9 ? '古龙岩锻造石' : '锻造石 [' + t + ']'
 export function levelFee(current: number) {
   return Math.floor(((10 + Math.max(0, current - 11) * 2) * (current + 81) ** 2) / 100) + 1
 }
 export const glaiveFees = normalRecipe.map((_, i) => 690 + i * 138)
-export const glaiveRequires = [26, 10, 0]
 function requirements(c: Prep) {
-  const req = c.weapon === 'veil' ? [...weapons.veil.requires] : [...glaiveRequires]
+  const req = armItem(c.weapon)!.req!.slice(0, 3)
   if (c.twoHand) req[0] = Math.ceil((req[0] * 2) / 3)
   return req
 }
@@ -131,12 +135,13 @@ export function levelPlan(c: Prep) {
   return { req, add, levels, fee, labels }
 }
 export function preconditions(c: Prep, check: Check): Key[] {
-  if (c.weapon === 'veil')
+  if (isSomber(c.weapon))
     return [
-      'veil',
+      armItem(c.weapon)!.paths[0].gate!,
       ...new Set(
         tiers
-          .slice(4, check.target)
+          .slice(0, check.target)
+          .filter((t) => t.price == null)
           .filter((t) => !c.stock[t.level - 1] && !c.excluded.includes(t.id))
           .map((t) => t.anchor),
       ),
@@ -227,7 +232,8 @@ export function prepare(
   sources?: readonly string[],
 ) {
   if (!validMinima(c)) throw new Error('战前路线设置无效。')
-  const moon = c.weapon === 'veil',
+  const source = armItem(c.weapon)!.paths[0]
+  const moon = isSomber(c.weapon),
     // Workspace plans supply a per-tier sourcing policy. Preserve the old
     // economics only for standalone legacy reports.
     materialsOnly = !!sources,
@@ -306,7 +312,9 @@ export function prepare(
       return true
     }
     const visit = (id: string) => pick(byId.get(id)!)
-    const canGet = moon ? state.veil === true : allowed(byId.get('bellum')!)
+    const canGet = source.gate
+      ? state[source.gate] === true
+      : !!source.boss && allowed(byId.get(source.boss)!)
     if (canGet && !trained) fundTraining()
     function fundTraining() {
       if (c.funding && deficitForTraining() && !avoid) visit('greyoll')
@@ -326,14 +334,14 @@ export function prepare(
     function deficitForTraining() {
       return person.fee + c.keep > cash()
     }
-    const owned = moon ? state.veil === true : visit('bellum')
+    const owned = source.gate ? state[source.gate] === true : !!source.boss && visit(source.boss)
     if (!owned)
       issues.push(
         moon
-          ? '请先取得名刀月隐'
+          ? '请先取得' + weaponTitle(c)
           : !c.night
-            ? '只走白天，湖区骑兵不会出现'
-            : '无法取得剑刃戟 · 请检查湖区骑兵与战斗限制',
+            ? '只走白天，' + byId.get(source.boss!)!.name + '不会出现'
+            : '无法取得' + weaponTitle(c) + ' · 请检查' + byId.get(source.boss!)!.name + '与战斗限制',
       )
     const deficit = (n: number) => (materialsOnly ? 0 : Math.max(0, n + c.keep - cash()))
     let missing = 0

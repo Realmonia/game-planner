@@ -76,7 +76,9 @@ export function equipWorkspace(previous: WorkspaceData, outfit: Outfit | undefin
         (!beforeBoss || !pins[beforeBoss] || route.indexOf(pins[beforeBoss]) >= i) &&
         routeGates(id).every((g) => engine.value(frames[i], g) === true),
     )
-    const host = options.includes(outfit!.by!) ? outfit!.by : options[0]
+    const deadline =
+      outfit?.by && needed({ ...outfit, obtain: undefined }).includes(id) ? outfit.by : undefined
+    const host = deadline && options.includes(deadline) ? deadline : options[0]
     if (host) owners[id] = pins[id] = host
   }
   return {

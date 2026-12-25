@@ -1,9 +1,11 @@
+import {oldPrep as newPrep} from './fixtures/oldPrep.mjs'
+import { loadFixture, magicExample } from './fixtures/compat.mjs'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { makePlan, readPlan, loadPlan } from '../src/storage/plans.ts'
 import { defaultBuild } from '../src/games/elden-ring/build.ts'
-import { newPrep, validPrep } from '../src/games/elden-ring/preparation.ts'
+import { validPrep } from '../src/games/elden-ring/preparation.ts'
 import { bosses, rewards } from '../src/games/elden-ring/campaign.ts'
 import { freshStart, snapshot } from '../src/games/elden-ring/progress.ts'
 import {
@@ -18,8 +20,9 @@ import {
   enlist,
 } from '../src/planning/arsenal.ts'
 import { reordered, breakdown } from '../src/planning/supplyReplay.ts'
-import { initial, inspectPlan, preset } from '../src/planning/plan.ts'
-import { record, magicExample, results } from '../src/planning/readiness.ts'
+import { initial, preset } from './fixtures/compat.mjs'
+import { inspectPlan } from '../src/planning/plan.ts'
+import { record, results } from '../src/planning/readiness.ts'
 import { book } from '../src/planning/ledger.ts'
 import { endingChoices, runeKeys } from '../src/games/elden-ring/endings.ts'
 import { auditData } from '../scripts/check-data.mjs'
@@ -36,7 +39,7 @@ test('all bundled old files and all four previous formats convert without overwr
     'glaive-checkpoints',
     'glaive-journey',
     'glaive-route-prefix',
-  ].map((name) => readPlan(readFileSync('examples/' + name + '.json', 'utf8')))
+  ].map((name) => readPlan(readFileSync('tests/fixtures/imports/' + name + '.json', 'utf8')))
   snapshots.push(makePlan({ ...initial('run'), build: defaultBuild() }, [], 'single', true))
   for (const p of snapshots) {
     const frozen = JSON.stringify(p),
@@ -90,7 +93,7 @@ test('distinct deadlines, custom order, pins, priority, stocks and actor profile
     breakdown(inspectPlan(copy).supply.report.get('radahn')).rows.map((x) => x.id),
     x.workspace.support.orders.radahn,
   )
-  const arsenal = setup(initial('gear'), 'arsenal')
+  const arsenal = loadFixture(initial('gear'), 'arsenal')
   const alt = prioritize(arsenal, 1, -1)
   const battle = (a) => results(inspectPlan(a)).find((e) => e.id === 'morgott')
   assert.match(battle(arsenal).status, /月隐 \+5.*暗月大剑 \+4/)
@@ -101,7 +104,7 @@ test('distinct deadlines, custom order, pins, priority, stocks and actor profile
   assert.ok(!('balance' in report))
 })
 test('version five rejects unknown references and malformed nested inputs', () => {
-  const p = save(setup(magicExample(initial('gear')), 'magic'))
+  const p = save(loadFixture(magicExample(initial('gear')), 'magic'))
   for (const mutate of [
     (s) => (s.rack.goals.wolf.veil = 11),
     (s) => (s.rack.goals.wolf.invalid = 2),
@@ -132,7 +135,7 @@ test('ending checks use only the prefix, leave unknown states open and never cha
     const copy = load(save(locked))
     const r = endingChoices(copy.base, copy.route, copy.ending)
     assert.ok(r.conflict)
-    assert.equal(r.at, 37)
+    assert.equal(r.at, 46)
     assert.deepEqual(
       r.options.filter((x) => x.available).map((x) => x.title),
       ['癫火之王'],
@@ -156,7 +159,7 @@ test('data coverage checks references and registration without assuming full cov
     data.sources,
     Object.values(data.areas).reduce((a, b) => a + b, 0),
   )
-  assert.equal(data.patch, 'unverified')
+  assert.equal(data.patch, '1.17.2/1.17.3')
 })
 
 test('the Baleful Shadow has a loadout without a boss reward or a change to legacy format 4', () => {
@@ -200,7 +203,7 @@ test('handedness is set by weapon, survives reload and changes only strength req
 })
 test('casting tools migrate to weapons, enable only matching spells and respect acquisition order', () => {
   const demo = magicExample(initial('gear'))
-  const d = setup(demo, 'magic')
+  const d = loadFixture(demo, 'magic')
   const row = (d, id = 'wolf') => results(inspectPlan(d)).find((x) => x.id === id)
   assert.deepEqual(
     d.hero.items.map((x) => x.kind),

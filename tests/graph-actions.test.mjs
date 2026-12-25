@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { by, initial, project, restore } from '../src/journey/model.ts'
+import { initial } from './fixtures/legacyJourney.mjs'
+import { by, project, restore } from '../src/journey/model.ts'
 import { derive, editorFor, requestOf, upsert } from '../src/journey/goals.ts'
 import { graphChange, isExcluded, syncGraphExclusions } from '../src/journey/graphActions.ts'
 

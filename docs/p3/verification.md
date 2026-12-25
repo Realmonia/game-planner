@@ -4,7 +4,11 @@
 
 ## 范围和证据
 
-本轮以可追溯的公开资料核对本体战前规划。见[170 项数值和三处矿点分歧](network.md)。其中 79 项可用固定提交重复比对，其余按攻略、清单和规则人工查对。308 个参考字段还包括 25 个内部编号和 113 个历史经济字段，正式回放已移除卢恩。附加实机观测为 **0 条**，保留 `patch=unverified`。对照游戏仅在补证或声明具体版本时需要。
+当前规划目标为[官方 App 1.17.2、Regulation 1.17.3](https://en.bandainamcoent.eu/elden-ring/news/elden-ring-patch-notes-version-1172)。2026-12-25 对照[官方更新列表](https://www.eldenring.jp/news.html)，适用 Steam、PlayStation 与 Xbox 本体首周目。[1.17 公告](https://en.bandainamcoent.eu/elden-ring/news/elden-ring-patch-notes-version-117)中单独购买的 Tarnished Pack 未计入本体。
+
+后续补丁先核对 App 和 Regulation 两个版本号、平台及影响范围，再更新[版本定义](../../src/games/elden-ring/version.ts)、相关数据、示例与迁移测试。补丁说明优先，未说明的行为查公开数据及攻略。来源版本、目标版本分别保留。资料有分歧时保留上下界和选择依据。
+
+本轮以可追溯的公开资料核对本体战前规划。见[223 项数值和三处矿点分歧](network.md)。其中 79 项可用固定提交重复比对，其余按攻略、清单和规则人工查对。361 个参考字段还包括 25 个内部编号和 113 个历史经济字段，正式回放已移除卢恩。实机记录只用于自愿补证，不作为验收或发布条件。
 
 ## 数据源如何取舍
 
@@ -53,7 +57,7 @@
 | 桂奥尔 | [Millenium](https://www.millenium.org/guide/389180.html)和[龙墓攻略](https://tarnishedtraveler.com/elden-ring-caelid-guide-part-3-into-the-dragonbarrow/)涉及本体和小龙的不同口径。暂只收本体 50,000，排除增益、小龙和重复结算。需分开观察每次到账 |
 | 红狼前冲 +21 | 核对[火山官邸](https://eip.gg/elden-ring/guides/volcano-manor-walkthrough/)、[深根](https://www.neoseeker.com/elden-ring/walkthrough/Deeproot_Depths)、[蒙格温王朝](https://www.gamerguides.com/elden-ring/database/locations/mohgwyn-palace/mohgwyn-palace)和[梵雷的线下路线](https://eldenring.wiki.gg/wiki/White_Mask_Varr%C3%A9)。王朝、深根仅在允许长线时纳入。道具位置、NPC 存活、离线入侵及战后可达性须逐项验证 |
 
-如需追查历史卢恩试算，可先复现[短样例](../../examples/glaive-checkpoints.json)，保留每一档强化前后的面板和卢恩差额。另开周目排除白龙，单独记录龙墓桥与亚坛战斗。对照[长样例](../../examples/glaive-journey.json)前先确认没有提前领过矿点或杀过同一敌人。不要将两份样例的模拟输出填入观测表。
+历史试算用于模型对照。模拟输出不应填入观测表。
 
 ## 历史卢恩参考值的分歧
 
@@ -67,6 +71,8 @@
 
 ## 怎样对照实机
 
+以下流程仅供自愿补证。
+
 **从艾雷教堂开始，首次到达时记录一项即可。** 不需要读档工具、联网服务或修改游戏。
 
 1. 拍标题画面的 App Ver. 和 Regulation Ver.。两个值分别照填。记录平台、DLC 是否安装、周目和单人或联机状态。
@@ -77,7 +83,7 @@
 
 记录页只列可从背包和属性界面观察的拾取与加成。下面的开发检查还包含 ID、历史费用等旧版参考字段。正式战前规划不使用卢恩。页面及脚本测试均用合成读数，实测计数保持为零。
 
-[脚本](checks.mjs)提供 308 个数值检查项。空值表示未观察，不能将参考值直接用作实测证据。运行以下命令不会访问游戏或联网。
+[脚本](checks.mjs)提供 361 个数值检查项。空值表示未观察，不能将参考值直接用作实测证据。运行以下命令不会访问游戏或联网。
 
 ```powershell
 node docs/p3/checks.mjs

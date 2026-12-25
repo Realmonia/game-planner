@@ -9,13 +9,17 @@ import { place } from '../src/planning/arsenal.ts'
 const { plan } = derive(blank(), { ...emptyIntent(), targets: [{ mode: 'must', key: 'mend' }] }, [])
 const d = project(plan).v.d
 
-test('29 步古遗迹断崖路线采用换序后保留圣树支线与尸山血海缺口', () => {
+test('32 步古遗迹断崖路线采用换序后保留圣树支线与尸山血海缺口', () => {
   const original = maleniaPlan()
   const { next } = moveBattle(project(original).v.d, 'sentinel', 'radahn')
   const result = project(restore(prepared(original, next)))
-  assert.equal(result.seq.length, 29)
+  assert.equal(result.seq.length, 32)
   assert.deepEqual(result.seq.slice(0, 3), ['killed', 'cliff', 'grace'])
-  assert.deepEqual(result.seq.slice(6, 9), ['radahn', 'sentinel', 'capital'])
+  assert.deepEqual(result.seq.filter((k) => !['audience', 'hold'].includes(k)).slice(6, 9), [
+    'radahn',
+    'sentinel',
+    'capital',
+  ])
   const group = result.battles.filter((row) => row.host === 'giant')
   assert.deepEqual(
     group.map((row) => row.id),

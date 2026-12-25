@@ -1,7 +1,8 @@
+import { initial } from './fixtures/legacyJourney.mjs'
 import { project, blank, prepared } from '../src/journey/model.ts'
 import { emptyIntent, derive } from '../src/journey/goals.ts'
 import { equipment, armId, changeSlot, emptyOutfit } from '../src/games/elden-ring/equipment.ts'
-import { assign, place } from '../src/planning/arsenal.ts'
+import { addBattleArm, assign, place } from '../src/planning/arsenal.ts'
 import { record } from '../src/planning/readiness.ts'
 
 export const sword = equipment.find((t) => t.name === '尸山血海')
@@ -28,11 +29,11 @@ export function giantPlan(legacy = true) {
 
 export function maleniaPlan(late = false, level = 1) {
   const p = giantPlan()
-  // The ring is due after the Giant. Keep the player's cliff route and the 29-step order.
+  // The ring is due after the Giant. Keep the player's cliff route and the 32-step order.
   p.intent.targets.push({ mode: 'must', key: 'ring' })
   p.cliff = true
   p.order =
-    'killed cliff grace sentinel academyKey wolf queen radahn capital shade morgott rold giant loretta joined nokron mimic knife delivered doll shadow ring forge duo maliketh gideon loux beast mend'.split(
+    'killed cliff grace sentinel academyKey wolf queen radahn hold audience capital shade morgott rold giant loretta joined nokron mimic knife delivered ranniPortal doll shadow ring forge duo maliketh gideon loux beast mend'.split(
       ' ',
     )
   const id = armId(sword.id)
@@ -46,4 +47,13 @@ export function maleniaPlan(late = false, level = 1) {
     obtained: {},
   })
   return prepared(p, d)
+}
+
+// A saved example with the academy, Sentinel and an already scheduled late invader.
+export function radahnPlan() {
+  const d = project(initial).v.d
+  const earlier = ['academyKey', 'wolf', 'queen', 'sentinel']
+  const route = d.route.filter((k) => !earlier.includes(k))
+  route.splice(route.indexOf('radahn'), 0, ...earlier)
+  return prepared(initial, place(addBattleArm({ ...d, route }, 'radahn', sword), 'okina', 'giant'))
 }

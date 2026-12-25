@@ -6,7 +6,7 @@ import { freshStart, engine } from '../src/games/elden-ring/progress.ts'
 import { checkRoute, preview } from '../src/games/elden-ring/draft.ts'
 import { normalRecipe } from '../src/games/elden-ring/campaign.ts'
 
-const example = new URL('../examples/glaive-route-prefix.json', import.meta.url)
+const example = new URL('../tests/fixtures/imports/glaive-route-prefix.json', import.meta.url)
 
 test('Route prefix reaches the lake before the academy bosses and stops before ignition', () => {
   const plan = readPlan(readFileSync(example, 'utf8'))

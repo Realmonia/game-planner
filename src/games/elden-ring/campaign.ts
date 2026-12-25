@@ -1,3 +1,4 @@
+import { presetItems } from './equipment.ts'
 import type { Id } from './world.ts'
 import { keys, steps, engine, type Key, type RecordState } from './progress.ts'
 
@@ -22,10 +23,14 @@ export const rewards: Partial<Record<Key, number>> = {
   beast: 500000,
 }
 export const bosses = keys.filter((k) => steps[k].boss && rewards[k] != null)
+function legacyArm(code: string) {
+  const t = presetItems.get(code)!
+  return { name: t.name, requires: t.req!.slice(0, 3), id: parseInt(t.id, 16) }
+}
 export const weapons = {
-  sword: { name: '暗月大剑', requires: [16, 11, 38], id: 3090000 },
-  veil: { name: '名刀月隐', requires: [12, 18, 23], id: 9060000 },
-  uchi: { name: '打刀', requires: [11, 15, 0], id: 9000000 },
+  sword: legacyArm('sword'),
+  veil: legacyArm('veil'),
+  uchi: legacyArm('uchi'),
 } as const
 export const stats = ['力气', '灵巧', '智力']
 export function statGaps(weapon: keyof typeof weapons, values: number[]) {
@@ -63,7 +68,7 @@ export const stops: Stop[] = [
   seed('haight', 'left', '海德要塞外'),
   tear('third', 'left', '玛莉卡第三教堂'),
   seed('manor', 'loretta', '卡利亚城寨上部'),
-  tear('bellum', 'loretta', '彼鲁姆教堂'),
+  { ...tear('bellum', 'loretta', '彼鲁姆教堂'), region: 'lake' },
   seed('town', 'academyKey', '学院门前镇'),
   seed('gate', 'academyKey', '学院正门封印外'),
   seed('parlor', 'wolf', '讨论室外庭院'),

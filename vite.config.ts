@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { defineConfig } from 'vite'
 import { viteSingleFile } from 'vite-plugin-singlefile'
+const { version } = JSON.parse(readFileSync('package.json', 'utf8'))
 const notices = ['game-planner', 'react', 'react-dom', 'scheduler', 'lucide-react']
   .map(
     (id) =>
@@ -16,7 +17,10 @@ export default defineConfig({
       name: 'embed-license-notices',
       transformIndexHtml(html) {
         return (
-          html +
+          html.replace(
+            '</head>',
+            '<meta name="game-planner-version" content="' + version + '"></head>',
+          ) +
           '\n<!--\n' +
           (notices + '\n' + readFileSync('THIRD_PARTY_NOTICES.md', 'utf8')).replaceAll('--', '—') +
           '\n-->'

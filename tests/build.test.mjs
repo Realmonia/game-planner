@@ -7,7 +7,7 @@ import { preview } from '../src/games/elden-ring/draft.ts'
 import { freshStart } from '../src/games/elden-ring/progress.ts'
 import { readPlan, loadPlan, makePlan } from '../src/storage/plans.ts'
 const sample = readPlan(
-  readFileSync(new URL('../examples/altus-ranni-finale.json', import.meta.url), 'utf8'),
+  readFileSync(new URL('../tests/fixtures/imports/altus-ranni-finale.json', import.meta.url), 'utf8'),
 )
 const draft = loadPlan(sample, freshStart)
 const { history } = preview(draft, sample.goals, false, false)
@@ -26,20 +26,20 @@ test('resource transactions are atomic and a pickup cannot be reused after spend
   assert.equal(account.claimed.size, 0)
   assert.equal(new Set(tiers.map((t) => t.id)).size, 10)
 })
-test('38-step run reaches +9 on acquisition and +10 after the duo; truncating recomputes inventory', () => {
+test('47-step run reaches +9 on acquisition and +10 after the duo; truncating recomputes inventory', () => {
   const config = defaultBuild()
   const report = simulateBuild(history, config)
-  assert.equal(report.weaponAt, 24)
-  assert.equal(report.completeAt, 33)
+  assert.equal(report.weaponAt, 32)
+  assert.equal(report.completeAt, 42)
   assert.equal(report.cost, 18810)
   assert.equal(report.remaining.runes, 1190)
-  assert.equal(report.rows[8].spentAt, 24)
-  assert.equal(report.rows[9].spentAt, 33)
-  const partial = simulateBuild(history.slice(0, 33), config)
+  assert.equal(report.rows[8].spentAt, 32)
+  assert.equal(report.rows[9].spentAt, 42)
+  const partial = simulateBuild(history.slice(0, 42), config)
   assert.equal(partial.level, 9)
   assert.deepEqual(partial.needed, ['duo'])
   assert.equal(partial.remaining.runes, 4610)
-  assert.equal(simulateBuild(history.slice(0, 24), config).remaining.runes, 20000)
+  assert.equal(simulateBuild(history.slice(0, 32), config).remaining.runes, 20000)
   assert.deepEqual(simulateBuild(history, config), report)
 })
 test('skipping one tier prevents later upgrades; starting stock never duplicates a pickup', () => {

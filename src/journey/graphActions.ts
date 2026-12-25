@@ -1,4 +1,5 @@
-import { engine, freshStart, rules, type Key } from '../games/elden-ring/progress.ts'
+import { travelMode } from '../games/elden-ring/itinerary.ts'
+import { nightGate, engine, freshStart, rules, type Key } from '../games/elden-ring/progress.ts'
 import { configure, encounters, place, quickPlace, rack, routeGates } from '../planning/arsenal.ts'
 import { byId, check, label } from '../planning/model.ts'
 import { validMinima } from '../planning/plan.ts'
@@ -72,7 +73,8 @@ function encounterChange(p: Plan, j: Journey, id: string, action: Command): Chan
     return { reason: '无法排入当前战斗顺序，请在详情选择其他场次。' }
   if (action === 'remove' && after.position(id))
     return { reason: '补给支线仍会自动安排这场战斗。可选择排除，或调整补给需求。' }
-  if (action === 'exclude' && after.position(id))
+  // A standalone gear pickup can need the encounter without a battle host.
+  if (action === 'exclude' && (after.position(id) || after.items.some((v) => v.fight && v.focus === id)))
     return { reason: '这场战斗仍被引用，请先调整补给或配装。' }
   return { plan }
 }
@@ -97,6 +99,12 @@ export function graphChange(p: Plan, j: Journey, t: Node, action: Command): Chan
     const missing = [...engine.analyze(freshStart).dependencies([k])].find((x) => banned.has(x))
     if (missing && !engine.solve(freshStart, [k], banned))
       return { reason: '已排除所需前置「' + label(missing) + '」。' }
+  }
+  if (k === nightGate && (action === 'restore' || action === 'exclude')) {
+    const result = derive(p, upsert(intent, k, action === 'restore' ? undefined : 'exclude'), j.seq)
+    if (!result.plan) return { reason: result.warning }
+    if (result.dropped.length) return { reason: '请先移出依赖夜战的支路。' }
+    return { plan: result.plan }
   }
   if (action === 'restore') return { plan: { ...p, order: j.seq, intent: upsert(intent, k) } }
   const add = action === 'add'
@@ -128,7 +136,7 @@ export function graphChange(p: Plan, j: Journey, t: Node, action: Command): Chan
     ? [...new Set([...p.optional, k])]
     : [...new Set([...p.optional.filter((x) => x !== k), ...retained])]
   // Fighting Makar on its own must not switch an existing lift route.
-  const via = j.seq.includes('lift') ? 'lift' : j.seq.includes('cliff') ? 'cliff' : p.via
+  const via = travelMode(j.seq) ?? p.via
   // Keep existing witnesses when a player explicitly adds another. Only replace
   // them on removal, exclusion, or an actual objective edit.
   // One action may contribute to several thresholds at different points.

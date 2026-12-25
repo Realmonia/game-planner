@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
 import { mkdir } from 'node:fs/promises'
 import { giantPlan, maleniaPlan, sword } from './giant-fixture.mjs'
-import { armId } from '../src/games/elden-ring/equipment.ts'
+import { armId, changeSlot, emptyOutfit, equipment } from '../src/games/elden-ring/equipment.ts'
 import { project, blank, prepared } from '../src/journey/model.ts'
 import { emptyIntent, derive } from '../src/journey/goals.ts'
 import { battles } from '../src/planning/trial.ts'
@@ -11,14 +11,15 @@ import { assign, place } from '../src/planning/arsenal.ts'
 const { plan } = derive(blank(), { ...emptyIntent(), targets: [{ mode: 'must', key: 'mend' }] }, [])
 const d = project(plan).v.d
 
-const out = '.test-output/trial/'
+const out = process.env.TRIAL_OUTPUT ?? '.test-output/trial/'
+const entry = process.env.TRIAL_URL ?? new URL('../dist/index.html', import.meta.url).href
 await mkdir(out, { recursive: true })
 const browser = await chromium.launch({ channel: process.env.TEST_CHANNEL || 'chrome', headless: true })
 try {
   for (const width of viewports('trial')) {
     const touch = width < 500
     const page = await browser.newPage({
-      offline: true,
+      offline: entry.startsWith('file:'),
       viewport: { width, height: touch ? 780 : 920 },
       hasTouch: touch,
     })
@@ -63,6 +64,11 @@ try {
     }
     const order = (kind = 'fight') =>
       page.locator('[data-' + kind + ']').evaluateAll((rows, k) => rows.map((r) => r.dataset[k]), kind)
+    const combined = () =>
+      page
+        .locator('.orderList [data-fight],.orderList [data-encounter]')
+        .evaluateAll((rows) => rows.map((r) => r.dataset.fight ?? r.dataset.encounter))
+    const nameOf = (id) => page.locator('[data-fight="' + id + '"] .fightName')
     const center = async (id, kind, handle) => {
       const r = await page.locator('[data-' + kind + '="' + id + '"] ' + handle).boundingBox()
       assert.ok(r, id)
@@ -88,10 +94,10 @@ try {
     const release = async () => {
       if (touch) await finger('touchEnd')
       else await page.mouse.up()
-      await page.locator('[data-dragging]').waitFor({ state: 'detached' })
+      await page.locator('[data-dragging]').first().waitFor({ state: 'detached' })
     }
     try {
-      await page.goto(new URL('../dist/index.html', import.meta.url).href)
+      await page.goto(entry)
       await seed(plan)
       await shot('graph')
       await open()
@@ -100,6 +106,67 @@ try {
       assert.deepEqual(await order(), original)
       assert.equal(await page.locator('.timelineBar').count(), 0)
       await checkWidth()
+      if (!touch) {
+        const guide = page.locator('.trialGuide')
+        const toggleGuide = guide.locator('summary')
+        assert.ok(await guide.locator('dl').isHidden())
+        await toggleGuide.click()
+        const instructions = await guide.locator('dl').innerText()
+        assert.match(instructions, /Shift.*Ctrl.*⌘/)
+        assert.match(instructions, /红狼和满月女王.*碎星之后/)
+        assert.match(instructions, /拖地区名.*回访/)
+        assert.match(instructions, /手排和共享补给留在原位/)
+        assert.match(instructions, /整批不移动.*Esc/)
+        assert.match(instructions, /撤销整批移动.*采用试排.*返回/)
+        await shot('guide')
+        await toggleGuide.press('Enter')
+        assert.ok(await guide.locator('dl').isHidden())
+        assert.deepEqual(await order(), original)
+        assert.ok(await page.getByRole('button', { name: '撤销试排' }).isDisabled())
+        const academy = page.locator('.visitHandle').filter({ hasText: '雷亚卢卡利亚' })
+        await nameOf('wolf').click()
+        await nameOf('queen').click({ modifiers: ['Shift'] })
+        assert.equal(await page.locator('[data-picked]').count(), 2)
+        await drag('wolf', 'sentinel')
+        assert.equal(await page.locator('[data-dragging]').count(), 2)
+        assert.match(await page.locator('.orderHint').innerText(), /2 场.*之前/)
+        assert.deepEqual(await order(), original)
+        await shot('batch')
+        await release()
+        assert.deepEqual((await order()).slice(0, 4), ['wolf', 'queen', 'sentinel', 'radahn'])
+        await page.keyboard.press('Control+z')
+        assert.deepEqual(await order(), original)
+        assert.ok(await page.getByRole('button', { name: '撤销试排' }).isDisabled())
+        await nameOf('radahn').click()
+        await nameOf('sentinel').click({ modifiers: ['Control'] })
+        await nameOf('queen').click({ modifiers: ['Meta'] })
+        assert.deepEqual(await order('picked'), ['true', 'true', 'true'])
+        await nameOf('queen').click({ modifiers: ['Meta'] })
+        await drag('sentinel', 'queen')
+        await release()
+        assert.deepEqual((await order()).slice(0, 4), ['wolf', 'queen', 'sentinel', 'radahn'])
+        await click('撤销试排')
+        await click('已选 2 场 · 清除')
+        const groupDrag = async (target) => {
+          const r = await academy.boundingBox()
+          const to = await center(target, 'fight', '.orderGrip')
+          await page.mouse.move(r.x + 20, r.y + r.height / 2)
+          await page.mouse.down()
+          await page.mouse.move(to.x, to.y, { steps: 8 })
+          await page.locator('[data-drop]').waitFor()
+        }
+        await groupDrag('radahn')
+        await release()
+        assert.deepEqual((await order()).slice(0, 4), ['sentinel', 'radahn', 'wolf', 'queen'])
+        await click('撤销试排')
+        await groupDrag('shade')
+        await page.locator('[data-drop="blocked"]').waitFor()
+        assert.match(await page.locator('.orderHint').innerText(), /王城/)
+        await release()
+        assert.deepEqual(await order(), original)
+        assert.deepEqual(await stored(), d.route)
+        await nameOf('sentinel').click()
+      }
       await drag('sentinel', 'radahn')
       await page.locator('[data-fight="radahn"][data-drop="after"]').waitFor()
       await shot('drag')
@@ -144,7 +211,7 @@ try {
         accepted.filter((x) => original.includes(x)),
         changed,
       )
-      await click('撤销')
+      await click('撤销操作')
       assert.deepEqual(await stored(), d.route)
       await open()
       await drag('sentinel', 'radahn')
@@ -168,6 +235,59 @@ try {
       assert.deepEqual(await order('encounter'), ['troll', 'smarag', 'agheel'])
       await click('撤销试排')
       assert.deepEqual(await order('encounter'), ['agheel', 'troll', 'smarag'])
+      if (!touch) {
+        await page.locator('[data-encounter="smarag"] .inspectEncounter').click()
+        await page
+          .locator('[data-encounter="agheel"] .inspectEncounter')
+          .click({ modifiers: ['Control'] })
+        const from = await center('smarag', 'encounter', '.orderGrip')
+        const to = await center('sentinel', 'fight', '.orderGrip')
+        await page.mouse.move(from.x, from.y)
+        await page.mouse.down()
+        await page.mouse.move(to.x, to.y, { steps: 6 })
+        await page.locator('[data-drop="before"]').waitFor()
+        await release()
+        const changed = ['agheel', 'smarag', 'sentinel', 'troll', 'wolf']
+        assert.deepEqual((await combined()).slice(0, 5), changed)
+        await click('采用试排')
+        await page.locator('.trialPage').waitFor({ state: 'detached' })
+        await page.reload()
+        await open()
+        assert.deepEqual((await combined()).slice(0, 5), changed)
+        await click('退出试排')
+        const outfit = {
+          ...changeSlot(
+            emptyOutfit(),
+            'right',
+            equipment.find((t) => t.name === '黑王大剑'),
+          ),
+          by: 'sentinel',
+        }
+        const auto = derive(blank(), { ...plan.intent, outfit }, []).plan
+        await seed(prepared(auto, place(project(auto).v.d, 'agheel', 'sentinel')))
+        await open()
+        const grouped = await combined()
+        assert.deepEqual(grouped.slice(0, 4), ['agheel', 'onyx', 'sentinel', 'wolf'])
+        // Keep the pointer outside the edge-scroll zone while capturing the drop preview.
+        await nameOf('wolf').evaluate((el) => el.scrollIntoView({ block: 'center' }))
+        await drag('sentinel', 'radahn')
+        await page.locator('[data-fight="radahn"][data-drop="after"]').waitFor()
+        assert.match(await page.locator('.orderHint').innerText(), /联动.*黑王.*留在原位.*亚基尔/)
+        await shot('linked')
+        await release()
+        assert.deepEqual((await combined()).slice(0, 6), [
+          'agheel',
+          'wolf',
+          'queen',
+          'radahn',
+          'onyx',
+          'sentinel',
+        ])
+        await click('撤销试排')
+        assert.deepEqual(await combined(), grouped)
+        await click('撤销试排')
+        assert.deepEqual((await combined()).slice(0, 4), ['onyx', 'agheel', 'sentinel', 'wolf'])
+      }
       await click('退出试排')
       await seed(maleniaPlan(false, 9))
       const toolbar = page.locator('.openTrial')
@@ -205,6 +325,8 @@ try {
       const full = await order()
       await click('战前计划')
       assert.ok((await order()).length < full.length)
+      assert.equal(await page.locator('.visitHandle').filter({ hasText: '巨人山顶' }).count(), 2)
+      assert.match(await page.locator('[data-fight="giant"]').locator('..').innerText(), /回访/)
       await page.getByRole('button', { name: /^全部战斗/ }).click()
       assert.deepEqual(await order(), full)
       await page

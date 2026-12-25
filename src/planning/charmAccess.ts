@@ -1,31 +1,25 @@
 import { runeSources, requiredRunes } from '../games/elden-ring/greatRunes.ts'
 import type { Id } from '../games/elden-ring/world.ts'
-import type { RecordState } from '../games/elden-ring/progress.ts'
+import { steps, type Key, type RecordState } from '../games/elden-ring/progress.ts'
 import type { Profile } from './readiness.ts'
 import { charms } from './attributes.ts'
 
-type Access = { place: Id; path: string; battle?: string; gate?: 'delivered' }
-export const access: Record<string, Access> = {
-  starscourge: { place: 'caelid', path: '盖尔要塞 · 绕到侧梯，上城墙开箱' },
-  prosthesis: {
-    place: 'caelid',
-    battle: 'oneil',
-    path: '老将欧尼尔 → 格威修针 → 腐败病教堂交针，休息后与米莉森交谈',
-  },
-  stargazer: {
-    place: 'lake',
-    gate: 'delivered',
-    path: '交出猎杀指头刀 → 颠倒卡利亚书斋 → 利耶尼亚神授塔顶',
-  },
-  radagon: { place: 'weep', battle: 'weep-zamor', path: '啜泣的封印监牢 · 石剑钥匙，击败萨米尔古英雄' },
-  'radagon-sore': { place: 'dragon', path: '法洛斯要塞 · 登梯后从屋顶落入内部' },
-  marika: { place: 'siofra', path: '雾林下井 · 希芙拉河乘传送门到上层瀑布' },
-  'marika-sore': {
-    place: 'halig',
-    battle: 'tree-knight',
-    path: '索尔城击败老将尼奥 → 集齐白金村与索尔城的秘密符节 → 仪典镇 → 圣树骑士罗蕾塔 → 艾布雷菲尔，用石剑钥匙开雾门',
-  },
-}
+type Access = { place: Id; path: string; battle?: string; gate?: Key }
+// The catalog is authoritative for place and encounters. Keep extra directions
+// only where reaching the reward requires more than the short source note.
+export const access: Record<string, Access> = Object.fromEntries(
+  charms.map(({ id, item }) => {
+    const source = item.paths[0]
+    const base: Access = {
+      place: source.place,
+      path: source.note,
+      gate: source.manualGate ?? source.gate,
+      battle: source.boss,
+    }
+    if (item.paths.length > 1) base.path = item.paths.map((p) => p.note).join(' / ')
+    return [id, base]
+  }),
+)
 
 export function pouchLimit(state: RecordState, seen: Set<string>) {
   const runes = runeSources.filter((id) => state[id] === true || seen.has(id)).length
@@ -52,12 +46,18 @@ export function createPickupLog(hero?: Profile) {
     emit: (text: string, source: string) => void,
   ) => {
     const blocks: Record<string, string> = {}
-    for (const { id, name } of charms) {
+    for (const { id, name, item } of charms) {
       const rule = access[id],
         at = hero?.obtained?.[id]
-      const blocked =
-        rule.gate && state[rule.gate] !== true
-          ? '需先交出猎杀指头刀'
+      const alternate = item.paths
+        .slice(1)
+        .some((p) => (!p.gate || state[p.gate] === true) && (!p.boss || seen.has(p.boss)))
+      const blocked = alternate
+        ? ''
+        : rule.gate && state[rule.gate] !== true
+          ? rule.gate === 'cursemark' && !state.delivered
+            ? '需先交出猎杀指头刀'
+            : '需先' + steps[rule.gate].name
           : rule.battle && !seen.has(rule.battle)
             ? '缺前置战斗'
             : ''

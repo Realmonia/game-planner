@@ -66,7 +66,9 @@ test('pinned data adapter compares fields, flags drift and treats downloaded fil
 })
 test('the reviewed ledger covers all active fields and tracks conflicting reports separately', () => {
   const data = auditEvidence()
-  assert.equal(data.rows.length, 170)
+  assert.equal(data.rows.length, Object.keys(evidence()).length)
+  assert.equal(data.rows.find((r) => r.key === 'talisman.20000442.bonus').value, 5)
+  assert.equal(data.rows.find((r) => r.key === 'talisman.200004E2.bonus').value, 5)
   assert.equal(data.identifiers, 25)
   assert.equal(data.historical, 113)
   assert.deepEqual(

@@ -1,3 +1,4 @@
+import { mapRegion } from '../games/elden-ring/itinerary.ts'
 import { isRuneEdge } from '../games/elden-ring/greatRunes.ts'
 import { atlas, type Id, type Layer } from '../games/elden-ring/world.ts'
 import { nodes, type Node } from './model.ts'
@@ -38,8 +39,7 @@ const regions: Record<Id, Region> = {
 }
 
 // Some source records describe the reward destination. Locate the action itself.
-export const regionOf = (n: Node): Id =>
-  n.id === 'dynasty' ? 'altus' : n.id === 'forge' ? 'peak' : n.place
+export const regionOf = (n: Node): Id => mapRegion[n.id as keyof typeof mapRegion] ?? n.place
 
 const anchors: Record<string, [number, number]> = {
   altus: [453, 199],
@@ -70,9 +70,19 @@ const anchors: Record<string, [number, number]> = {
   mimic: [689, 433],
   knife: [551, 401],
 }
+// Keep maps in geographic coordinates but make room for the denser graph.
+export const mapScale = 1.75
 export const areas = (Object.keys(regions) as Id[]).map((id) => {
   const [layer, x, y, rx, ry] = regions[id]
-  return { id, name: atlas[id].name, layer, x, y, rx, ry }
+  return {
+    id,
+    name: atlas[id].name,
+    layer,
+    x: x * mapScale,
+    y: y * mapScale,
+    rx: rx * mapScale,
+    ry: ry * mapScale,
+  }
 })
 export const planeOf = (n: Node) => regions[regionOf(n)][0]
 export const layers = {
@@ -114,21 +124,21 @@ function arrange(layer: Layer) {
       cy + ry * radius * Math.sin(angle),
     ]
     return {
-      x,
-      y,
-      baseX: x,
-      baseY: y,
-      cx,
-      cy,
-      rx,
-      ry,
+      x: x * mapScale,
+      y: y * mapScale,
+      baseX: x * mapScale,
+      baseY: y * mapScale,
+      cx: cx * mapScale,
+      cy: cy * mapScale,
+      rx: rx * mapScale,
+      ry: ry * mapScale,
       id: n.id,
       anchored: !!anchors[n.id] || counts.get(region) === 1,
     }
   })
   const points = Object.fromEntries(dots.map((d) => [d.id, d]))
   const links = connections.filter((l) => points[l.from] && points[l.to])
-  for (let tick = 0; tick < 90; tick++) {
+  for (let tick = 0; tick < 140; tick++) {
     const strength = Math.max(0, 1 - tick / 72)
     for (const d of dots) {
       const spring = (d.anchored ? 0.55 : 0.07) * strength
@@ -157,8 +167,9 @@ function arrange(layer: Layer) {
         const b = dots[j]
         const dx = b.x - a.x,
           dy = b.y - a.y
+        const clearance = layer === 'surface' ? 56 : 148
+        if (Math.abs(dx) >= clearance || Math.abs(dy) >= clearance) continue
         const dist = Math.hypot(dx, dy) || 0.01
-        const clearance = layer === 'surface' ? 54 : 117
         if (dist >= clearance) continue
         const push = ((clearance - dist) / dist) * 0.51
         a.x -= dx * push
@@ -166,8 +177,8 @@ function arrange(layer: Layer) {
         b.x += dx * push
         b.y += dy * push
       }
-      a.x = Math.min(1263, Math.max(37, a.x))
-      a.y = Math.min(850, Math.max(30, a.y))
+      a.x = Math.min(1263 * mapScale, Math.max(37 * mapScale, a.x))
+      a.y = Math.min(850 * mapScale, Math.max(30 * mapScale, a.y))
     }
   }
   return points

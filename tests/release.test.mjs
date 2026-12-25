@@ -25,9 +25,9 @@ test('all locked runtime packages have distribution notices', () => {
     assert.ok(config.includes("'" + key.split('node_modules/').at(-1) + "'"), key)
   }
 })
-test('release coverage and observation counts stay consistent', () => {
+test('release coverage and targeted game patch stay consistent', () => {
   const data = auditData()
-  assert.equal(data.patch, 'unverified')
+  assert.equal(data.patch, '1.17.2/1.17.3')
   for (const doc of ['docs/roadmap.md', 'docs/p3/verification.md', 'docs/p4/data.md'])
     assert.ok(read(doc).includes(String(data.referenceValues)), doc)
   assert.ok(read('README.md').includes(data.sources + ' 条来源'))

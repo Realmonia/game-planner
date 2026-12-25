@@ -1,3 +1,5 @@
+import { isSomber } from '../games/elden-ring/equipment'
+import { SupplyReason } from './SupplyReason'
 import { useState, useLayoutEffect, useRef } from 'react'
 import { ArrowRight, Ban, ChevronRight, Flag, GitFork, Swords, Undo2 } from 'lucide-react'
 import { createPortal } from 'react-dom'
@@ -176,12 +178,7 @@ function BattleSupplies({ thread = true, desk, trial, host, source }: BranchProp
         if (!entry) return <SupplyPoint desk={{ ...desk, edit: change }} id={id} key={id} />
         const name = supplyLabels[id] ?? site(id)
         const old = usedBy(base.supply, id)
-        const note =
-          old && old.boss !== entry.host
-            ? '原在' + title(old.boss) + '前'
-            : name !== entry.name
-              ? name
-              : '战前能力'
+        const note = old && old.boss !== entry.host ? '原在' + title(old.boss) + '前' : '战前准备'
         return (
           <div className="encounterJump" key={id}>
             <button aria-label={'规划' + entry.name} onClick={() => trial(v.d, id)}>
@@ -191,6 +188,7 @@ function BattleSupplies({ thread = true, desk, trial, host, source }: BranchProp
                 <ChevronRight />
               </small>
             </button>
+            <SupplyReason v={v} f={entry.source!} />
             <button
               aria-label={'排除' + name}
               title={'排除' + name}
@@ -227,7 +225,7 @@ function BattleSupplies({ thread = true, desk, trial, host, source }: BranchProp
             onChange={(e) => desk.edit({ ...p, path: e.target.value as Prep['path'] }, '按取材偏好重算')}
           >
             {Object.entries(paths)
-              .filter(([k]) => k !== (p.weapon === 'veil' ? 'thrift' : 'road'))
+              .filter(([k]) => k !== (isSomber(p.weapon) ? 'thrift' : 'road'))
               .map(([k, t]) => (
                 <option key={k} value={k}>
                   {k === 'thrift' ? '优先野外采集' : t}
@@ -304,7 +302,7 @@ function BattleSupplies({ thread = true, desk, trial, host, source }: BranchProp
       )}
       {report && spare.length > 0 && (
         <>
-          <h4>备选来源</h4>
+          <h4>备选来源 · 未排入</h4>
           {points(spare)}
         </>
       )}

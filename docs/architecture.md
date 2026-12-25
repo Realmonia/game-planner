@@ -67,4 +67,4 @@ P2 使用 [checkRoute](../src/games/elden-ring/draft.ts) 共同校验步骤编�
 
 P1.5 沿用现有前端和 Node 测试工具。通用推导器见 [progression.ts](../src/core/progression.ts)，具体行动、来源索引、偏好与样例见[游戏包](../src/games/elden-ring/progress.ts)。地图与局部交付推演复用相同条件。可执行子集限一次性里程碑，支持全部前置、任一分支、截止窗口、暂时停顿和三值事实。上文其余能力仍属设计范围。
 
-P3.9 的[正式规划网](../src/planning/Workspace.tsx)独立于评审原型。共用进度引擎和步骤编辑器，格式 5 只保存输入，重新计算战前状态。实玩和草稿分别维护，显式带入时建立新起点。P4 先将[结局条件](../src/games/elden-ring/endings.ts)与路线回放合并显示，手填事实绑定草稿。新增数据用[引用检查](../scripts/check-data.mjs)和正常、冲突路线验证，实机核验单独记录。
+三页使用[同一个规划会话](../src/journey/app.tsx)。加载方案后用当前规则重建路线和战前状态。只有新周目起点可以直接进入三页。详见[数据模型与存储](p4/model.md)。

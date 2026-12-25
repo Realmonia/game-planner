@@ -125,3 +125,76 @@
 .flaskPick[data-current='true'] {
   outline: 1px solid #9e865a;
 }
+
+.branch .supplies:has(.encounterJump) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.supplies .encounterJump {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 34px;
+}
+.supplies .encounterJump > button:first-child {
+  grid-area: 1 / 1;
+  flex-direction: row;
+  justify-content: space-between;
+  text-align: left;
+  padding: 7px 10px 0;
+  font-size: 13px;
+}
+.supplies .encounterJump > button:last-child {
+  grid-area: 1 / 2;
+  min-height: 30px;
+  width: auto;
+}
+.encounterJump > .supplyReason {
+  grid-area: 2 / 1 / 3 / 3;
+}
+.supplyReason {
+  min-width: 0;
+  background: #1b302c;
+  border-radius: 6px;
+  overflow-wrap: anywhere;
+}
+.supplyReason > button[aria-expanded] {
+  width: 100%;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  min-height: 30px;
+  padding: 5px 10px;
+  text-align: left;
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: normal;
+  color: #c9dbd4;
+  border: 0;
+}
+.supplyReason > button[aria-expanded]:hover,
+.supplyReason > button[aria-expanded='true'] {
+  color: #f3d593;
+  background: #293c33;
+}
+.supplyReason button svg.lucide {
+  color: #f3d593;
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+.supplyReason > div:not([hidden]) {
+  padding: 9px 11px;
+  font-size: 12px;
+  background: #12221f;
+  line-height: 1.6;
+}
+.supplyReason > div p {
+  font-size: inherit;
+  margin: 5px 0 0;
+}
+.supplyReason > div .withoutSource {
+  color: #f3d593;
+  border-top: 1px solid #3b5148;
+  margin-top: 9px;
+  padding-top: 7px;
+}

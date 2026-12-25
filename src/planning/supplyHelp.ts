@@ -1,4 +1,5 @@
-import { armId, itemsById } from '../games/elden-ring/equipment.ts'
+import { resourceNote } from '../games/elden-ring/resources.ts'
+import { presetItems, armId, itemsById } from '../games/elden-ring/equipment.ts'
 import { engine } from '../games/elden-ring/progress.ts'
 import { approach } from './approach.ts'
 import { configure, encounters, place, rack, routeGates, type Session } from './arsenal.ts'
@@ -78,9 +79,25 @@ export function supplyOffers(v: View, a: Fight) {
           '。请调整顺序或换装。',
       )
     let next: Session = extra?.next ?? d
+    if (extra) {
+      const { pins: prior, goals: scheduled } = rack(next)
+      const pins = { ...prior },
+        goals = { ...scheduled }
+      for (const key of extra.path) {
+        delete pins[key]
+        if (goals['site/' + key]) {
+          goals[key] = { ...goals['site/' + key], ...goals[key] }
+          delete goals['site/' + key]
+        }
+      }
+      next = configure(next, { pins, goals })
+    }
     const chain = [
       ...(extra?.path.map(label) ?? []),
-      ...fights.map((id) => enemy[id]).filter((name) => !detail.includes(name)),
+      ...fights
+        .filter((id) => !extra?.path.includes(id as Key))
+        .map((id) => enemy[id])
+        .filter((name) => !detail.includes(name)),
     ]
     for (const id of fights) if (!next.route.includes(id as Key)) next = place(next, id, a.host)
     // The main fight is a scheduling window. Its side encounters each have a
@@ -216,7 +233,9 @@ export function supplyOffers(v: View, a: Fight) {
       ? ''
       : source.random
         ? ' · 仅在实际刷到后确认。'
-        : ' · 请核对额外条件后确认。'
+        : resourceNote(source)
+          ? ' · 请为本次获取单独备好' + resourceNote(source) + '，核对其他用途后确认。'
+          : ' · 请核对额外条件后确认。'
     offer(item.name, source.note + reason, {
       gate: source.gate,
       boss: source.boss,
@@ -230,9 +249,9 @@ export function supplyOffers(v: View, a: Fight) {
     if (before.weapons[id]?.owned) continue
     const weapon = r.list.find((w) => w.id === id)
     if (!weapon || planned.has(weapon.name)) continue
-    if (id === 'veil' || id === 'sword')
-      offer(weapon.name, '取得' + weapon.name, { gate: id, weaponId: id })
-    else if (id === 'glaive') offer(weapon.name, '取得剑刃戟', { boss: 'bellum', weaponId: id })
+    const source = presetItems.get(id)?.paths[0]
+    if (source?.gate || source?.boss)
+      offer(weapon.name, source.note, { gate: source.gate, boss: source.boss, weaponId: id })
     else if (id.startsWith('gear-') && itemsById.has(id.slice(5)))
       offers.push({
         name: weapon.name,

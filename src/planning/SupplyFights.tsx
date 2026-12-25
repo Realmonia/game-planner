@@ -116,7 +116,6 @@ export function EncounterDetail({
   })
   return (
     <>
-      {state.weapons.glaive && !state.weapons.glaive.owned && <p>此时还没有剑刃戟，可选用其他武器。</p>}
       {offers.length > 1 ? (
         <details>
           <summary>可提前强化 · {offers.length} 把</summary>

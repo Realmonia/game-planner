@@ -1,15 +1,16 @@
 {
   "name": "game-planner-elden-ring",
   "private": true,
-  "version": "0.4.0-beta.2",
+  "version": "0.4.0-beta.3",
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "audit:hardcodes": "node scripts/audit-hardcodes.mjs",
     "data:check": "node scripts/check-data.mjs && node scripts/coverage.mjs && node scripts/check-evidence.mjs && node scripts/check-story.mjs",
     "evidence:write": "node scripts/check-evidence.mjs --write",
     "data:web": "node scripts/web-sources.mjs",
     "coverage:write": "node scripts/coverage.mjs --write && node scripts/check-story.mjs --write",
-    "build": "tsc --noEmit && vite build && node scripts/observe.mjs",
+    "build": "tsc --noEmit && vite build && node scripts/check-dist.mjs && node scripts/observe.mjs",
     "test": "node --test docs/p0/probe.test.mjs tests/*.test.mjs",
     "check:ui": "node scripts/check-ui.mjs",
     "check:workspace": "node scripts/check-ui.mjs --workspace",

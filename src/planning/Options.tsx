@@ -1,6 +1,8 @@
+import { isSomber } from '../games/elden-ring/equipment'
+import { nightGate } from '../games/elden-ring/progress'
 import { useState, type ReactNode } from 'react'
 import { paths, affinities, type Prep } from '../games/elden-ring/preparation'
-import { sites, routes, veins, byId, yieldCount } from '../games/elden-ring/sources'
+import { sites, routes, veins, mineLandmarks, byId, yieldCount } from '../games/elden-ring/sources'
 import { configure, rack } from './arsenal'
 import { label, toggle } from './model'
 import type { Desk } from './logic'
@@ -71,7 +73,7 @@ export function Options({
                   onChange={(e) => update({ path: e.target.value as Prep['path'] })}
                 >
                   {Object.entries(paths)
-                    .filter(([k]) => k !== (p.weapon === 'veil' ? 'thrift' : 'road'))
+                    .filter(([k]) => k !== (isSomber(p.weapon) ? 'thrift' : 'road'))
                     .map(([k, v]) => (
                       <option key={k} value={k}>
                         {k === 'thrift' ? '优先野外采集' : v}
@@ -79,7 +81,7 @@ export function Options({
                     ))}
                 </select>
               </label>
-              {p.weapon === 'glaive' && (
+              {!isSomber(p.weapon) && (
                 <label className="settingLine">
                   质变
                   <select
@@ -94,8 +96,12 @@ export function Options({
                   </select>
                 </label>
               )}
-              {input('允许夜战', p.night, (night) => update({ night }))}
-              {p.weapon === 'glaive' &&
+              {d.excluded?.includes(nightGate) ? (
+                <small>周目目标已限制夜战</small>
+              ) : (
+                input('允许夜战', p.night, (night) => update({ night }))
+              )}
+              {!isSomber(p.weapon) &&
                 input('允许王朝与深根绕行', p.extended, (extended) => update({ extended }))}
             </>
           ) : (
@@ -153,11 +159,16 @@ export function Options({
                       <summary>
                         计划采集 {yieldCount(byId.get(s.id)!, p.excluded)} / {veins[s.id].length} 块
                       </summary>
-                      <small>按自己的拾取顺序编号，取消已拿过或想跳过的矿点。整洞排除优先。</small>
+                      <small>
+                        {mineLandmarks[s.id] ? '按地标选择计划采集的矿点。' : '按自己的拾取顺序编号。'}
+                        取消想跳过的矿点，整洞排除优先。
+                      </small>
                       {veins[s.id].map((key, i) => (
                         <div key={key}>
-                          {input('第 ' + (i + 1) + ' 块', !p.excluded.includes(key), () =>
-                            update({ excluded: toggle(p.excluded, key) }),
+                          {input(
+                            mineLandmarks[s.id]?.[i] ?? '第 ' + (i + 1) + ' 块',
+                            !p.excluded.includes(key),
+                            () => update({ excluded: toggle(p.excluded, key) }),
                           )}
                         </div>
                       ))}

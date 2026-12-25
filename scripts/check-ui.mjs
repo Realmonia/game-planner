@@ -3,11 +3,12 @@ import { spawnSync } from 'node:child_process'
 const mobile = process.argv.includes('--with-mobile')
 const workspace = process.argv.includes('--workspace')
 const checks = [
-  ...(workspace ? [] : [['tests/observe-browser.mjs'], ['tests/browser.mjs']]),
-  ['prototypes/p39/fusion/check.mjs', '--production'],
-  ['tests/workspace-browser.mjs'],
+  ...(workspace ? [] : [['tests/observe-browser.mjs']]),
+  ['tests/demo-browser.mjs'],
   ['tests/journey-browser.mjs'],
+  ['tests/saving-browser.mjs'],
   ['tests/equipment-browser.mjs'],
+  ['tests/route-readiness-browser.mjs'],
   ['tests/trial-browser.mjs'],
   ['tests/encounters-browser.mjs'],
 ]

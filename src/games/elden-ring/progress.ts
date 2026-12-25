@@ -1,3 +1,6 @@
+import { supplyAdditions } from './supplyRecords.ts'
+import { npcAdditions } from './npcReview.ts'
+import { extraSteps, extraRules } from './supplement.ts'
 import { storySteps, storyRules } from './story.ts'
 import { runeSources, requiredRunes } from './greatRunes.ts'
 import { createEngine, type Rule, type Snapshot } from '../../core/progression.ts'
@@ -31,7 +34,7 @@ export const originalSteps = {
     '听取塞尔维斯的计划',
     'caria',
     'seluvis',
-    '处理药水、调查地下室并推进傀儡交易与对话，直到他索要琥珀星光。',
+    '刷新后再用星光碎片购买傀儡，继续交谈直到他索要琥珀星光。',
   ),
   amber: step('取得琥珀星光', 'altus', 'seluvis', '从亚坛大道的三叉口前往附近山谷，在雕像下拾取。'),
   charm: step(
@@ -145,7 +148,7 @@ export const originalSteps = {
     '本体常规结局样例。假定没有癫火锁定，在濒毁玛莉卡处选择修复艾尔登法环。',
   ),
 }
-export const steps = { ...originalSteps, ...storySteps }
+export const steps = { ...originalSteps, ...storySteps, ...extraSteps }
 export type Key = keyof typeof steps
 export type RecordState = Snapshot<Key>
 export const rules: Record<Key, Rule<Key>> = {
@@ -158,29 +161,33 @@ export const rules: Record<Key, Rule<Key>> = {
   altus: { oneOf: ['lift', 'cliff'] },
   loretta: {},
   joined: { needs: ['loretta'], pause: { from: 'festival', until: 'radahn' } },
-  scheme: { needs: ['joined'], before: ['delivered'] },
+  scheme: { needs: ['puppets'], before: ['delivered'] },
   amber: { needs: ['altus'] },
   charm: { needs: ['scheme', 'amber'], before: ['delivered'] },
   grace: { needs: ['altus'] },
-  intel: { needs: ['joined'], before: ['grace', 'delivered'] },
+  intel: { needs: ['sellenLetter'], before: ['grace', 'delivered'] },
   festival: { oneOf: ['grace', 'intel'] },
   radahn: { needs: ['festival'] },
   nokron: { needs: ['radahn'] },
   mimic: { needs: ['nokron'] },
   knife: { needs: ['joined', 'mimic'] },
-  delivered: { needs: ['knife', 'joined'] },
-  doll: { needs: ['delivered'] },
+  delivered: { needs: ['knife', 'joined'], pause: { from: 'amberBetrayal', until: 'ranniAbsolve' } },
+  doll: { needs: ['ranniPortal'] },
   shadow: { needs: ['doll'] },
   academyKey: {},
   wolf: { needs: ['academyKey'] },
   queen: { needs: ['wolf'] },
   ring: { needs: ['shadow', 'queen'] },
-  lakeRot: { via: ['doll', 'roots'] },
-  astel: { needs: ['lakeRot'] },
+  lakeRot: { via: ['doll', 'deepAccess'] },
+  astel: { needs: ['waterfall'] },
   moon: { needs: ['ring', 'astel'] },
   sword: { needs: ['moon'] },
   sentinel: { needs: ['altus'] },
-  capital: { via: ['sentinel', 'champions'], count: { of: runeSources, min: requiredRunes } },
+  capital: {
+    needs: ['audience'],
+    via: ['sentinel', 'champions'],
+    count: { of: runeSources, min: requiredRunes },
+  },
   shade: { needs: ['capital'] },
   bolt: { needs: ['shade'], before: ['maliketh'] },
   morgott: { needs: ['shade'] },
@@ -194,7 +201,10 @@ export const rules: Record<Key, Rule<Key>> = {
   beast: { needs: ['loux'], defer: true },
   mend: { needs: ['beast'], defer: true, terminal: true, pause: { from: 'frenzy', until: 'cure' } },
   ...storyRules,
+  ...extraRules,
 }
+export const preferredOpening: Key[] = ['hold']
+export const nightGate: Key = 'nightAccess'
 export const engine = createEngine<Key>(rules)
 export const keys = engine.keys
 // A separate entry can require a loadout without granting a Boss reward.
@@ -210,6 +220,12 @@ export const presets = {
     'lift',
     'loretta',
     'joined',
+    'hold',
+    'blaidPotion',
+    'discardPotion',
+    'selShop',
+    'potionCellar',
+    'puppets',
     'scheme',
     'amber',
     'grace',
@@ -235,7 +251,8 @@ export function preferences(s: RecordState, avoid: boolean, blade: boolean, goal
     !engine.analyze(s).dependencies(goals).has('sentinel') &&
     engine.value(s, 'altus') !== true
   )
-    prefer.unshift('loretta', 'joined', 'intel')
+    prefer.unshift('loretta', 'joined', 'siofraWell', 'blaiddStudy', 'pumpkin', 'sellenLetter', 'intel')
+  prefer.unshift(...preferredOpening)
   return { blocked: new Set(keys.filter((k) => avoid && steps[k].boss)), prefer }
 }
 export function analyze(s: RecordState, goals: Key[], avoid: boolean, blade: boolean) {
@@ -261,3 +278,43 @@ export function analyze(s: RecordState, goals: Key[], avoid: boolean, blade: boo
   }
 }
 export type Analysis = ReturnType<typeof analyze>
+
+// Plans predating the expanded pack can only be extended, never reordered.
+// No missing original steps, excluded steps, or existing later steps may be
+// silently inserted as prerequisites. Check every prefix with today's gates.
+export const legacyKeys = Object.keys({ ...originalSteps, ...storySteps }) as Key[]
+export const packAdditions: Key[] = ['patchesChest', ...npcAdditions, ...supplyAdditions]
+export const base6Keys = keys.filter(
+  (k) =>
+    !npcAdditions.includes(k as (typeof npcAdditions)[number]) &&
+    !supplyAdditions.includes(k as (typeof supplyAdditions)[number]),
+)
+export const priorPackKeys = base6Keys.filter(
+  (k) => !['patchesChest', 'henricus', 'weep-zamor'].includes(k),
+)
+export function expandLegacy(base: RecordState, order: Key[], excluded: Key[] = [], avoid = false) {
+  const previous = order.every((k) => legacyKeys.includes(k))
+    ? legacyKeys
+    : order.every((k) => priorPackKeys.includes(k))
+      ? priorPackKeys
+      : base6Keys
+  if (!order.every((k) => previous.includes(k))) return order
+  const block = new Set([...previous, ...excluded, ...(avoid ? routeBattles : [])])
+  const result: Key[] = []
+  let s = base
+  for (const key of order) {
+    if (engine.gate(s, key) !== true) {
+      const unlock = new Set(block)
+      unlock.delete(key)
+      const path = engine.solve(s, [key], unlock)
+      if (!path?.length || path.at(-1) !== key) return order
+      for (const k of path.slice(0, -1)) {
+        s = engine.apply(s, k)
+        result.push(k)
+      }
+    }
+    s = engine.apply(s, key)
+    result.push(key)
+  }
+  return result
+}

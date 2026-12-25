@@ -6,13 +6,14 @@ export const runeSources: ('godrick' | 'queen' | 'radahn' | 'rykard' | 'blood-lo
   'rykard',
   'blood-lord',
 ]
+export const runeGate = 'capital' as const
 export const requiredRunes = 2
 export const isRuneEdge = (from: string, to: string) =>
-  to === 'capital' && runeSources.some((id) => id === from)
+  to === runeGate && runeSources.some((id) => id === from)
 
 export function capitalRunes(items: readonly { id: string }[]) {
   const order = items.map((t) => t.id)
-  const city = order.indexOf('capital')
+  const city = order.indexOf(runeGate)
   const status = (id: string) => {
     const i = order.indexOf(id)
     if (i < 0) return 'absent'

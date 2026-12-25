@@ -1,14 +1,16 @@
+import { keyNodeIds, milestones } from './graphScope'
 import { capitalRunes } from '../games/elden-ring/greatRunes'
 import { GraphKey, NodeMenu, portals, planeNames } from './GraphHints'
 import { graphChange, isExcluded, type Command } from './graphActions'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Focus, ZoomIn, ZoomOut, LocateFixed } from 'lucide-react'
 import { atlas, type Layer } from '../games/elden-ring/world'
-import type { Key } from '../games/elden-ring/progress'
+import { rules, type Key } from '../games/elden-ring/progress'
 import { by, hint, type Journey, type Node, type Plan } from './model'
 import {
   edgeBends,
   areas,
+  mapScale,
   connections,
   geography,
   layers,
@@ -30,26 +32,10 @@ type Props = {
 }
 type Box = Point & { w: number; h: number }
 const fit = { x: 0, y: 0, z: 1 }
-const milestones = new Set([
-  'altus',
-  'morgott',
-  'radahn',
-  'queen',
-  'giant',
-  'godrick',
-  'maliketh',
-  'loux',
-  'malenia',
-  'beast',
-  'joined',
-  'tree-knight',
-  'rykard',
-  'mend',
-])
-
 function placeLabels(width: number, height: number, boxes: Box[]) {
   function reserve(text: string, point: Point, size: number, force = false, heading = false) {
-    const w = text.length * size + (heading ? 10 : 5),
+    const maxWidth = heading ? width : Math.min(width * 0.28, 192)
+    const w = Math.min(text.length * size, maxWidth) + (heading ? 10 : 5),
       h = size + 5
     const { x, y } = point
     const tries = heading
@@ -87,13 +73,14 @@ function placeLabels(width: number, height: number, boxes: Box[]) {
       if (a - w / 2 < 0 || b - h / 2 < 0 || a + w / 2 > width || b + h / 2 > height) continue
       if (boxes.some((r) => Math.abs(a - r.x) * 2 < w + r.w && Math.abs(b - r.y) * 2 < h + r.h)) continue
       boxes.push({ x: a, y: b, w, h })
-      return { left: a, top: b, fontSize: size }
+      return { left: a, top: b, fontSize: size, maxWidth }
     }
     if (force && x >= 0 && x <= width && y >= 0 && y <= height)
       return {
         left: Math.max(w / 2, Math.min(width - w / 2, x)),
         top: y < 34 ? y + 23 : y - 23,
         fontSize: size,
+        maxWidth,
         forced: true,
       }
   }
@@ -125,6 +112,13 @@ export default function RouteGraph({
   const [size, resize] = useState({ w: 1000, h: 690 })
   const [view, move] = useState(fit)
   const [layer, setLayer] = useState(planeOf(n))
+  const [all, showAll] = useState(() => {
+    try {
+      return localStorage.getItem('gp.graph.scope') === 'all'
+    } catch {
+      return false
+    }
+  })
   const [depth, setDepth] = useState<0 | 1 | 2>(0)
   const [hover, inspect] = useState('')
   const [menu, setMenu] = useState<{ point: Point; node: Node }>()
@@ -172,12 +166,23 @@ export default function RouteGraph({
   const { z } = view
   const center = { x: w / 2, y: h / 2 }
   const coords = useMemo(() => (depth ? localPositions(n.id, depth) : geography), [n.id, depth])
-  const listing = depth ? Object.keys(coords).map((id) => by[id]) : layers[layer]
-  const sx = ((w - 28) / 1300) * z,
-    sy = ((h - 16) / 880) * z
+  const selected = open || depth ? n.id : ''
+  const visible = useMemo(() => {
+    if (all) return layers
+    const ids = keyNodeIds(p, j, selected)
+    return {
+      surface: layers.surface.filter((t) => ids.has(t.id)),
+      underground: layers.underground.filter((t) => ids.has(t.id)),
+    }
+  }, [p, j, selected, all])
+  const listing = depth ? Object.keys(coords).map((id) => by[id]) : visible[layer]
+  const compact = !depth && !all
+  const scale = depth ? 1 : mapScale
+  const sx = ((w - 28) / (1300 * scale)) * z,
+    sy = ((h - 16) / (880 * scale)) * z
   const project = ({ x, y }: Point) => ({
-    x: center.x + view.x + (x - 650) * sx,
-    y: center.y + view.y + (y - 440) * sy,
+    x: center.x + view.x + (x - 650 * scale) * sx,
+    y: center.y + view.y + (y - 440 * scale) * sy,
   })
   const points = Object.fromEntries(listing.map((t) => [t.id, project(coords[t.id])]))
   useLayoutEffect(() => {
@@ -210,6 +215,17 @@ export default function RouteGraph({
         move((v) => ({ ...v, x: v.x + center.x - x, y: v.y + center.y - y }))
     }
   }, [n.id, open, focusRequest, depth])
+  function changeScope(full: boolean) {
+    clearPending()
+    setMenu(undefined)
+    inspect('')
+    showAll(full)
+    try {
+      localStorage.setItem('gp.graph.scope', full ? 'all' : 'key')
+    } catch {
+      /* view-only preference */
+    }
+  }
   function changeLayer(next: Layer) {
     setLayer(next)
     setDepth(0)
@@ -218,7 +234,6 @@ export default function RouteGraph({
     move(fit)
     if (planeOf(n) !== next) close()
   }
-  const selected = open || depth ? n.id : ''
   const focus = points[hover] ? hover : selected
   const battleByNode = new Map(j.battles.map((b) => [b.source?.id ?? b.id, b]))
   const host = battleByNode.get(selected)?.host
@@ -275,7 +290,7 @@ export default function RouteGraph({
         '前' +
         (order ? ' · 补给战 ' + order + '/' + sources.length : '')
       : i
-        ? (id === 'festival' || id === 'altus' ? '解锁 · ' : '') +
+        ? (rules[id as Key]?.oneOf ? '解锁 · ' : '') +
           '第 ' +
           i +
           ' 步' +
@@ -332,7 +347,8 @@ export default function RouteGraph({
   const labels = new Map<string, ReturnType<typeof reserve>>()
   const ranked = [...dots].sort((a, b) => b.priority - a.priority)
   function name(d: (typeof dots)[number]) {
-    if (d.priority < 3 && !depth && layer === 'surface' && z < (d.priority === 2 ? 1.35 : 1.7)) return
+    if (all && d.priority < 3 && !depth && layer === 'surface' && z < (d.priority === 2 ? 1.35 : 1.7))
+      return
     labels.set(
       d.id,
       reserve(
@@ -343,11 +359,13 @@ export default function RouteGraph({
       ),
     )
   }
-  ranked.filter((d) => d.priority >= 5).forEach(name)
+  const labelFirst = compact ? 4 : 5
+  ranked.filter((d) => d.priority >= labelFirst).forEach(name)
+  const occupied = new Set(listing.map(regionOf))
   const regions = depth
     ? []
     : areas
-        .filter((a) => a.layer === layer)
+        .filter((a) => a.layer === layer && (!compact || occupied.has(a.id)))
         .map((a) => {
           const pos = project(a)
           const label = listing.some((t) => t.short === a.name && labels.get(t.id))
@@ -355,7 +373,7 @@ export default function RouteGraph({
             : reserve(a.name, { x: pos.x, y: pos.y - a.ry * sy * 0.89 }, z > 1.4 ? 16 : 14, false, true)
           return { ...a, pos, label }
         })
-  ranked.filter((d) => d.priority < 5).forEach(name)
+  ranked.filter((d) => d.priority < labelFirst).forEach(name)
   if (hover && points[hover] && !labels.get(hover)) {
     labels.set(hover, reserve(by[hover].short, points[hover], 14, true))
   }
@@ -369,10 +387,28 @@ export default function RouteGraph({
   return (
     <>
       <div className="planeTools" role="group" aria-label="规划图层">
+        {!depth && (
+          <div className="graphScope" role="group" aria-label="节点范围">
+            <button
+              aria-pressed={!all}
+              onClick={() => changeScope(false)}
+              title="当前路线、目标、装备来源和直接前置。搜索可临时显示其他节点"
+            >
+              关键节点
+            </button>
+            <button
+              aria-pressed={all}
+              onClick={() => changeScope(true)}
+              title="显示全部剧情、战斗和支线"
+            >
+              全部节点
+            </button>
+          </div>
+        )}
         {(['surface', 'underground'] as const).map((key) => (
           <button key={key} aria-pressed={!depth && layer === key} onClick={() => changeLayer(key)}>
             {planeNames[key]}
-            <span>{layers[key].length}</span>
+            <span>{visible[key].length}</span>
           </button>
         ))}
         <button
@@ -396,6 +432,7 @@ export default function RouteGraph({
       <div
         ref={field}
         className={'graph ' + (depth ? 'local' : layer)}
+        data-scope={depth ? 'local' : all ? 'all' : 'key'}
         aria-label="路线关系图"
         onPointerDown={(e) => {
           if (e.button !== 0 || (e.target as HTMLElement).closest('button')) return
@@ -502,7 +539,7 @@ export default function RouteGraph({
         )}
         {dots.map(({ id, t, point, i, gap, order, related, star, major, status, excluded, supply }) => {
           const label = labels.get(id)
-          const title = atlas[regionOf(t)].name + ' · ' + t.short + ' · ' + status
+          const title = atlas[regionOf(t)].name + ' · ' + t.name + ' · ' + status
           return (
             <button
               key={id}
@@ -570,6 +607,7 @@ export default function RouteGraph({
                         left: label.left - point.x + 12,
                         top: label.top - point.y + 12,
                         fontSize: label.fontSize,
+                        maxWidth: label.maxWidth,
                       }
                     : undefined
                 }
@@ -581,6 +619,12 @@ export default function RouteGraph({
             </button>
           )
         })}
+        {compact && !dots.length && (
+          <p className="lone">
+            {planeNames[layer]}暂无关键节点。
+            <button onClick={() => changeScope(true)}>查看全部节点</button>
+          </p>
+        )}
         {!!depth && dots.length === 1 && <p className="lone">该节点暂无已记录的直接前置或后续关系</p>}
       </div>
       <div className="control">

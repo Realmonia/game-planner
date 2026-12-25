@@ -1,11 +1,30 @@
+import { heartDates, planSupplies } from '../games/elden-ring/routeSupplies.ts'
+import { checkRegression } from '../games/elden-ring/npcCasting.ts'
+import { questOutcomes } from '../games/elden-ring/objectives.ts'
+import {
+  openingAction,
+  entrances,
+  witnesses,
+  closingAt,
+  stepNotes,
+} from '../games/elden-ring/itinerary.ts'
+import { spendingLog, lockCost, resourceNote, resourceReview } from '../games/elden-ring/resources.ts'
+import {
+  legacyGoals,
+  legacyOrder,
+  upgradeSingle,
+  type SingleWeaponDraft,
+} from '../storage/legacyJourney.ts'
 import { acquisitions } from '../games/elden-ring/equipment.ts'
 import { prerequisites } from './kitPlan.ts'
 import { access } from '../planning/charmAccess.ts'
 import { charmById } from '../planning/attributes.ts'
 import {
   engine,
+  rules,
   isBattle,
   freshStart,
+  expandLegacy,
   steps,
   keys,
   type Key,
@@ -21,23 +40,18 @@ import {
   siteParents,
   forStorage,
   setup,
-  assign,
-  place,
 } from '../planning/arsenal.ts'
 import { checkRoute } from '../games/elden-ring/draft.ts'
-import { derive, emptyIntent, validIntent, listFor, type Intent } from './goals.ts'
+import { derive, emptyIntent, validIntent, listFor, legacyIntent, type Intent } from './goals.ts'
 import { start, byId } from '../planning/model.ts'
 import { book } from '../planning/ledger.ts'
 import { pickupName } from '../games/elden-ring/campaign.ts'
 import { inspectPlan } from '../planning/plan.ts'
-import { validWorkspace, type WorkspaceData } from '../storage/workspace.ts'
+import { migrateBattleFields, validWorkspace, type WorkspaceData } from '../storage/workspace.ts'
 import { results } from '../planning/readiness.ts'
 import { newPrep } from '../games/elden-ring/preparation.ts'
 import { enemy } from '../planning/supplyReplay.ts'
 export { steps, keys, engine, link }
-const samplePhases = ['月隐开局', '亚坛与祭典', '永恒之城', '月光祭坛', '王城与终局']
-export const phaseEnds: Key[] = ['joined', 'radahn', 'shadow', 'sword', 'mend']
-const firstSheet = setup({ ...start('fresh'), prep: { ...newPrep('veil'), path: 'road' } })
 export type Plan = {
   intent?: Intent
   via?: 'lift' | 'cliff'
@@ -47,13 +61,6 @@ export type Plan = {
   workspace: WorkspaceData
   order?: Key[]
   checked: string[]
-}
-export const initial: Plan = {
-  name: '月隐与菈妮',
-  cliff: false,
-  optional: [],
-  checked: [],
-  workspace: forStorage(firstSheet, []).workspace!,
 }
 export function blank(): Plan {
   const base = setup({ ...start('fresh'), prep: { ...newPrep('veil'), checks: [] } })
@@ -68,19 +75,29 @@ export function blank(): Plan {
     order: [],
   }
 }
-export function prepared(plan: Plan, d: Session): Plan {
-  // A trial may insert real detours as well as changing the order of existing fights.
-  const additions = plan.intent && plan.order ? d.route.filter((k) => !plan.order!.includes(k)) : []
+// The example has implicit goals. Once a player accepts a detour it needs the
+// same explicit route as a custom plan, including any new gate witnesses.
+function acceptOrder(plan: Plan, route: Key[]) {
+  const previous = plan.order ?? (plan.intent ? [] : legacyOrder(plan))
+  const additions = route.filter((k) => !previous.includes(k))
+  const explicit = !plan.intent && additions.length > 0
   return {
     ...plan,
     optional: [...new Set([...plan.optional, ...additions])],
+    order: route,
+    intent: explicit ? legacyIntent : plan.intent,
+    via: explicit && plan.cliff ? ('cliff' as const) : plan.via,
+  }
+}
+export function prepared(plan: Plan, d: Session): Plan {
+  const accepted = acceptOrder(plan, d.route)
+  return {
+    ...accepted,
     workspace: forStorage(d, plan.workspace.stars).workspace!,
-    order: d.route,
-    intent: plan.intent ? { ...plan.intent, outfit: d.outfit } : undefined,
+    intent: accepted.intent ? { ...accepted.intent, outfit: d.outfit } : undefined,
   }
 }
 
-export const optKeys: Key[] = ['scheme', 'amber', 'charm', 'bolt', 'intel']
 export const placeOf: Record<string, Id> = {
   ...Object.fromEntries(sites.flatMap((s) => (s.place ? [[s.id, s.place]] : []))),
   bellum: 'lake',
@@ -121,7 +138,7 @@ export const nodes: Node[] = [
     .map((s) => ({
       id: s.id,
       short: enemy[s.id],
-      name: enemy[s.id],
+      name: s.name,
       place: placeOf[s.id],
       detail: [s.detail, s.kind, ...(s.rewards ?? [])].filter(Boolean).join(' · '),
       night: s.night,
@@ -136,6 +153,10 @@ export const by = Object.fromEntries(nodes.map((n) => [n.id, n])) as Record<stri
 export const hint = (n: Node) => (n.site ? rewardHint(n.id) : '')
 export type Visit = {
   gear?: boolean
+  fight?: boolean
+  pending?: boolean
+  needsCasting?: boolean
+  supplyAdvice?: string
   pickup?: string
   detail?: string
   id: string
@@ -149,12 +170,37 @@ export type Visit = {
 export const num = (n: number) => String(n).padStart(2, '0')
 export const fmt = (n: number) => n.toLocaleString('en-US')
 // The first demo stored a single weapon and fixed supply placements. Import those choices once.
-export function restore(
-  raw:
-    Plan | (Omit<Plan, 'workspace'> & { min: Record<string, number>; mine: boolean; fights: string[] }),
-): Plan {
+export function restore(raw: Plan | SingleWeaponDraft): Plan {
   if ('workspace' in raw) {
-    if (!validWorkspace(raw.workspace)) throw Error('无效的战前配置')
+    if (!validWorkspace(raw.workspace)) {
+      const workspace = migrateBattleFields(raw.workspace)
+      if (!validWorkspace(workspace)) throw Error('无效的战前配置')
+      raw = {
+        ...raw,
+        workspace,
+        intent: raw.intent ? { ...raw.intent, outfit: workspace.outfit } : undefined,
+      }
+    }
+    // Older example saves can contain a valid accepted route even though the
+    // previous renderer stripped every step outside the shortest example.
+    if (
+      !raw.intent &&
+      Array.isArray(raw.order) &&
+      raw.order.length &&
+      raw.order.every((k) => keys.includes(k))
+    ) {
+      const order = expandLegacy(freshStart, raw.order)
+      const goals = [...listFor(legacyIntent, 'must'), ...raw.optional]
+      if (!checkRoute({ ...start('fresh'), route: order }, goals)) {
+        const state = order.reduce(engine.apply, freshStart)
+        if (goals.every((k) => engine.value(state, k) === true))
+          raw = acceptOrder({ ...raw, order: undefined }, order)
+      }
+    }
+    if (raw.intent && Array.isArray(raw.order) && validIntent(raw.intent)) {
+      const order = expandLegacy(freshStart, raw.order, listFor(raw.intent, 'exclude'))
+      if (order.length !== raw.order.length) raw = { ...raw, order }
+    }
     // Existing browser plans predate quest-aware pickups. Upgrade only if
     // acquisition rules added a missing milestone, preserving valid old orders.
     if (
@@ -173,27 +219,7 @@ export function restore(
     }
     return clean(raw)
   }
-  const { min, mine, fights, ...plan } = raw
-  const stop: Record<string, Key> = {
-    bellum: 'radahn',
-    iron: 'loretta',
-    greyoll: 'radahn',
-    bridge: 'radahn',
-    bell1: 'radahn',
-    'altus-beast': 'radahn',
-    'sellia-beast': 'loretta',
-    dynasty: 'sentinel',
-    roots: 'astel',
-  }
-  let d = setup({
-    ...start('fresh'),
-    prep: { ...newPrep('veil'), path: mine ? 'road' : 'buy', checks: [] },
-  })
-  for (const [id, value] of Object.entries(min)) {
-    if (value && by[id]?.fight) d = assign(d, by[id].site ? 'site/' + id : id, 'veil', value)
-  }
-  for (const id of fights) if (by[id]?.site) d = place(d, id, stop[id])
-  return clean({ ...plan, workspace: forStorage(d, []).workspace! })
+  return clean(upgradeSingle(raw, by))
 }
 
 const region: Record<string, Id> = {
@@ -253,7 +279,8 @@ function battleVisits(items: Visit[], battle: Battle, sub: Battle[], phase: numb
       phase,
       step,
       place: n.place,
-      label: id === 'veil' ? '盖尔坑道 · 击败土龙取得月隐' : n.name,
+      fight: true,
+      label: n.name,
       note,
     })
   }
@@ -332,52 +359,20 @@ function battleVisits(items: Visit[], battle: Battle, sub: Battle[], phase: numb
     })
 }
 // Reconstruct old example-only saves before the first goal edit.
-function sampleOrder(plan: Plan) {
-  const goals: Key[] = ['veil', 'sword', 'mend']
-  let seq = engine.solve(freshStart, goals, new Set<Key>([plan.cliff ? 'lift' : 'killed']), ['grace'])
-  if (!seq) throw Error('当前组合没有可用路线')
-  // Insert optional detours at their windows. Keep the player's main sequence intact.
-  const wants = (k: Key) => plan.optional.includes(k)
-  if (wants('intel')) seq.splice(seq.indexOf('grace'), 1, 'intel')
-  if (wants('scheme') || wants('charm')) seq.splice(seq.indexOf('joined') + 1, 0, 'scheme')
-  if (wants('amber') || wants('charm')) seq.splice(seq.indexOf('radahn'), 0, 'amber')
-  if (wants('charm')) seq.splice(seq.indexOf('radahn'), 0, 'charm')
-  if (wants('bolt')) seq.splice(seq.indexOf('shade') + 1, 0, 'bolt')
-
-  // Keep an accepted trial order verbatim. When a detour changes, retain priorities within the new gates.
-  if (plan.order?.length) {
-    const order = plan.order
-    const expected = seq
-    const merged = order.filter((k) => expected.includes(k))
-    for (const [i, k] of expected.entries()) {
-      if (merged.includes(k)) continue
-      const anchor = expected.slice(i + 1).find((x) => merged.includes(x))
-      merged.splice(anchor ? merged.indexOf(anchor) : merged.length, 0, k)
-    }
-    let state = freshStart
-    const legal = merged.every((k) => {
-      if (engine.gate(state, k) !== true) return false
-      state = engine.apply(state, k)
-      return true
-    })
-    const blocked = new Set(keys.filter((k) => !expected.includes(k)))
-    seq = legal ? merged : (engine.solve(freshStart, expected, blocked, merged) ?? expected)
-  }
-  return seq
-}
 export function project(plan: Plan) {
   const { intent } = plan
   if (intent && !validIntent(intent)) throw Error('无效的周目目标')
   const goals: Key[] = intent
     ? [...new Set([...listFor(intent, 'must'), ...prerequisites(plan.workspace.outfit)])]
-    : ['veil', 'sword', 'mend']
-  const seq = intent ? (plan.order ?? []) : sampleOrder(plan)
+    : legacyGoals.slice()
+  const seq = intent ? (plan.order ?? []) : legacyOrder(plan)
   const request = {
     ...start('fresh'),
     route: seq,
     goals,
     workspace: plan.workspace,
-    avoid: !!intent?.avoid,
+    // The engine's avoid flag is a hard ban. Journey preferences only rank candidates.
+    avoid: false,
     excluded: intent ? listFor(intent, 'exclude') : [],
   }
   if (intent) {
@@ -398,11 +393,9 @@ export function project(plan: Plan) {
   const { timeline } = book(v)
   const battles = results(v)
   const main = battles.filter((x) => !x.source)
-  // An early Radahn can precede joining Ranni. Always split at the actual milestones.
-  const ends = seq.flatMap((k, i) => (phaseEnds.includes(k) || i === seq.length - 1 ? [i] : []))
-  const phases = ends.map((i, index) =>
-    !intent && ends.length === 5 ? samplePhases[index] : by[seq[i]].short,
-  )
+  const chapters = new Set([...goals, ...plan.workspace.stars, ...keys.filter((k) => questOutcomes[k])])
+  const ends = seq.flatMap((k, i) => (chapters.has(k) || i === seq.length - 1 ? [i] : []))
+  const phases = ends.map((i) => steps[seq[i]].name)
 
   let phase = 0
   for (const [i, k] of seq.entries()) {
@@ -423,15 +416,12 @@ export function project(plan: Plan) {
         place: steps[k].place,
         label: steps[k].name,
         note:
-          k === 'forge'
-            ? frames[i].frenzy
-              ? '梅琳娜已离开，亲自点火'
-              : '与梅琳娜对话，由她点火'
-            : k === 'capital'
-              ? frames[i].sentinel
-                ? '从城门进入'
-                : '从深根底层传送'
-              : undefined,
+          stepNotes[k]?.(frames[i]) ??
+          (lockCost(k)
+            ? '需备' + lockCost(k)!.type + '，请核对数量'
+            : rules[k].via || rules[k].count
+              ? '已满足 · ' + witnesses(frames[i], k)
+              : undefined),
       })
     for (const stop of timeline[i + 1].picked) {
       // Open the supply plan at the next fight, keeping the actual pickup as the return visit.
@@ -443,7 +433,7 @@ export function project(plan: Plan) {
         focus: next,
         step: i + 1,
         phase,
-        place: stop.region ?? (stop.id === 'bellum' ? 'lake' : steps[stop.anchor].place),
+        place: stop.region ?? steps[stop.anchor].place,
         label: stop.place + ' · ' + pickupName(stop),
         note: '第 ' + (i + 1) + ' 步后拾取',
         detail:
@@ -458,18 +448,32 @@ export function project(plan: Plan) {
       plan.workspace.rack.list.find((w) => w.id === a.weaponId)?.fixed ||
       battles.some((b) => plan.workspace.rack.goals[b.id]?.[a.weaponId] != null),
   )
+  const goalsGear = outfit
+    ? acquisitions(outfit).map((a) => ({
+        ...a,
+        confirmed: !!a.source && !!outfit.confirmed?.includes(a.source.id),
+      }))
+    : []
+  const claims = [
+    ...goalsGear,
+    ...extraPickups
+      .filter((a) => !goalsGear.some((g) => g.item.id === a.item.id))
+      .map((a) => ({ ...a, start: false })),
+  ]
+  const resources = resourceReview(seq, claims)
+  const dates = heartDates(seq, claims, outfit?.by)
   if (outfit || extraPickups.length) {
-    if (!phases.length) phases.push('开局配装')
+    if (!phases.length) phases.push(outfit?.obtain?.length ? '物品获取' : '开局配装')
     const inserts = new Map<number, Visit[]>()
     const additional = new Set<string>()
-    const goals = outfit ? acquisitions(outfit) : []
-    for (const entry of [...goals, ...extraPickups.map((a) => ({ ...a, start: false }))]) {
-      const { item, source: s, start } = entry
+    for (const entry of claims) {
+      const { item, source: s, start, confirmed } = entry
       const local = 'weaponId' in entry
-      const confirmed = local ? entry.confirmed : outfit?.confirmed?.includes(s?.id ?? '')
       if (!s && !start) continue
       const gate = start ? undefined : s?.gate
-      const boundary = gate ? frames.findIndex((f) => engine.value(f, gate) === true) : 0
+      const unlock = gate ? frames.findIndex((f) => engine.value(f, gate) === true) : 0
+      const paid = !start && s ? dates.get(s.id) : undefined
+      const boundary = Math.max(unlock, paid ?? -1)
       if (local && boundary < 0) continue
       let anchor = boundary > 0 ? items.findIndex((v) => v.id === seq[boundary - 1]) + 1 : 0
       const extra = start ? undefined : s?.boss
@@ -481,9 +485,9 @@ export function project(plan: Plan) {
         ? battles.find((b) => plan.workspace.rack.goals[b.id]?.[entry.weaponId] != null)
         : undefined
       const focus =
-        (local ? (request?.source?.id ?? request?.id) : outfit?.by) ??
+        (local ? (request?.source?.id ?? request?.id) : entry.slot ? outfit?.by : undefined) ??
         seq[Math.max(0, boundary - 1)] ??
-        'left'
+        openingAction
       const rows = inserts.get(anchor) ?? []
       const phase = items[anchor]?.phase ?? items.at(-1)?.phase ?? 0
       const step = items[anchor]?.step ?? items.at(-1)?.step ?? 1
@@ -496,7 +500,8 @@ export function project(plan: Plan) {
             place: by[id].place,
             label: '前置战 · ' + b.name,
             detail: b.detail,
-            note: '需另行安排战斗',
+            note: '清单前置战 · 未计入战斗试排',
+            fight: true,
             gear: !local,
             phase,
             step,
@@ -504,18 +509,23 @@ export function project(plan: Plan) {
           additional.add(id)
         }
       }
+      const pending = !!(!start && (s?.conditional || s?.random) && !confirmed)
+      const cost = s && !start ? resourceNote(s) : ''
       rows.push({
+        pending,
         id: 'gear-' + (start ? 'owned-' + item.id : s!.id),
         focus,
         gear: !local,
         phase,
         step,
         place: start ? 'start' : s!.place,
-        label: (start ? '已有 · ' : s!.random ? '刷取 · ' : '取得 · ') + item.name,
-        note: start ? '起点持有' : s!.note,
+        label:
+          (start ? '已有 · ' : pending ? (s!.random ? '待刷取 · ' : '待确认 · ') : '取得 · ') +
+          item.name,
+        note: start ? '起点持有' : (cost ? (pending ? '核对' : '已确认') + cost + ' · ' : '') + s!.note,
         detail: start
           ? '已计入初始装备'
-          : (s!.conditional || s!.random) && !confirmed
+          : pending
             ? local
               ? '满足条件后，在本场武器的获取路线中确认。'
               : '取得后在周目目标的「获取方式与排除」确认，按此步骤计入。'
@@ -525,24 +535,53 @@ export function project(plan: Plan) {
     }
     for (const [i, rows] of [...inserts].sort(([a], [b]) => b - a)) items.splice(i, 0, ...rows)
   }
-  const gates: Partial<Record<Id, [Key, string]>> = {
-    altus: ['altus', plan.cliff ? '从古遗迹断崖登顶' : '集齐两半符节，乘大升降机'],
-    nokron: ['nokron', '击败碎星后，从雾林陨石坑进入'],
-    moon: ['moon', '取得暗月戒指并击败艾丝缇'],
-    city: ['capital', '取得两枚大卢恩并与恩雅对话，从城门或深根底层传送门进城'],
-    ash: ['gideon', '击败黑剑后进入灰城'],
-    end: ['beast', '击败荷莱·露后进入最终战'],
-    red: ['radahn', '祭典开启后可挑战碎星'],
-    academy: ['wolf', '持辉石钥匙入学院，前往讨论室'],
-    main: ['doll', '交刀后经蕾娜魔法师塔的传送门前往主流'],
+  const casting = plan.workspace.regression && checkRegression(plan.workspace.regression)
+  for (const visit of items) {
+    if (visit.id !== 'smithRetort' && visit.id !== 'regression') continue
+    visit.needsCasting = !casting?.ready
+    const note = casting?.ready
+      ? '施法准备已核对 · 智力 ' + casting.intelligence
+      : '施法待核对 · ' + (casting?.missing.join('、') ?? '智力 37、FP 55、记忆法术及圣印记')
+    visit.note = [note, visit.note].filter(Boolean).join(' · ')
+  }
+  const spending = spendingLog(
+    seq,
+    claims,
+    items.map((v) => v.id),
+  )
+  const supplies = planSupplies(
+    claims,
+    items.map((v) => v.id),
+  )
+  for (const visit of items) {
+    const note = spending.get(visit.id)
+    if (note)
+      visit.note = lockCost(visit.id as Key) ? note : [note, visit.note].filter(Boolean).join(' · ')
+    const advice = supplies.advice.get(visit.id)
+    const problem = supplies.problems.get(visit.id)
+    if (problem) {
+      resources.push(visit.label + ' · ' + problem)
+      if (visit.id.startsWith('gear-')) {
+        visit.pending = true
+        visit.detail = problem
+        visit.note = visit.note?.replace(/^已确认/, '核对')
+        visit.label = visit.label.replace(/^取得 · /, '待确认 · ')
+      }
+    }
+    if (advice || problem) {
+      visit.supplyAdvice = [problem, advice].filter(Boolean).join(' · ')
+      visit.note = [visit.supplyAdvice, visit.note].filter(Boolean).join(' · ')
+    }
   }
   function entry(place: Id) {
-    const g = gates[place]
-    if (!g) return null
-    const when = frames.findIndex((f) =>
-      g[0] === 'altus' ? engine.value(f, g[0]) === true : engine.gate(f, g[0]) === true,
+    const gate = entrances[place] ?? seq.find((k) => steps[k].place === place)
+    if (!gate) return null
+    const when = frames.findIndex((s) =>
+      rules[gate].oneOf ? engine.value(s, gate) === true : engine.gate(s, gate) === true,
     )
-    return when < 0 ? null : { when, detail: g[1] }
+    if (when < 0) return null
+    const detail = witnesses(frames[when], gate)
+    return { when, detail: detail ? detail + ' → ' + steps[gate].name : steps[gate].name }
   }
   const groups: { place: Id; phase: number; visits: Visit[]; repeat: boolean }[] = []
   for (const v of items) {
@@ -558,17 +597,19 @@ export function project(plan: Plan) {
   }
   const position = (id: string) =>
     items.find((v) => v.id === id)?.step ||
-    (id === 'festival' || id === 'altus'
+    (rules[id as Key]?.oneOf
       ? Math.max(
           0,
-          frames.findIndex((f) => engine.value(f, id) === true),
+          frames.findIndex((f) => engine.value(f, id as Key) === true),
         )
       : 0)
   return {
     seq,
+    deadlines: closingAt(seq, request.excluded),
     phases,
     items,
     groups,
+    resources,
     entry,
     idx,
     position,
@@ -579,6 +620,10 @@ export function project(plan: Plan) {
 }
 export type Journey = ReturnType<typeof project>
 export function clean(plan: Plan) {
-  const valid = new Set(project(plan).items.map((x) => x.id))
-  return { ...plan, checked: plan.checked.filter((k) => valid.has(k)) }
+  const valid = new Set(
+    project(plan)
+      .items.filter((x) => !x.needsCasting)
+      .map((x) => x.id),
+  )
+  return { ...plan, checked: [...new Set(plan.checked.filter((k) => valid.has(k)))] }
 }

@@ -1,4 +1,5 @@
 import { stoneDetours } from './stoneDetours.ts'
+import { wallSlots, worldStones } from './worldStones.ts'
 import { fieldBattles } from './field.ts'
 import type { Id } from './world.ts'
 import type { Key } from './progress.ts'
@@ -12,6 +13,7 @@ export type Site = {
   requires?: string
   kind?: '入侵' | '红符' | '协战' | '树灵' | '化身' | '野外'
   rewards?: string[]
+  weapon?: string
   goldenSeeds?: number
   beforeBoss?: string
   alsoRequires?: string[]
@@ -37,10 +39,47 @@ export type Site = {
   conditional?: boolean
 }
 
+// A named slot means one planned pickup along this route, not a whole-mine total.
+export const mineLandmarks: Record<string, string[]> = {
+  ...wallSlots,
+  'limgrave-tunnels': [
+    '首间矿室',
+    '木台前方',
+    '木台对面短道尽头',
+    '西南鼠群暗室',
+    '中层出口正前方',
+    '中层南侧矿道',
+    '木门右侧',
+    '首段升降井底层',
+  ],
+  'lucaria-yellow': [
+    '横梁外木台',
+    '南侧矿室东南死角',
+    '木架底部',
+    '捷径升降机旁 · 1',
+    '捷径升降机旁 · 2',
+    '地下矿室中央 · 1',
+    '地下矿室中央 · 2',
+    '地下矿室中央 · 3',
+    '地下矿室西壁',
+  ],
+  'sealed-yellow': ['首间矿室木架下', '升降井树根旁', '爆炸敌人房间西壁', '末段树根下方石台'],
+  'gael-yellow': [
+    '首个大洞东北侧',
+    '章鱼水洞口',
+    '章鱼水洞内',
+    '木台下矿室 · 1',
+    '木台下矿室 · 2',
+    '梯子下层通道',
+    '雾门前',
+  ],
+}
+
 // A deposit has one claim ID, even when the player skips part of the mine.
 export const sites: Site[] = [
   {
     id: 'bellum',
+    weapon: 'glaive',
     region: '湖区',
     name: '彼鲁姆大道 · 黑夜骑兵',
     detail: '学院正门口以东的道路，夜间击杀，取得黑夜骑兵剑刃戟与狩猎巨人。',
@@ -50,6 +89,7 @@ export const sites: Site[] = [
   },
   {
     id: 'iron',
+    closes: 'morgott',
     region: '宁姆格福',
     name: '史东薇尔城 · 铁砥石刀',
     detail:
@@ -93,6 +133,7 @@ export const sites: Site[] = [
     id: 'bell1',
     region: '湖区',
     name: '学院结晶坑道 · 矿工铃珠 1',
+    rewards: ['锻造石矿工的铃珠【1】'],
     detail: '击败结晶人，带回圆桌交给孪生老妪，开放普通石 [1]、[2]。',
     trade: 1,
     boss: true,
@@ -134,9 +175,9 @@ export const sites: Site[] = [
     id: 'lucaria-yellow',
     region: '湖区',
     name: '学院结晶坑道 · 黄色矿脉',
-    detail: '沿木梁、升降机与矿壁搜集，和结晶人掉落分别计算。攻略记录八至十一块，按八块规划。',
+    detail: '过横梁后搜木台、木架和升降机旁，最后收中央矿室与西壁。仅计下列固定点，不必击败结晶人。',
     tier: 3,
-    qty: 8,
+    qty: mineLandmarks['lucaria-yellow'].length,
   },
   {
     id: 'sellia-yellow',
@@ -170,10 +211,10 @@ export const sites: Site[] = [
     id: 'sealed-yellow',
     region: '亚坛',
     name: '封印坑道 · 矿壁',
-    detail: '穿过幻影墙，沿主洞和升降机旁矿壁收集。不同清单记四至五块，按四块规划。',
+    detail: '从幻影墙进入，沿矿室、升降井、爆炸敌人房间和末段树根采集。失色矿石和裂像另计。',
     gate: 'altus',
     tier: 5,
-    qty: 4,
+    qty: mineLandmarks['sealed-yellow'].length,
   },
   {
     id: 'shaded',
@@ -245,6 +286,7 @@ export const sites: Site[] = [
     somberDrop: 6,
     region: '盖利德',
     name: '瑟利亚结晶坑道 · 坠星兽',
+    rewards: ['失色石矿工的铃珠【1】', '锻造石 [7] ×5', '失色锻造石 [6] ×1'],
     detail: '穿过上层通路，击败坑道尽头的坠星兽，同时掉落普通石 [7] ×5 和失色石 [6] ×1。',
     tier: 7,
     qty: 5,
@@ -274,7 +316,7 @@ export const sites: Site[] = [
     id: 'dynasty',
     kind: '红符',
     rewards: ['巨星锤'],
-    threshold: 'rose',
+    threshold: 'audience',
     boss: true,
     region: '地下',
     name: '蒙格温王朝 · 血池与台阶',
@@ -381,10 +423,9 @@ export const sites: Site[] = [
     id: 'gael-yellow',
     region: '盖利德',
     name: '盖尔坑道 · 矿壁',
-    detail:
-      '从盖利德入口向下，搜集木台下、水洞、梯子下方和雾门前的矿石。不同资料计七至八块，按七块规划。',
+    detail: '从盖利德正门进入，查水洞、木台下和梯子下方，最后到雾门前。无需击败熔岩土龙。',
     tier: 4,
-    qty: 7,
+    qty: mineLandmarks['gael-yellow'].length,
     optional: true,
   },
   {
@@ -584,8 +625,7 @@ export const sites: Site[] = [
     place: 'snow',
     region: '化圣雪原',
     tier: 9,
-    gate: 'rold',
-    requires: 'niall',
+    gate: 'secret',
     qty: 1,
   },
   {
@@ -597,8 +637,7 @@ export const sites: Site[] = [
     place: 'halig',
     region: '米凯拉的圣树',
     tier: 10,
-    gate: 'rold',
-    requires: 'tree-knight',
+    gate: 'tree-knight',
     somber: true,
     qty: 1,
   },
@@ -607,15 +646,141 @@ export const sites: Site[] = [
     optional: true,
     id: 'mohg-ancient',
     name: '王朝灵庙中段 · 宝箱',
-    detail: '走梵雷路线，抵达王朝灵庙中段，在通往蒙格的升降机前开箱。',
+    detail: '经纯血骑士勋章或雪原传送门抵达王朝灵庙中段，在通往蒙格的升降机前开箱。',
     place: 'mohg',
     region: '地下',
     tier: 10,
-    gate: 'altus',
-    requires: 'dynasty',
+    gate: 'mohgAccess',
     somber: true,
     qty: 1,
   },
+  {
+    id: 'stormhill-chairs',
+    place: 'start',
+    region: '宁姆格福',
+    name: '风暴山丘的破屋 · 椅群',
+    detail: '从破屋向东南，检查几把椅子旁的遗体。',
+    tier: 1,
+    qty: 3,
+    manual: true,
+    optional: true,
+  },
+  {
+    id: 'saintsbridge-body',
+    place: 'start',
+    region: '宁姆格福',
+    name: '圣人桥 · 桥面',
+    detail: '检查桥面遗体。',
+    tier: 1,
+    qty: 2,
+    manual: true,
+    optional: true,
+  },
+  {
+    id: 'stormhill-statue',
+    place: 'start',
+    region: '宁姆格福',
+    name: '习战者的破屋南 · 发光雕像',
+    detail: '引附近的巨人攻击雕像，打碎后取石。',
+    tier: 1,
+    qty: 5,
+    manual: true,
+    optional: true,
+  },
+  {
+    id: 'sacrifice-bridge',
+    place: 'weep',
+    region: '啜泣半岛',
+    name: '献祭大桥 · 桥中央',
+    detail: '进入啜泣半岛途中检查桥面中央遗体。',
+    tier: 1,
+    qty: 3,
+    manual: true,
+    optional: true,
+  },
+  {
+    id: 'sacrifice-road',
+    place: 'weep',
+    region: '啜泣半岛',
+    name: '献祭大桥 · 南侧道路',
+    detail: '从桥南赐福沿大路走，搜混种包围的遗体。',
+    tier: 2,
+    qty: 1,
+    manual: true,
+    optional: true,
+  },
+  {
+    id: 'morne-yard',
+    place: 'weep',
+    region: '啜泣半岛',
+    name: '摩恩城 · 庭院尽头',
+    detail: '乘梯上行后，检查南瓜头士兵旁边角落的遗体。',
+    tier: 1,
+    qty: 3,
+    gate: 'morneKeep',
+    manual: true,
+    optional: true,
+  },
+  {
+    id: 'morne-stairs',
+    place: 'weep',
+    region: '啜泣半岛',
+    name: '摩恩城 · 升降机左侧',
+    detail: '从升降机上来左转，搜短阶上野狗旁的遗体。',
+    tier: 2,
+    qty: 1,
+    gate: 'morneKeep',
+    manual: true,
+    optional: true,
+  },
+  {
+    id: 'morne-beam',
+    place: 'weep',
+    region: '啜泣半岛',
+    name: '摩恩城 · 监牢木梁',
+    detail: '从城堡后方沿壁下落到牢房木梁。',
+    tier: 2,
+    qty: 1,
+    gate: 'morneKeep',
+    manual: true,
+    optional: true,
+  },
+  {
+    id: 'morne-tunnel-wall',
+    place: 'weep',
+    region: '啜泣半岛',
+    name: '摩恩坑道 · 矿脉',
+    detail: '从亚人森林以南进入坑道，检查工人身旁的矿壁，无须击败片鳞混种。',
+    tier: 1,
+    qty: 9,
+    manual: true,
+    optional: true,
+  },
+  {
+    id: 'storm-courtyard',
+    place: 'storm',
+    region: '史东薇尔城',
+    name: '史东薇尔城 · 升降机旁的房间外',
+    detail: '出门后在断崖边搜遗体。',
+    tier: 1,
+    qty: 3,
+    gate: 'iron',
+    manual: true,
+    optional: true,
+  },
+  {
+    id: 'storm-secluded',
+    place: 'storm',
+    region: '史东薇尔城',
+    name: '史东薇尔城 · 深处小房间旁',
+    detail: '从小房间附近上木台，俯瞰粪金龟的位置取石。',
+    tier: 2,
+    qty: 3,
+    gate: 'iron',
+    manual: true,
+    optional: true,
+  },
+  ...worldStones,
   ...stoneDetours,
   ...fieldBattles,
   ...tiers.map((t) => ({
@@ -633,7 +798,7 @@ export const byId = new Map(sites.map((s) => [s.id, s]))
 export const ijiStock = [Infinity, Infinity, 3, 3] as const
 export const prices = [200, 400, 600, 900, 1200, 1500, 2400, 3600]
 export const routes = { trap: '龙息废墟 · 传送陷阱', road: '瑟利亚西北 · 正门步入' }
-// Ordinals are player-local pickup slots, not claims about surveyed coordinates.
+// Keep existing slot IDs. Unmapped mines use player-local pickup order.
 export const veins: Record<string, string[]> = Object.fromEntries(
   [
     'limgrave-tunnels',
@@ -642,6 +807,7 @@ export const veins: Record<string, string[]> = Object.fromEntries(
     'altus-yellow',
     'sealed-yellow',
     'gael-yellow',
+    ...Object.keys(wallSlots),
   ].map((id) => [id, Array.from({ length: byId.get(id)!.qty! }, (_, i) => id + '#' + (i + 1))]),
 )
 export function yieldCount(site: Site, excluded: string[]) {

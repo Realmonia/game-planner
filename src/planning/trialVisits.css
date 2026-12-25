@@ -1,0 +1,142 @@
+.trialPage .trialGuide {
+  margin: 2px 0;
+  border: 0;
+}
+.trialPage .trialGuide summary {
+  padding: 4px 0;
+  color: var(--gold);
+}
+.trialPage .trialGuide summary span {
+  margin-left: 12px;
+  color: var(--dim);
+  font-size: 13px;
+}
+.trialPage .trialGuide dl {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 8px 16px;
+  margin: 4px 0 12px;
+  padding: 12px 14px;
+  font-size: 14px;
+  line-height: 1.6;
+  background: #142422;
+  border-radius: 6px;
+}
+.trialPage .trialGuide dt {
+  color: var(--green);
+  font-weight: 600;
+}
+.trialPage .trialGuide dd {
+  margin: 0;
+}
+.trialPage .orderGuide,
+.trialPage .visitHandle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  color: var(--dim);
+  font-size: 13px;
+}
+.trialPage .orderGuide {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  min-height: 36px;
+  padding: 4px 8px;
+  background: #142422;
+  border-radius: 6px;
+  flex-wrap: wrap;
+}
+.trialPage .orderGuide button {
+  margin-left: auto;
+  min-height: 26px;
+  padding: 2px 6px;
+  color: var(--gold);
+  font-size: 12px;
+}
+.trialPage .sequence > [role='alert'] {
+  z-index: 2;
+  top: 38px;
+}
+.trialPage .trialVisit {
+  margin: 10px 0 14px;
+}
+.trialPage .visitHandle {
+  min-height: 32px;
+  padding: 3px 8px 3px 16px;
+  border: 0;
+  cursor: grab;
+  background: none;
+}
+.trialPage .visitHandle b {
+  color: var(--gold);
+  font-size: 14px;
+  letter-spacing: 0.04em;
+}
+.trialPage .visitHandle::after {
+  content: '';
+  height: 1px;
+  background: #486057;
+  flex: 1;
+}
+.trialPage .visitHandle small {
+  order: 1;
+}
+.trialPage .visitHandle:is(:hover, [aria-pressed='true']) {
+  background: #efcb8512;
+  color: var(--gold);
+}
+.trialPage .trialVisit :is(.fightRow, .encounter) {
+  margin: 4px 0;
+  padding: 4px 10px;
+  gap: 10px;
+  border-radius: 8px;
+}
+.trialPage .trialVisit .fightRow::after {
+  display: none;
+}
+.trialPage .trialVisit .fightName {
+  min-height: 57px;
+}
+.trialPage .trialVisit .encounter {
+  background: #142321a6;
+  border-left: 2px solid #589380;
+}
+.trialPage .trialVisit .encounter.highlight {
+  border-color: #b29b67;
+}
+.trialPage .trialVisit .inspectEncounter {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  font-size: 14px;
+  line-height: 1.45;
+}
+.trialPage .trialVisit .inspectEncounter small {
+  display: block;
+  color: var(--green);
+  font-size: 12px;
+}
+.trialPage .trialVisit .supplyArrows {
+  gap: 5px;
+}
+.trialPage .trialVisit .supplyArrows button {
+  width: 34px;
+}
+.trialPage .trialVisit [data-picked] {
+  background: #29443d;
+  border-color: #8fd2b8;
+  border-left: 3px solid var(--green);
+  padding-left: 8px;
+}
+.trialPage .trialVisit [data-picked] .orderGrip {
+  color: var(--green);
+}
+.trialPage .trialVisit [data-drop='blocked'] {
+  border-color: #e78d70;
+}
+.trialPage .orderHint {
+  max-height: 35vh;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}

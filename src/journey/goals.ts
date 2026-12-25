@@ -1,50 +1,68 @@
-import { validOutfit, acquisitions, type Outfit } from '../games/elden-ring/equipment.ts'
+import {
+  imbuedDoor,
+  imbuedSources,
+  dragonIncome,
+  heartsFrom,
+  heartsNeeded,
+} from '../games/elden-ring/routeSupplies.ts'
+import { legacyCliff } from '../games/elden-ring/itinerary.ts'
+import { legacyGoals } from '../storage/legacyJourney.ts'
+import { replaceable } from './routeChoices.ts'
+import { detours, fightCosts, fightDetours, preferenceCost } from './preferences.ts'
+import { achievementBosses, questOutcomes, nightGate } from '../games/elden-ring/objectives.ts'
+import { equipment, togglePickup, acquisitions } from '../games/elden-ring/equipment.ts'
 import { equipWorkspace, prerequisites } from './kitPlan.ts'
 import { preview, checkRoute, parseTargets } from '../games/elden-ring/draft.ts'
-import { engine, freshStart, keys, rules, steps, type Key } from '../games/elden-ring/progress.ts'
+import {
+  engine,
+  preferredOpening,
+  freshStart,
+  keys,
+  rules,
+  steps,
+  type Key,
+} from '../games/elden-ring/progress.ts'
 import { byId, label, start, unique } from '../planning/model.ts'
-import { catalog, encounters } from '../planning/arsenal.ts'
+import { catalog, encounters, presetGate } from '../planning/arsenal.ts'
 import type { Plan } from './model.ts'
 
-export const modes = { must: '必达', wish: '尽量达成', exclude: '排除' }
-export type Mode = keyof typeof modes
-export const priorities = { boss: '少打 Boss', steps: '少走步骤', travel: '减少折返' }
-export type Priority = keyof typeof priorities
-export type Target = { key: Key; mode: Mode }
-export type Intent = { outfit?: Outfit; targets: Target[]; priority: Priority; avoid: boolean }
+import { setFightOption, type Intent, type Mode, type GoalMode } from './intent.ts'
+export * from './intent.ts'
 export type Editor = { name: string; intent: Intent; fresh: boolean; text: string }
 export const emptyIntent = (): Intent => ({ targets: [], priority: 'boss', avoid: false })
-export const sampleIntent: Intent = {
+export const legacyIntent: Intent = {
   ...emptyIntent(),
-  targets: [
-    { key: 'veil', mode: 'must' },
-    { key: 'sword', mode: 'must' },
-    { key: 'mend', mode: 'must' },
-  ],
+  targets: legacyGoals.map((key) => ({ key, mode: 'must' })),
 }
-export const requestOf = (plan: Plan) => plan.intent ?? sampleIntent
+export const requestOf = (plan: Plan) => plan.intent ?? legacyIntent
 export const editorFor = (plan: Plan, fresh = false): Editor => ({
   name: plan.name,
   intent: requestOf(plan),
   fresh,
   text: '',
 })
-export const targetName = (key: Key) =>
-  key === 'sword' ? '完成菈妮支线 · 暗月大剑' : key === 'mend' ? '通关 · 修复法环' : steps[key].name
+export const targetName = (key: Key) => questOutcomes[key] ?? steps[key].name
+export const optionalStepBudget = 3
+export function visibleTargets(intent: Intent): { key: Key; mode: GoalMode }[] {
+  return [
+    ...intent.targets.flatMap(({ key, mode }) => (mode === 'exclude' ? [] : [{ key, mode }])),
+    ...(intent.avoidKeys ?? [])
+      .filter((key) => key !== nightGate)
+      .map((key) => ({ key, mode: 'avoid' as const })),
+  ]
+}
+export const avoidsNight = (intent: Intent) => !!intent.avoidKeys?.includes(nightGate)
+export function preferSkip(intent: Intent, key: Key, enabled = true): Intent {
+  const { avoidKeys = [], ...rest } = intent
+  const next = enabled ? unique([...avoidKeys, key]) : avoidKeys.filter((k) => k !== key)
+  return next.length ? { ...rest, avoidKeys: next } : rest
+}
+export function addAchievementBosses(intent: Intent) {
+  if (listFor(intent, 'exclude').some((k) => achievementBosses.includes(k))) return intent
+  return achievementBosses.reduce((next, key) => upsert(next, key, 'must'), intent)
+}
 export const listFor = (intent: Intent, mode: Mode) =>
   intent.targets.filter((t) => t.mode === mode).map((t) => t.key)
-export function validIntent(value: Intent) {
-  return (
-    value &&
-    typeof value.avoid === 'boolean' &&
-    (value.outfit === undefined || validOutfit(value.outfit)) &&
-    Object.hasOwn(priorities, value.priority) &&
-    Array.isArray(value.targets) &&
-    value.targets.length <= keys.length &&
-    value.targets.every((t) => t && keys.includes(t.key) && Object.hasOwn(modes, t.mode)) &&
-    new Set(value.targets.map((t) => t.key)).size === value.targets.length
-  )
-}
 export function upsert(intent: Intent, key: Key, mode?: Mode): Intent {
   const exists = intent.targets.some((t) => t.key === key)
   const targets = mode
@@ -59,37 +77,64 @@ export function upsert(intent: Intent, key: Key, mode?: Mode): Intent {
 export function readIdea(text: string, base: Intent) {
   let intent = base
   const errors: string[] = []
-  const seen = new Map<Key, Mode>()
+  const seen = new Map<Key, GoalMode>()
   const clauses = text
     .trim()
+    .replace(/^目标\s*[:：]\s*/, '')
+    .replace(/但(?:是)?\s*(?=(?:尽量)?(?:避免|不打|避开|禁止|排除|少打|优先))/g, '，')
+    .replace(/(多人战|群战|单体战|单挑|重复(?:或)?换皮|重复|换皮)\s*(?:boss|首领)/gi, '$1')
+    .replace(/((?:单体战|单挑|多人战|群战|重复|换皮))通关/g, '$1，通关')
     .replace(/的情况下(?:通过|通关)[。！!]?$/, '，通关')
-    .replace(/不打\s*(?:boss|首领)/gi, '，不打首领，')
+    .replace(/(?:全部|所有)成就\s*(?:boss|首领)/gi, '全部成就首领')
+    .replace(/(?:尽量)?(?:不打|避免|避开|禁止|排除)\s*(?:boss|首领)/gi, '，不打首领，')
+    .replace(/(排除|禁止|不打|不拿|跳过|避开|避免)([^，,、。；;\s]+)通关[。！!]?$/, '$1$2，通关')
     .replace(/(?:尽量)?少打\s*(?:boss|首领)/gi, '，少打首领，')
     .split(/(以及|和|、)|(?:[，,。；;\s]+|并且|并)/)
     .filter(Boolean)
-  let previous: Mode = 'must',
+  let previous: GoalMode = 'must',
     linked = false
   for (const part of clauses) {
     if (['以及', '和', '、'].includes(part)) {
       linked = true
       continue
     }
-    const inherited: Mode = linked ? previous : 'must'
+    const inherited: GoalMode = linked ? previous : 'must'
     linked = false
-    if (part === '不打首领') {
+    if (
+      /^(?:尽量)?(?:优先|偏好|多打)(?:单体战|单挑)$|^(?:尽量)?(?:少打|避开|避免|不打)(?:多人战|群战)$/.test(
+        part,
+      )
+    ) {
+      intent = setFightOption(intent, 'solo', true)
+      previous = 'avoid'
+      continue
+    }
+    if (
+      /^(?:尽量)?(?:少打|避开|避免|不打)(?:重复(?:或)?换皮|重复|换皮)$/.test(part) ||
+      (inherited === 'avoid' && /^(?:重复(?:或)?换皮|重复|换皮)$/.test(part))
+    ) {
+      intent = setFightOption(intent, 'variety', true)
+      previous = 'avoid'
+      continue
+    }
+    if (/^(?:打|击败)?全部成就首领$/.test(part)) {
+      previous = 'must'
+      const next = addAchievementBosses(intent)
+      if (next === intent) errors.push(part + '（请先在路线规划取消成就 Boss 的排除）')
+      else {
+        intent = next
+        for (const k of achievementBosses) seen.set(k, 'must')
+      }
+      continue
+    }
+    if (part === '不打首领' || part === '少打首领') {
+      previous = 'avoid'
       intent = { ...intent, avoid: true }
       continue
     }
-    if (part === '少打首领') {
-      intent = { ...intent, priority: 'boss' }
-      continue
-    }
-    if (part === '减少折返' || part === '少走回头路') {
-      intent = { ...intent, priority: 'travel' }
-      continue
-    }
-    const mode: Mode = /^(排除|不打|不拿|跳过|避开)/.test(part)
-      ? 'exclude'
+    const negative = /^(?:尽量)?(?:排除|禁止|不打|不拿|跳过|避开|避免)/
+    const mode: GoalMode = negative.test(part)
+      ? 'avoid'
       : /^(顺路|尽量|可选)/.test(part)
         ? 'wish'
         : /^(必达|打|击败|拿|取得|通关|完成|领取|走完)/.test(part)
@@ -97,14 +142,48 @@ export function readIdea(text: string, base: Intent) {
           : inherited
     previous = mode
     const phrase = part
-      .replace(/^(排除|不打|不拿|跳过|避开|顺路|尽量|可选|必达)/, '')
-      .replace(/^(完成|走完|做完|做)?[菈拉][妮尼](的)?(支线|任务)$/, '暗月大剑')
-    const result = parseTargets(phrase)
+      .replace(negative, '')
+      .replace(/^(顺路|尽量|可选|必达)/, '')
+      .replace(/[菈拉][妮尼](?:的)?(?:支线|任务)$/, '菈妮支线')
+    if (mode === 'avoid' && phrase === '夜战') {
+      intent = preferSkip(intent, nightGate)
+      continue
+    }
+    const quest = phrase.replace(/^(?:做完|完成|走完|做)/, '')
+    const outcomes = Object.entries(questOutcomes).filter(([, name]) => name.split(' · ')[0] === quest)
+    const result =
+      outcomes.length === 1 ? { goals: [outcomes[0][0] as Key], unmatched: [] } : parseTargets(phrase)
+    if (mode === 'must' && (!result.goals.length || /^(?:拿|取得|获取|领取)/.test(phrase))) {
+      const noun = phrase.replace(/^(?:拿到|拿|取得|获取|领取)/, '')
+      const matches = equipment.filter((i) => i.name === noun)
+      if (matches.length === 1) {
+        const id = matches[0].id
+        for (const k of result.goals) {
+          if (seen.get(k) === 'wish') errors.push(part)
+          seen.set(k, mode)
+        }
+        if (!intent.outfit?.obtain?.includes(id))
+          intent = { ...intent, outfit: togglePickup(intent.outfit, id) }
+        continue
+      }
+      if (matches.length > 1) {
+        errors.push(part)
+        continue
+      }
+    }
     if (!result.goals.length || result.unmatched.length) {
       errors.push(part)
       continue
     }
     for (const k of result.goals) {
+      if (mode === 'avoid') {
+        intent = preferSkip(intent, k)
+        continue
+      }
+      if (listFor(intent, 'exclude').includes(k)) {
+        errors.push(part + '（请先在路线规划取消排除）')
+        continue
+      }
       if (seen.has(k) && seen.get(k) !== mode) errors.push(part)
       seen.set(k, mode)
       intent = upsert(intent, k, mode)
@@ -112,12 +191,10 @@ export function readIdea(text: string, base: Intent) {
   }
   return { intent: errors.length ? base : intent, errors }
 }
-export function measure(route: Key[]) {
-  const regions = route.map((k) => steps[k].place).filter((x, i, all) => x !== all[i - 1])
+function measure(route: Key[]) {
   return {
     boss: route.filter((k) => steps[k].boss).length,
     steps: route.length,
-    travel: regions.length - new Set(regions).size,
   }
 }
 export const achieved = (order: Key[], k: Key) =>
@@ -178,7 +255,7 @@ export function derive(
   intent: Intent,
   old: Key[],
   manual = p.optional,
-  via: Plan['via'] = p.via ?? (!p.intent && p.cliff ? 'cliff' : undefined),
+  via: Plan['via'] = p.via ?? (!p.intent && p.cliff ? legacyCliff : undefined),
 ): Proposal {
   const outfit = intent.outfit
   const selection = outfit ? acquisitions(outfit) : []
@@ -201,23 +278,50 @@ export function derive(
       }
     }
   }
+  const excluded = listFor(intent, 'exclude')
+  const noNight = excluded.includes(nightGate)
+  const nightFight =
+    noNight &&
+    [
+      ...requiredFights,
+      ...Object.keys(p.workspace.rack.pins).filter((id) => !p.workspace.autoGear?.[id]),
+    ].find((id) => byId.get(id)?.night)
+  if (nightFight)
+    return {
+      warning:
+        '「' +
+        byId.get(nightFight)!.name +
+        '」需要夜战，请更换来源、移出该战或在路线规划取消夜间行动的排除。',
+    }
   const conflict = selection.find(
     (a) =>
       !a.start &&
       a.source?.boss &&
-      (intent.avoid ||
-        encounters(a.source.boss).some((id) => p.workspace.rack.preference.excluded.includes(id))),
+      encounters(a.source.boss).some(
+        (id) => p.workspace.rack.preference.excluded.includes(id) || excluded.includes(id as Key),
+      ),
   )
   if (conflict) return { warning: conflict.item.name + ' · 所需战斗已排除，请更换来源或调整限制。' }
   const must = unique([...listFor(intent, 'must'), ...prerequisites(outfit)]),
-    excluded = listFor(intent, 'exclude'),
     wish = listFor(intent, 'wish')
   if (!must.length && !selection.length) return { warning: '请至少选择一个必达目标。' }
   const banned = p.workspace.rack.preference.excluded.filter((id): id is Key => Object.hasOwn(steps, id))
-  const draft = { ...start('fresh'), excluded: unique([...excluded, ...banned]), avoid: intent.avoid }
+  const draft = { ...start('fresh'), excluded: unique([...excluded, ...banned]) }
+  // Equipment encounters and retained manual supply pins can make a progress
+  // fight a repeat even when its family only occurs once in the main route.
+  const pins = Object.entries(p.workspace.rack.pins).filter(([id]) => !p.workspace.autoGear?.[id])
+  const retainedHosts = intent.fightPreferences?.length
+    ? pins.map(([, host]) => host).filter((host) => old.includes(host))
+    : []
+  const extraFights = (seq: Key[]) => [
+    ...requiredFights,
+    ...pins.filter(([, host]) => seq.includes(host)).map(([id]) => id),
+  ]
+  const styleCost = (seq: Key[]) =>
+    intent.fightPreferences?.length ? fightCosts(intent, [...extraFights(seq), ...seq]).cost : 0
   const solve = (goals: Key[]) => {
     if (!goals.length) return []
-    const base = preview(draft, goals, intent.avoid, false)
+    const base = preview(draft, goals, false, false)
     const proposal = base.propose()
     if (proposal.warning) return null
     const candidates = [proposal.plan]
@@ -233,33 +337,56 @@ export function derive(
           .map((k) => new Set([...blocked, ...group.filter((x) => x !== k)])),
       )
     }
+    const prefer = old.length ? old : preferredOpening
     for (const blocked of variants) {
-      const branch = engine.solve(freshStart, goals, blocked, old)
+      const branch = engine.solve(freshStart, goals, blocked, prefer)
       if (branch) candidates.push(branch)
     }
-    const options = candidates.map((route) => {
+    const defaults = candidates.length
+    candidates.push(...detours(intent, goals, base.blocked, prefer, relevant))
+    for (const k of replaceable(proposal.plan, goals, base.blocked)) {
+      const branch = engine.solve(freshStart, goals, new Set([...base.blocked, k]), prefer)
+      if (branch) candidates.push(branch)
+    }
+    const evaluate = (route: Key[], index: number) => {
       const seq = mergeOrder(route, old, base.blocked)
       const m = measure(seq)
-      const preference = via && seq.includes(via === 'lift' ? 'cliff' : 'lift') ? 1 : 0
-      const score = preference * 1e6 + m[intent.priority] * 10000 + m.steps * 100 + m.boss
-      return { seq, score }
-    })
-    return options.sort((a, b) => a.score - b.score)[0].seq
+      const override = via && rules.altus.oneOf!.some((k) => k !== via && seq.includes(k)) ? 1 : 0
+      return {
+        seq,
+        override,
+        lostPins: retainedHosts.filter((host) => !seq.includes(host)).length,
+        m,
+        cost: preferenceCost(intent, seq),
+        style: styleCost(seq),
+        swapped: Number(index >= defaults),
+      }
+    }
+    const compare = (a: ReturnType<typeof evaluate>, b: ReturnType<typeof evaluate>) =>
+      a.override - b.override ||
+      a.lostPins - b.lostPins ||
+      a.cost - b.cost ||
+      (intent.avoid ? a.m.boss - b.m.boss : 0) ||
+      a.style - b.style ||
+      a.m.boss - b.m.boss ||
+      a.swapped - b.swapped ||
+      a.m.steps - b.m.steps
+    const best = candidates.map(evaluate).sort(compare)[0]
+    if (!best.style) return best.seq
+    const more = fightDetours(intent, best.seq, goals, base.blocked, extraFights)
+    return [best, ...more.map((route) => evaluate(route, defaults))].sort(compare)[0].seq
   }
   let goals = must
   let route = solve(goals)
   if (!route) {
-    const diagnostic = preview(draft, must, intent.avoid, false).propose().warning
+    const diagnostic = preview(draft, must, false, false).propose().warning
     const impossible = must
       .filter((k) => !solve([k]))
       .map(label)
       .join('、')
     return {
       warning:
-        (impossible ? '无法达成「' + impossible + '」。' : '') +
-        (intent.avoid && preview(draft, must, false, false).propose().plan.length
-          ? '「不打 Boss」与所需战斗冲突，请放宽限制或调整目标。'
-          : diagnostic || '请调整目标或排除项。'),
+        (impossible ? '无法达成「' + impossible + '」。' : '') + (diagnostic || '请调整目标或排除项。'),
     }
   }
   const kept: Key[] = [],
@@ -279,18 +406,106 @@ export function derive(
   const limit = measure(route)
   for (const k of wish) {
     const next = solve(unique([...goals, k]))
-    if (!next || measure(next).boss > limit.boss || next.length > limit.steps + 3) {
+    if (
+      !next ||
+      preferenceCost(intent, next) > preferenceCost(intent, route) ||
+      styleCost(next) > styleCost(route) ||
+      measure(next).boss > limit.boss ||
+      next.length > limit.steps + optionalStepBudget
+    ) {
       skipped.push(k)
       continue
     }
     goals = unique([...goals, k])
     route = next
   }
+  // The first belfry chest is free. A second or third portal needs its
+  // own chest, including when all the portals were selected manually.
+  const portals = route.filter(imbuedDoor)
+  const chests: Key[] = []
+  for (const door of portals.slice(1)) {
+    const choices = [...imbuedSources]
+      .filter((k) => !chests.includes(k))
+      .sort((a, b) => Number(route!.includes(b)) - Number(route!.includes(a)))
+    for (const key of choices) {
+      const more = unique([...goals, key])
+      const candidate: Key[] | null = route.includes(key) ? route : solve(more)
+      if (!candidate) continue
+      chests.push(key)
+      goals = more
+      route = candidate
+      break
+    }
+  }
+  // Count finite heart drops across prayers. Compare the additional fights
+  // rather than assuming the first dragon pays for every exchange.
+  const need = heartsNeeded(selection)
+  const early = outfit?.by ? heartsNeeded(selection.filter((x) => x.slot)) : 0
+  const heartGates: Key[] = []
+  if (need) {
+    const candidates = [...dragonIncome.keys()].filter((k) => !draft.excluded.includes(k))
+    const inTime = new Set(
+      early
+        ? candidates.filter(
+            (k) =>
+              k !== outfit?.by &&
+              engine.solve(freshStart, [k], new Set([...draft.excluded, outfit!.by!])),
+          )
+        : [],
+    )
+    const incomeBefore = (seq: Key[]) => heartsFrom(seq.filter((k) => inTime.has(k)))
+    const shortfall = (seq: Key[]) => Math.max(need - heartsFrom(seq), early - incomeBefore(seq))
+    let left = shortfall(route)
+    while (left > 0) {
+      const choices = candidates
+        .flatMap((k) => {
+          if (route!.includes(k)) return []
+          const path = engine.solve(freshStart, [k], new Set(draft.excluded), route!)
+          if (!path) return []
+          const extra = path.filter((x) => !route!.includes(x))
+          const gain = heartsFrom(extra)
+          return [
+            {
+              k,
+              extra,
+              gain,
+              ratio: Math.min(gain, left) / Math.max(1, measure(extra).boss),
+              cost: preferenceCost(intent, extra),
+            },
+          ]
+        })
+        .sort(
+          (a, b) =>
+            a.cost - b.cost || b.ratio - a.ratio || a.extra.length - b.extra.length || a.gain - b.gain,
+        )
+      let improved = false
+      for (const { k } of choices) {
+        const more = unique([k, ...goals])
+        const proposed = solve(more)
+        if (!proposed || shortfall(proposed) >= left) continue
+        route = proposed
+        goals = more
+        left = shortfall(route)
+        improved = true
+        break
+      }
+      if (!improved) break // visible shortage, no invented drop
+    }
+    if (early) {
+      for (const k of route) {
+        if (inTime.has(k)) heartGates.push(k)
+        if (heartsFrom(heartGates) >= early) break
+      }
+    }
+  }
   // Insert only what must move ahead of the deadline. Leave every other pair in player order.
   if (outfit?.by) {
     const deadline = outfit.by
     const before = route.slice(0, route.indexOf(deadline))
-    const gates = prerequisites({ ...outfit, by: undefined })
+    const gates = unique([
+      ...prerequisites({ ...outfit, obtain: undefined, by: undefined }),
+      ...heartGates,
+    ])
     const block = new Set([...excluded, deadline, ...keys.filter((k) => !route!.includes(k))])
     const move = new Set<Key>()
     for (const gate of gates) {
@@ -309,10 +524,13 @@ export function derive(
   // Search for a legal prefix without the deadline and replay it before solving the tail.
   if (outfit?.by) {
     const deadline = outfit.by
-    const gates = prerequisites({ ...outfit, by: undefined })
+    const gates = unique([
+      ...prerequisites({ ...outfit, obtain: undefined, by: undefined }),
+      ...heartGates,
+    ])
     const before = route.slice(0, route.indexOf(deadline))
     if (gates.some((g) => !achieved(before, g))) {
-      const limits = preview(draft, goals, intent.avoid, false).blocked
+      const limits = preview(draft, goals, false, false).blocked
       const prefix = engine.solve(freshStart, gates, new Set([...limits, deadline]), route)
       if (prefix) {
         const tail = engine.solve(prefix.reduce(engine.apply, freshStart), goals, limits, route)
@@ -321,19 +539,45 @@ export function derive(
       }
     }
   }
+  // Reordering in later solves can move a chest behind its portal. Do this
+  // only on the final order, preserving the order of all unrelated actions.
+  const doors = route.filter(imbuedDoor)
+  for (const [i, door] of doors.slice(1).entries()) {
+    const before = route.slice(0, route.indexOf(door))
+    if (chests.filter((key) => before.includes(key)).length > i) continue
+    const key = chests.find((k) => !before.includes(k))
+    if (!key) continue
+    const prefix = engine.solve(
+      freshStart,
+      [key],
+      new Set([door, ...keys.filter((k) => !route!.includes(k))]),
+      route,
+    )
+    if (!prefix) continue
+    const move = prefix.filter((k) => !before.includes(k))
+    const ordered: Key[] = [
+      ...before,
+      ...move,
+      ...route.slice(before.length).filter((k) => !move.includes(k)),
+    ]
+    if (!checkRoute({ ...draft, route: ordered }, goals)) route = ordered
+  }
   const fail = checkRoute({ ...draft, route }, goals)
   if (fail) return { warning: fail.message }
   const rack = p.workspace.rack
-  const extra = catalog.filter(
-    (w) =>
-      (w.id === 'veil' || w.id === 'sword') &&
-      route.includes(w.id as Key) &&
-      !old.includes(w.id as Key) &&
-      !rack.list.some((x) => x.id === w.id),
-  )
-  const prior = extra.length
-    ? { ...p.workspace, rack: { ...rack, list: [...rack.list, ...extra] } }
-    : p.workspace
+  const extra = catalog.filter((w) => {
+    const gate = presetGate(w.id)
+    return gate && route.includes(gate) && !old.includes(gate) && !rack.list.some((x) => x.id === w.id)
+  })
+  const previousNight = listFor(requestOf(p), 'exclude').includes(nightGate)
+  const prior = {
+    ...p.workspace,
+    rack: {
+      ...rack,
+      preference: noNight || previousNight ? { ...rack.preference, night: !noNight } : rack.preference,
+      list: extra.length ? [...rack.list, ...extra] : rack.list,
+    },
+  }
   return {
     plan: {
       ...p,
@@ -341,7 +585,7 @@ export function derive(
       intent,
       order: route,
       optional: kept,
-      cliff: route.includes('cliff'),
+      cliff: route.includes(legacyCliff),
       via,
     },
     skipped,

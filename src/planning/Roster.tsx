@@ -1,3 +1,5 @@
+import { recipeCode } from '../games/elden-ring/equipment'
+import { steps as milestones } from '../games/elden-ring/progress'
 import {
   armId,
   equipment,
@@ -14,6 +16,7 @@ import { ListOrdered, Plus, ArrowUp, ArrowDown, X, Check, Hammer } from 'lucide-
 import type { Desk } from './logic'
 import {
   addBattleArm,
+  outfitIncludes,
   configure,
   rack,
   discard,
@@ -72,7 +75,7 @@ function ArmLibrary({ desk, a, done }: { desk: Desk; a: Fight; done: () => void 
           const active = !!existing && (!!existing.fixed || r.goals[a.id]?.[id] != null)
           const paths = choices(t)
           const current = existing?.pickup
-          const goal = Object.values(d.outfit?.parts ?? {}).includes(t.id)
+          const goal = outfitIncludes(d.outfit, t.id)
           const pick = goal
             ? paths.findIndex((c) => !d.outfit?.excluded.includes(c.id))
             : current
@@ -98,7 +101,7 @@ function ArmLibrary({ desk, a, done }: { desk: Desk; a: Fight; done: () => void 
                       ? '目标配装 · 起点持有'
                       : pick < 0
                         ? '全部来源已排除'
-                        : path.note}
+                        : path.note + (path.gate ? ' · 前置 ' + milestones[path.gate].name : '')}
                   </small>
                 </span>
               </button>
@@ -262,7 +265,7 @@ export function Roster({ desk, a, slots }: { desk: Desk; a: Fight; slots: Weapon
                 add({
                   id: 'custom-' + r.next,
                   name,
-                  recipe: form.get('type') === 'veil' ? 'veil' : 'uchi',
+                  recipe: recipeCode(Number(form.get('type'))),
                   ...(kind
                     ? {
                         catalyst: kind,
@@ -283,8 +286,8 @@ export function Roster({ desk, a, slots }: { desk: Desk; a: Fight; slots: Weapon
               />
               <select name="type" aria-label="强化模板">
                 {kind && <option value="fixed">仅记录持有</option>}
-                <option value="uchi">普通 +25</option>
-                <option value="veil">失色 +10</option>
+                <option value="25">普通 +25</option>
+                <option value="10">失色 +10</option>
               </select>
               {kind && <Acquisition v={v} at="" label="武器取得时间" />}
               <button className="primary">{kind ? '添加' + kind : '添加自定义武器'}</button>

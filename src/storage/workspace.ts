@@ -1,16 +1,28 @@
-import { validOutfit, itemsById, armId, choices, type Outfit } from '../games/elden-ring/equipment.ts'
+import type { RegressionSetup } from '../games/elden-ring/npcCasting.ts'
+import { tiers } from '../games/elden-ring/build.ts'
+import {
+  isSomber,
+  recipeCode,
+  presetItems,
+  validOutfit,
+  itemsById,
+  armId,
+  choices,
+  type Outfit,
+} from '../games/elden-ring/equipment.ts'
 import { validKit, charmById } from '../planning/attributes.ts'
 import { flames, runeKeys, type EndingInput } from '../games/elden-ring/endings.ts'
 import type { Rack } from '../planning/arsenal.ts'
 import type { Profile } from '../planning/readiness.ts'
 import type { Settings } from '../planning/supplyReplay.ts'
 import { routeBattles, type Key } from '../games/elden-ring/progress.ts'
-import { validCampaign, weapons } from '../games/elden-ring/campaign.ts'
-import { validPrep } from '../games/elden-ring/preparation.ts'
+import { validCampaign } from '../games/elden-ring/campaign.ts'
+import { validPrepSettings } from '../games/elden-ring/preparation.ts'
 import { byId } from '../games/elden-ring/sources.ts'
 
 // Store inputs only. The main weapon's checkpoints, and stock are derived from the rack.
 export type WorkspaceData = {
+  regression?: RegressionSetup
   outfit?: Outfit
   autoGear?: Record<string, Key>
   rack: Omit<Rack, 'preference'> & { preference: Omit<Rack['preference'], 'checks' | 'stock' | 'runes'> }
@@ -39,7 +51,19 @@ const date = (at: unknown) =>
 const panel = (v: unknown) =>
   Array.isArray(v) && v.length === 9 && v.every((x, i) => x === null || count(x, i ? 99 : 713, 1))
 export function validWorkspace(value: unknown): value is WorkspaceData {
-  if (!only(value, ['stars', 'rack', 'hero', 'support', 'ending', 'outfit', 'autoGear'])) return false
+  if (!only(value, ['stars', 'rack', 'hero', 'support', 'ending', 'outfit', 'autoGear', 'regression']))
+    return false
+  const cast = (value as WorkspaceData).regression
+  if (
+    cast !== undefined &&
+    (!only(cast, ['intelligence', 'temporaryIntelligence', 'fp', 'memorized', 'seal']) ||
+      !count(cast.intelligence, 99, 1) ||
+      !count(cast.temporaryIntelligence, 99) ||
+      !count(cast.fp, 999) ||
+      typeof cast.memorized !== 'boolean' ||
+      typeof cast.seal !== 'boolean')
+  )
+    return false
   const { stars, rack: r, hero, support, ending, outfit } = value as WorkspaceData
   const auto = (value as WorkspaceData).autoGear
   if (
@@ -87,17 +111,18 @@ export function validWorkspace(value: unknown): value is WorkspaceData {
   if (
     !Array.isArray(r.sources) ||
     r.sources.length !== 10 ||
-    !r.sources.every((s, i) => s === 'field' || s === 'stock' || (i < 4 && s === 'shop'))
+    !r.sources.every(
+      (s, i) => s === 'field' || s === 'stock' || (tiers[i].price != null && s === 'shop'),
+    )
   )
     return false
   if (
     !object(r.preference) ||
     ['stock', 'runes', 'checks'].some((k) => Object.hasOwn(r.preference, k)) ||
-    !validPrep({
+    !validPrepSettings({
       ...r.preference,
-      stock: r.preference.weapon === 'veil' ? r.stock : r.normal,
+      stock: isSomber(r.preference.weapon) ? r.stock : r.normal,
       runes: r.cash,
-      checks: [{ boss: 'wolf', target: 1 }],
     })
   )
     return false
@@ -164,7 +189,7 @@ export function validWorkspace(value: unknown): value is WorkspaceData {
         !['weapon', 'shield'].includes(item.kind) ||
         !w.custom ||
         w.name !== item.name ||
-        w.recipe !== (item.mat === 10 ? 'veil' : 'uchi') ||
+        w.recipe !== recipeCode(item.mat) ||
         !!w.fixed !== (item.mat === 0) ||
         (!w.fixed && JSON.stringify(w.minimum) !== JSON.stringify(item.req))
       )
@@ -176,15 +201,9 @@ export function validWorkspace(value: unknown): value is WorkspaceData {
         !['uchi', 'veil'].includes(w.recipe)
       )
         return false
-    } else if (
-      w.custom !== undefined ||
-      w.id !== w.recipe ||
-      (w.recipe === 'glaive'
-        ? w.name !== '黑夜骑兵剑刃戟'
-        : !Object.hasOwn(weapons, w.recipe) || weapons[w.recipe].name !== w.name)
-    )
+    } else if (w.custom !== undefined || w.id !== w.recipe || presetItems.get(w.recipe)?.name !== w.name)
       return false
-    limits.set(w.id, w.fixed ? -1 : ['sword', 'veil'].includes(w.recipe) ? 10 : 25)
+    limits.set(w.id, w.fixed ? -1 : presetItems.get(w.recipe)?.mat === 10 ? 10 : 25)
   }
   if (
     !object(r.goals) ||
@@ -249,4 +268,40 @@ export function validWorkspace(value: unknown): value is WorkspaceData {
     ) &&
     unique(hero.items.map((x) => x.kind + ' ' + x.name))
   )
+}
+
+// Early base-5 plans could attach a second loadout to returning Boc's needle.
+// Move only fight-specific fields to the actual cave encounter. Never replace
+// an independently authored row or change the story goal itself.
+export function migrateBattleFields(value: unknown): unknown {
+  if (!object(value) || !object(value.rack)) return value
+  const copy = structuredClone(value)
+  const rack = copy.rack as Record<string, unknown>
+  const hero = object(copy.hero) ? copy.hero : {}
+  const support = object(copy.support) ? copy.support : {}
+  const from = 'boc',
+    to = 'coastChiefs'
+  for (const map of [rack.goals, hero.goals, hero.panels, hero.accessories, support.orders]) {
+    if (!object(map) || !Object.hasOwn(map, from)) continue
+    if (Object.hasOwn(map, to)) return value
+    map[to] = map[from]
+    delete map[from]
+  }
+  for (const map of [rack.gather, rack.pins, copy.autoGear]) {
+    if (object(map)) for (const key of Object.keys(map)) if (map[key] === from) map[key] = to
+  }
+  const at = (s: unknown) => (s === '<' + from ? '<' + to : s === '>' + from ? '>' + to : s)
+  for (const list of [rack.list, hero.items]) {
+    if (Array.isArray(list))
+      for (const row of list) {
+        if (!object(row)) continue
+        if ('at' in row) row.at = at(row.at)
+        if (Array.isArray(row.needed)) row.needed = row.needed.map((id) => (id === from ? to : id))
+      }
+  }
+  if (object(hero.obtained))
+    for (const k of Object.keys(hero.obtained)) hero.obtained[k] = at(hero.obtained[k])
+  if (rack.charm === from) rack.charm = to
+  if (object(copy.outfit) && copy.outfit.by === from) copy.outfit.by = to
+  return copy
 }

@@ -241,7 +241,7 @@ function Atlas({ journey, current, select, edit }: Props) {
             {item?.pickup
               ? item.label
               : entry
-                ? '第 ' + entry.when + ' 步后 · ' + entry.detail + '。'
+                ? (entry.when ? '第 ' + entry.when + ' 步后 · ' : '开局可安排 · ') + entry.detail + '。'
                 : (item?.label ?? atlas[here].summary)}
           </p>
           {item && (

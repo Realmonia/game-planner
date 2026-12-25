@@ -1,43 +1,45 @@
+import {oldPrep as newPrep} from './fixtures/oldPrep.mjs'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { defaultBuild, simulateBuild } from '../src/games/elden-ring/build.ts'
 import { preview, projected, checkRoute } from '../src/games/elden-ring/draft.ts'
-import { prepare, newPrep, levelPlan, validPrep } from '../src/games/elden-ring/preparation.ts'
+import { prepare, levelPlan, validPrep } from '../src/games/elden-ring/preparation.ts'
 import { sourceIds } from '../src/games/elden-ring/sources.ts'
 import { freshStart, snapshot } from '../src/games/elden-ring/progress.ts'
 import { readPlan, makePlan, loadPlan } from '../src/storage/plans.ts'
 import { reference } from '../docs/p3/checks.mjs'
 const sample = (name = 'checkpoints') =>
-  readPlan(readFileSync('examples/glaive-' + name + '.json', 'utf8'))
+  readPlan(readFileSync('tests/fixtures/imports/glaive-' + name + '.json', 'utf8'))
 const draft = loadPlan(sample(), freshStart)
 const replay = (partial = {}, route = draft.route) =>
   prepare({ ...newPrep(), ...partial }, freshStart, route)
 
 test('two deadlines share paid levels, early supplies and only past rewards', () => {
   assert.deepEqual(draft.prep, newPrep())
+  // The ninth Academy pickup replaces one 600-rune purchase in this historical fixture.
   const r = replay()
   assert.ok(r.ready)
-  assert.equal(r.total, 78493)
+  assert.equal(r.total, 77893)
   assert.equal(r.person.fee, 19673)
   const [a, b] = r.stages
-  assert.deepEqual([a.opening, a.income, a.cost, a.closing, a.level], [0, 70600, 66073, 4527, 16])
-  assert.deepEqual([b.opening, b.income, b.cost, b.closing, b.level], [74527, 18600, 12420, 80707, 20])
-  assert.equal(r.balance, 94707)
+  assert.deepEqual([a.opening, a.income, a.cost, a.closing, a.level], [0, 70600, 65473, 5127, 16])
+  assert.deepEqual([b.opening, b.income, b.cost, b.closing, b.level], [75127, 18600, 12420, 81307, 20])
+  assert.equal(r.balance, 95307)
   assert.ok(a.heavy && a.equipped)
   const alt = replay({ excluded: ['greyoll'] })
   assert.ok(alt.ready && !alt.used.has('greyoll') && alt.used.has('bridge'))
-  assert.equal(alt.stages[0].closing, 7527)
+  assert.equal(alt.stages[0].closing, 8127)
   assert.equal(replay({ path: 'thrift' }).total, 60493)
   assert.equal(replay({ path: 'buy' }).total, 84893)
 })
 test('no retrospective financing, no negative balance, no silent override of reserve', () => {
   const r = replay({ funding: false })
   assert.equal(r.first.boss, 'radahn')
-  assert.equal(r.first.missing, 45473)
+  assert.equal(r.first.missing, 44873)
   assert.equal(r.stages[1].level, 20)
   assert.ok(!r.ready)
-  const reserved = replay({ funding: false, keep: 1000, runes: 45473 })
+  const reserved = replay({ funding: false, keep: 1000, runes: 44873 })
   assert.equal(reserved.first.missing, 1000)
   assert.ok(reserved.stages.flatMap((s) => s.events).every((e) => e.balance >= 1000))
 })
@@ -98,7 +100,7 @@ test('branch for an earlier +21 is opt-in, respects exclusions and preserves exi
 })
 test('video-inspired route pays for four stages, consumes each pickup once, and reuses the grace', () => {
   const d = loadPlan(sample('journey'), freshStart)
-  assert.equal(d.route.length, 33)
+  assert.equal(d.route.length, 37)
   const r = replay({ ...d.prep, path: 'trap' }, d.route)
   assert.ok(r.ready)
   assert.deepEqual(

@@ -27,6 +27,7 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run data:check
+      - run: npm run audit:hardcodes
       - run: npm run build
       - name: Check Web interface
         env:

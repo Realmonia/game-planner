@@ -1,80 +1,15 @@
+import { fightNames } from '../games/elden-ring/names.ts'
 import { replay } from './ledger.ts'
 import { needs, configure } from './arsenal.ts'
-import { snapshot } from '../games/elden-ring/progress.ts'
+import { newPrep } from '../games/elden-ring/preparation.ts'
 import { preview } from '../games/elden-ring/draft.ts'
 
-import { checkpoints, check, label, unique, type Key, type Sheet } from './model.ts'
-import { seed, review } from './logic.ts'
-export const scenes = {
-  many: '菈妮与法环',
-  supply: '剑刃戟两战',
-  fresh: '从零开始',
-  run: '38 步周目',
-  gear: '月隐与暗月',
-}
-export type Scene = keyof typeof scenes
-export const preset: Key[] = ['wolf', 'radahn', 'morgott', 'giant', 'maliketh', 'beast']
-export function initial(scene: Scene): Sheet {
-  if (scene !== 'many') return seed(scene)
-  const d: Sheet = {
-    ...seed('supply'),
-    base: snapshot(['right']),
-    goals: [
-      'altus',
-      'charm',
-      'sword',
-      'right',
-      'killed',
-      'scheme',
-      'intel',
-      'nokron',
-      'duo',
-      'mend',
-      'radahn',
-      'wolf',
-    ],
-    route: [
-      'killed',
-      'cliff',
-      'loretta',
-      'joined',
-      'scheme',
-      'amber',
-      'charm',
-      'intel',
-      'radahn',
-      'academyKey',
-      'wolf',
-      'queen',
-      'nokron',
-      'mimic',
-      'knife',
-      'delivered',
-      'doll',
-      'shadow',
-      'ring',
-      'lakeRot',
-      'astel',
-      'moon',
-      'sword',
-      'sentinel',
-      'capital',
-      'shade',
-      'morgott',
-      'rold',
-      'giant',
-      'forge',
-      'duo',
-    ],
-  }
-  if (check(d)) throw Error(check(d)!.message)
-  return d
-}
-export const title = (k: Key) =>
-  k === 'veil' ? '盖尔坑道熔岩土龙' : k === 'radahn' ? '碎星' : k === 'wolf' ? '红狼' : label(k)
+import { label, unique, type Key, type Sheet } from './model.ts'
+import { review } from './logic.ts'
+export const title = (k: Key) => fightNames[k] ?? label(k)
 export { validMinima } from '../games/elden-ring/preparation.ts'
 export function minimum(d: Sheet, boss: Key, target: number): Sheet {
-  const p = d.prep ?? { ...checkpoints, checks: [] }
+  const p = d.prep ?? { ...newPrep(), checks: [] }
   const checks = p.checks.filter((c) => c.boss !== boss)
   if (target) checks.push({ boss, target })
   return { ...d, prep: checks.length ? { ...p, checks } : undefined }

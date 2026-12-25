@@ -34,7 +34,7 @@ test('Local goal matching preserves unsupported clauses for feedback', () => {
   assert.deepEqual(parseTargets('拿碎星，打魔力对蝎').goals, [])
 })
 test('Cancelling only drops invalid steps, retaining the old branch and automatic milestones for comparison', () => {
-  const base = Object.freeze(initial)
+  const base = Object.freeze({ ...initial, puppets: true })
   const route = Object.freeze(['right', 'lift', 'amber', 'scheme', 'charm', 'academyKey', 'wolf'])
   const edited = cancelStep({ base, route }, 'right', defaults)
   assert.deepEqual(edited.route, ['scheme', 'academyKey', 'wolf'])
@@ -59,9 +59,17 @@ test('Another route to the same area keeps downstream actions legal', () => {
   assert.deepEqual(cancelStep({ base: initial, route }, 'altus', defaults).route, ['right', 'killed'])
 })
 test('Cancelling a protected reward also removes the handover that would close it', () => {
-  const draft = { base: snapshot(presets.window), route: ['charm', 'delivered', 'doll', 'academyKey'] }
+  const draft = {
+    base: snapshot(presets.window),
+    route: ['charm', 'delivered', 'ranniPortal', 'doll', 'academyKey'],
+  }
   assert.deepEqual(cancelStep(draft, 'charm', defaults).route, ['academyKey'])
-  assert.deepEqual(cancelStep(draft, 'charm', ['sword']).route, ['delivered', 'doll', 'academyKey'])
+  assert.deepEqual(cancelStep(draft, 'charm', ['sword']).route, [
+    'delivered',
+    'ranniPortal',
+    'doll',
+    'academyKey',
+  ])
 })
 test('Excluding a planned boss reroutes full and assisted plans without banning its descendants', () => {
   const base = snapshot([])
@@ -100,5 +108,12 @@ test('Excluding an automatic milestone disables every trigger and respects boss 
   assert.deepEqual(p.propose().plan, [])
   for (const k of ['lift', 'cliff']) assert.match(p.propose(k).warning, /抵达亚坛高原/)
   assert.deepEqual(preview({ ...draft, excluded: ['lift'] }, ['altus'], true, false).propose().plan, [])
-  assert.deepEqual(preview(draft, ['radahn'], false, false).propose().plan, ['intel', 'radahn'])
+  assert.deepEqual(preview(draft, ['radahn'], false, false).propose().plan, [
+    'siofraWell',
+    'blaiddStudy',
+    'pumpkin',
+    'sellenLetter',
+    'intel',
+    'radahn',
+  ])
 })
