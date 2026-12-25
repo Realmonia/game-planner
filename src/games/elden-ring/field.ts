@@ -1,10 +1,11 @@
 import { atlas, type Id } from './world.ts'
 import type { Key } from './progress.ts'
+import { encountersWithDrops, knownDrops } from './encounterDrops.ts'
 import type { Site } from './sources.ts'
 
 // One row represents one encounter, including paired enemies. These are optional,
 // independently scheduled fights. Do not infer currency, loot or quest completion.
-type Row = [string, Id, string, string, Key?, ('night' | 'day')?, string?]
+export type Row = [string, Id, string, string, Key?, ('night' | 'day')?, string?]
 const rows: Row[] = [
   ['agheel', 'start', '飞龙亚基尔', '亚基尔湖中心靠北，靠近火堆。'],
   ['limgrave-night', 'start', '宁姆格福黑夜骑兵', '亚基尔湖北方赐福以东的桥。', undefined, 'night'],
@@ -133,16 +134,20 @@ const rows: Row[] = [
     undefined,
     'dynasty',
   ],
+  ['okina', 'peak', '血指老翁', '巨人山顶 · 安歇教堂附近触发入侵，战后取得尸山血海和老翁面具。', 'rold'],
 ]
-export const fieldBattles: Site[] = rows.map(([id, place, name, detail, gate, time, requires]) => ({
-  id,
-  place,
-  name,
-  detail,
-  gate,
-  night: time === 'night',
-  requires,
-  region: atlas[place].name,
-  optional: true,
-  boss: true,
-}))
+export const fieldBattles: Site[] = [...rows, ...encountersWithDrops].map(
+  ([id, place, name, detail, gate, time, requires]) => ({
+    id,
+    place,
+    name,
+    detail,
+    gate,
+    night: time === 'night',
+    requires,
+    region: atlas[place].name,
+    optional: true,
+    boss: true,
+    ...knownDrops.get(id),
+  }),
+)

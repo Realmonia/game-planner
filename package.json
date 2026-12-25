@@ -11,8 +11,9 @@
     "coverage:write": "node scripts/coverage.mjs --write",
     "build": "tsc --noEmit && vite build && node scripts/observe.mjs",
     "test": "node --test docs/p0/probe.test.mjs tests/*.test.mjs",
-    "check:ui": "node tests/observe-browser.mjs && node tests/browser.mjs && npm run check:workspace",
-    "check:workspace": "node prototypes/p39/fusion/check.mjs --production && node tests/workspace-browser.mjs && node tests/journey-browser.mjs && node tests/equipment-browser.mjs"
+    "check:ui": "node scripts/check-ui.mjs",
+    "check:workspace": "node scripts/check-ui.mjs --workspace",
+    "check:ui:release": "node scripts/check-ui.mjs --with-mobile"
   },
   "dependencies": {
     "lucide-react": "^0.562.0",

@@ -1,3 +1,4 @@
+import { withMobile } from './ui-profile.mjs'
 import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
@@ -5,7 +6,10 @@ import { compare } from '../docs/p3/checks.mjs'
 
 const browser = await chromium.launch({ channel: process.env.TEST_CHANNEL || 'chrome', headless: true })
 try {
-  const p = await browser.newPage({ offline: true, viewport: { width: 320, height: 720 } })
+  const p = await browser.newPage({
+    offline: true,
+    viewport: withMobile ? { width: 320, height: 720 } : { width: 1366, height: 840 },
+  })
   p.setDefaultTimeout(4000)
   const errors = []
   p.on('pageerror', (err) => errors.push(err.message))

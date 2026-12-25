@@ -1,94 +1,89 @@
-import { fieldBattles } from '../games/elden-ring/field.ts'
 import { byId, keys, type Key } from './model.ts'
 import { positions as original } from './positions.ts'
 
-// All cards use one coordinate system. The first three rows mix independent
-// fights with regional progression. Proximity does not imply a prerequisite.
-const moved: Partial<Record<Key, [number, number]>> = {
-  left: [90, 1],
-  right: [254, 1],
-  veil: [420, 0],
-  killed: [586, 0],
-  cliff: [586, 1],
-  loretta: [752, 0],
-  joined: [752, 1],
-  academyKey: [1084, 0],
-  wolf: [1084, 1],
-  queen: [1084, 2],
-  lift: [172, 2],
-  altus: [334, 3],
-  scheme: [660, 3],
-  amber: [198, 4],
-  charm: [198, 5],
-  grace: [423, 4],
-  intel: [837, 3],
-}
+// Geography only. Combat and quest prerequisites come from the rules, never from
+// row order. Keep independent fights beside their region and branches by their gates.
+const rows = [
+  'agheel nerijus left right veil caelid-night ekzykes',
+  'henricus warmaster lift killed oneil caelid-cat anastasia-church',
+  'limgrave-night iron troll cliff caelid-avatar minor-cat sellia-beast',
+  'fringefolk godrick storm-spirit storm-cat dragon-avatar greyoll bridge',
+  'murkwater death-cat alberich weep-night great-jar greyll isolated',
+  'impaler tombsward morne weep-avatar morne-tunnel weep-zamor ancestor',
+  'road-cat west-avatar edgar smarag academyKey ravenmount river-dragon',
+  'ensha lake-night bell1 loretta wolf academy-cat nok-dragon',
+  'vyke bellum vows joined queen black-cat black-assassin',
+  'east-avatar amber altus scheme intel aid-sellen aid-jerren',
+  'altus-beast altus-tunnel grace charm festival istvan tragoth',
+  'altus-night old-altus wormface lansseax radahn rileigh radahn-cat',
+  'auriza-knights auriza-cat eleonora dynasty nokron mimic regal',
+  'sainted hermit white-mask varre knife roots root-avatar',
+  'onyx outer-spirit blood-lord doll delivered champions lichdragon',
+  'gelmir-wolf magma rot-spirit lakeRot shadow ring dominula',
+  'gelmir-spirit anastasia-shack rot-dragon astel moon sword adula',
+  'noble ghiza sentinel capital shade bolt vargram',
+  'rykard omen capital-spirit dung-eater morgott forbidden-night leyndell-cat',
+  'juno giant-cat borealis okina rold peak-avatar -',
+  'snow-cat yelough snow-night niall giant - -',
+  'sanguine snow-avatar anastasia-snow tree-knight forge - -',
+  'aid-millicent duel-millicent halig-spirit malenia duo placidusax bernahl',
+  '- mend beast loux gideon maliketh -',
+]
 export const center = (row: number) => 72 + row * 86
-export const positions = Object.fromEntries(
-  keys.map((k) => {
-    const [x, r, name] = original[k]
-    const [px, row] = moved[k] ?? [x + 85, r + 1]
-    return [k, [px, row, name]]
+const cells = new Map<string, [number, number]>()
+rows.forEach((line, row) =>
+  line.split(' ').forEach((id, col) => {
+    if (id === '-') return
+    if (cells.has(id) || col >= 7) throw Error('重复或越界节点 ' + id)
+    cells.set(id, [90 + col * 166, row])
   }),
+)
+export const positions = Object.fromEntries(
+  keys.map((k) => [k, [...cells.get(k)!, original[k][2]]]),
 ) as Record<Key, [number, number, string]>
 export const regions = [
-  { name: '宁姆格福', from: 17, to: 163 },
-  { name: '龙墓与盖利德', from: 181, to: 493 },
-  { name: '湖之利耶尼亚', from: 513, to: 1157 },
+  { name: '宁姆格福', from: 17, to: 329 },
+  { name: '符节与断崖', from: 349, to: 661 },
+  { name: '盖利德与龙墓', from: 681, to: 1159 },
 ]
-const local: Record<string, [number, number, string?]> = {
-  iron: [90, 0, '铁砥石刀'],
-  greyoll: [254, 0],
-  bridge: [420, 1],
-  'sellia-beast': [420, 2],
-  bellum: [918, 0, '剑刃戟'],
-  bell1: [918, 1],
-  'altus-beast': [110, 3],
-  dynasty: [440, 5],
-  roots: [837, 7, '深根底层 · 可选'],
+export const boardHeight = 72 + 86 * rows.length
+export const point = (id: string): [number, number] => {
+  const [x, row] = cells.get(id)!
+  return [x, center(row)]
 }
-fieldBattles.forEach((site, i) => {
-  local[site.id] = [92 + 166 * (i % 7), 14 + Math.floor(i / 7), site.region]
-})
-export const boardHeight = 1232 + 86 * Math.ceil(fieldBattles.length / 7)
-export const point = (id: string): [number, number] => [local[id][0], center(local[id][1])]
+const hints: Record<string, string> = { iron: '铁砥石刀', bellum: '剑刃戟', roots: '深根底层 · 可选' }
 export function rewardHint(id: string) {
   const site = byId.get(id)!
   const reward =
-    local[id][2] ??
+    hints[id] ??
+    site.rewards?.[0] ??
     (site.tier
       ? '锻造石 [' + site.tier + '] ×' + site.qty
       : site.trade
         ? '矿工铃珠 [' + site.trade + ']'
-        : '可选')
-  return (site.night ? '夜间 · ' : '') + reward
+        : site.region)
+  return (
+    (site.night ? '夜间 · ' : site.kind === '入侵' || site.kind === '红符' ? site.kind + ' · ' : '') +
+    reward
+  )
 }
 
-const bends: Record<string, string> = {
-  'cliff-altus':
-    'M586 186 V208 Q586 227 564 227 H531 Q509 227 509 249 V266 Q509 285 488 285 H351 Q334 285 334 296',
-  'scheme-charm': 'M660 358 V431 Q660 451 640 451 H316 Q296 451 296 471 V485 Q296 502 278 502',
-  'joined-knife': 'M697 186 C697 231 550 240 550 300 V524 Q550 545 530 545 H350 Q335 545 335 554',
-  'joined-delivered': 'M752 186 V607 Q752 622 735 622 H350 Q335 622 335 640',
-  'radahn-joined': 'M910 502 H951 V220 Q951 202 933 202 H856 Q840 202 840 186 V158 H832',
-  'altus-sentinel': 'M279 358 Q279 369 266 369 H55 Q29 369 29 394 V950 Q29 973 52 973 H175 V984',
-  'queen-ring': 'M1084 272 V825 Q1084 846 1063 846 H819',
-  'queen-capital': 'M1157 244 H1174 V976 H385 V984',
-  'radahn-capital': 'M910 502 H951 V964 H335 V984',
-  'forge-duo': 'M785 1132 V1147 H385 V1138',
-  'mimic-roots': 'M610 616 C610 651 837 617 837 640',
-  'altus-dynasty': 'M407 330 H498 Q518 330 518 350 V429 C518 449 460 444 460 468',
-}
-export function link(from: Key, to: Key | { id: string }) {
-  const bend = bends[from + '-' + (typeof to === 'string' ? to : to.id)]
-  if (bend) return bend
-  const [x, r] = positions[from],
-    y = center(r)
-  const [u, v] = typeof to === 'string' ? [positions[to][0], center(positions[to][1])] : point(to.id)
-  if (y === v) {
-    const d = Math.sign(u - x)
-    return 'M' + (x + 73 * d) + ' ' + y + ' H' + (u - 80 * d)
-  }
-  const mid = (y + v) / 2
-  return 'M' + x + ' ' + (y + 28) + ' C' + x + ' ' + mid + ' ' + u + ' ' + mid + ' ' + u + ' ' + (v - 34)
+// Route long links through the gutters between 146 × 56 cards. Adjacent
+// cards connect directly, regardless of which way the route is travelling.
+export function link(from: string, to: Key | { id: string }) {
+  const [x, y] = point(from)
+  const [u, v] = point(typeof to === 'string' ? to : to.id)
+  const dx = Math.sign(u - x)
+  if (y === v && Math.abs(u - x) === 166) return `M${x + 73 * dx} ${y} H${u - 80 * dx}`
+  const dy = Math.sign(v - y) || 1
+  if (x === u && Math.abs(y - v) === 86) return `M${x} ${y + 28 * dy} V${v - 35 * dy}`
+  // Spread independent sources across the same gutter, with a shared trunk
+  // for a single prerequisite that unlocks several fights at once.
+  const column = (x - 90) / 166
+  const offset = (column - 3) * 1.5
+  const start = y + 43 * dy + offset
+  const end = y === v ? start : v - 43 * dy + offset
+  const lane = x + 83 * (dx || 1) + ((((y - 72) / 86) % 5) - 2) * 2.5
+  const via = start === end ? '' : ` H${lane} V${end}`
+  return `M${x} ${y + 28 * dy} V${start}${via} H${u} V${v - (v === y ? -1 : dy) * 35}`
 }

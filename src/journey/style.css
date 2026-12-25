@@ -1432,3 +1432,32 @@ button.primary:hover {
   white-space: nowrap;
   font-size: 13px;
 }
+
+.graphTools .openTrial {
+  flex: none;
+  white-space: nowrap;
+  color: #122723;
+  background: var(--gold);
+  font-weight: 600;
+  font-size: 13px;
+}
+.graphTools .openTrial:hover {
+  background: #ffe1a6;
+  color: #122723;
+}
+.openTrial span {
+  padding-left: 8px;
+  border-left: 1px solid #6e521d66;
+  font-size: 12px;
+}
+.nodeSearch input {
+  min-width: 0;
+}
+@media (max-width: 480px) {
+  .graphTools .openTrial {
+    padding-inline: 6px;
+  }
+  .graphTools .back ~ .openTrial svg {
+    display: none;
+  }
+}

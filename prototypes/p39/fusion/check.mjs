@@ -1,3 +1,4 @@
+import { viewports } from '../../../tests/ui-profile.mjs'
 import { checkMap, checkLinks } from './check-map.mjs'
 import { verifyArsenal } from './check-arsenal.mjs'
 import assert from 'node:assert/strict'
@@ -19,7 +20,7 @@ const out = production
 await mkdir(out, { recursive: true })
 const browser = await chromium.launch({ channel: process.env.TEST_CHANNEL || 'chrome', headless: true })
 try {
-  for (const width of [1366, 360, 320]) {
+  for (const width of viewports('graph')) {
     const mobile = width < 950
     const page = await browser.newPage({
       viewport: { width, height: mobile ? 800 : 840 },
@@ -257,7 +258,7 @@ try {
         await test21(true)
         await click('草稿 31 步')
         await click('试排战斗顺序')
-        await press(trialPage.locator('.timelineBar button').last())
+        await press(trialPage.getByRole('button', { name: /^全部战斗/ }))
         await click('提前满月女王')
         assert.match(await trialPage.getByRole('alert').innerText(), /红狼/)
         await press(stage('queen').locator('.fightName'))
@@ -595,7 +596,7 @@ try {
             for (const id of ['bridge', 'greyoll']) {
               await press(page.locator('[data-site=' + id + '] .mainNode'))
               await aside.getByLabel('选择后续战斗').selectOption('radahn')
-              await click('加入试排')
+              await click('更新顺序')
               await click('试排战斗顺序')
               await inspectSources()
               await click('退出试排')

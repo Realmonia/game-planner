@@ -7,14 +7,10 @@ import {
   type Outfit,
 } from '../games/elden-ring/equipment.ts'
 import { engine, freshStart, isBattle, type Key } from '../games/elden-ring/progress.ts'
-import { byId } from '../games/elden-ring/sources.ts'
-import { catalog, routeGates, type Arm } from '../planning/arsenal.ts'
+import { encounters, battleParents, catalog, routeGates, type Arm } from '../planning/arsenal.ts'
+import { byId } from '../planning/model.ts'
 import type { WorkspaceData } from '../storage/workspace.ts'
 
-export function encounters(id: string): string[] {
-  const parent = byId.get(id)?.requires
-  return parent ? [...encounters(parent), id] : [id]
-}
 function needed(o: Outfit) {
   return [
     ...new Set(
@@ -61,8 +57,15 @@ export function equipWorkspace(previous: WorkspaceData, outfit: Outfit | undefin
   for (const k of route) frames.push(engine.apply(frames.at(-1)!, k))
   for (const id of outfit ? needed(outfit) : []) {
     if (pins[id] || rack.preference.excluded.includes(id)) continue
+    const { incompatible, closes, beforeBoss } = byId.get(id)!
     const options = route.filter(
-      (k, i) => isBattle(k) && routeGates(id).every((g) => engine.value(frames[i], g) === true),
+      (k, i) =>
+        isBattle(k) &&
+        battleParents(id).every((parent) => pins[parent] && route.indexOf(pins[parent]) <= i) &&
+        (!incompatible || !pins[incompatible]) &&
+        (!closes || !engine.value(frames[i], closes)) &&
+        (!beforeBoss || !pins[beforeBoss] || route.indexOf(pins[beforeBoss]) >= i) &&
+        routeGates(id).every((g) => engine.value(frames[i], g) === true),
     )
     const host = options.includes(outfit!.by!) ? outfit!.by : options[0]
     if (host) owners[id] = pins[id] = host

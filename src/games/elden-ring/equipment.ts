@@ -245,7 +245,7 @@ export function inspectOutfit(
     .filter((e) => e.item.kind === 'charm')
     .sort((a, b) => a.slot.localeCompare(b.slot))
   const limit = options?.limit ?? 4
-  if (options?.manual && worn.length) warnings.push('本场手动护符优先，目标护符未计入')
+  const manualCharms = !!options?.manual && worn.length > 0
   if (!options?.manual && worn.length > limit)
     warnings.push('护符需要 ' + worn.length + ' 格，本场只有 ' + limit + ' 格')
   for (const a of entries) {
@@ -308,6 +308,7 @@ export function inspectOutfit(
     weight,
     memory,
     maxMemory,
+    manualCharms,
     warnings,
     max,
     load:

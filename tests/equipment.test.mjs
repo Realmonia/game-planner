@@ -13,7 +13,9 @@ import {
 import { blank, project, restore, prepared } from '../src/journey/model.ts'
 import { derive, emptyIntent } from '../src/journey/goals.ts'
 import { freshStart } from '../src/games/elden-ring/progress.ts'
-import { assign, forStorage, setup } from '../src/planning/arsenal.ts'
+import { giantPlan, maleniaPlan, sword as river } from './giant-fixture.mjs'
+import { supplyOffers } from '../src/planning/supplyHelp.ts'
+import { assign, configure, place, forStorage, setup } from '../src/planning/arsenal.ts'
 import { validWorkspace } from '../src/storage/workspace.ts'
 import { makePlan, loadPlan, readPlan } from '../src/storage/plans.ts'
 const item = (name) => {
@@ -85,6 +87,17 @@ test('each source can drive a battle check, including alternate routes and condi
       const check = row(j, 'wolf').outfit.entries[0]
       assert.equal(check.source.id, path.id)
       if (path.conditional) assert.ok(check.missing, path.id)
+      const proposals = offerAt(j, 'wolf')
+      if (check.missing) {
+        assert.ok(proposals.length, path.id)
+        for (const opt of proposals) {
+          if (!opt.next) assert.ok(opt.reason, path.id)
+          else {
+            const fixed = project(restore(JSON.parse(JSON.stringify(prepared(result.plan, opt.next)))))
+            assert.equal(row(fixed, 'wolf').outfit.entries[0].missing, '', path.id)
+          }
+        }
+      } else assert.deepEqual(proposals, [], path.id)
       assert.ok(
         j.items.some((v) => v.gear && v.id === 'gear-' + path.id),
         path.id,
@@ -93,7 +106,7 @@ test('each source can drive a battle check, including alternate routes and condi
       sources++
     }
   }
-  assert.equal(sources, 1351)
+  assert.equal(sources, 1353)
 })
 
 test('a deadline brings in Moonveil before the wolf and never credits the boss itself', () => {
@@ -176,4 +189,99 @@ test('goal edits preserve manual upgrades, workspace export and weapon priority'
     copy.rack.list.map((w) => w.id),
     after.workspace.rack.list.map((w) => w.id),
   )
+})
+
+const offerAt = (j, id) =>
+  supplyOffers(
+    j.v,
+    j.battles.find((b) => b.id === id),
+  )
+test('repair a beta.1 Giant plan without granting Okina his own weapon or changing the target battle', () => {
+  for (const legacy of [true, false]) {
+    let p = giantPlan(legacy)
+    let j = project(p)
+    assert.equal(row(j, 'giant').values[8], 15)
+    const [seal, blade] = offerAt(j, 'giant')
+    assert.match(seal.effect, /感应 15 → 20/)
+    assert.match(seal.detail, /老将尼奥.*圣树骑士罗蕾塔/)
+    assert.match(blade.detail, /安歇教堂/)
+    assert.ok(blade.next)
+    assert.deepEqual(offerAt(j, 'wolf'), [])
+    p = prepared(p, seal.next)
+    j = project(p)
+    assert.equal(row(j, 'giant').values[8], 20)
+    assert.equal(row(j, 'giant').weapons[armId(river.id)].owned, false)
+    p = prepared(p, offerAt(j, 'giant')[0].next)
+    j = project(restore(JSON.parse(JSON.stringify(p))))
+    assert.deepEqual(j.battles.find((b) => b.id === 'giant').issues, [])
+    assert.equal(row(j, 'giant').weapons[armId(river.id)].actual, 1)
+    assert.equal(row(j, 'site/okina').weapons[armId(river.id)].owned, false)
+    assert.equal(j.items.filter((e) => e.id === 'okina').length, 1)
+    assert.equal(p.intent.outfit.by, 'beast')
+    assert.deepEqual(offerAt(j, 'giant'), [])
+  }
+})
+test('manual exclusions and a fight required for its own drop block the proposal', () => {
+  const p = giantPlan()
+  const d = project(p).v.d
+  const excluded = configure(d, { preference: { ...d.rack.preference, excluded: ['okina', 'niall'] } })
+  const blocked = offerAt(project(prepared(p, excluded)), 'giant')
+  assert.equal(blocked.length, 2)
+  for (const opt of blocked) {
+    assert.equal(opt.next, undefined)
+    assert.match(opt.reason, /已排除/)
+  }
+  const self = assign(place(d, 'okina', 'giant'), 'site/okina', armId(river.id), 1)
+  const [cannot] = offerAt(project(prepared(p, self)), 'site/okina')
+  assert.equal(cannot.next, undefined)
+  assert.match(cannot.reason, /本场或其后续/)
+})
+test('a random shield waits for explicit confirmation, retained on the goals page', () => {
+  const o = { ...kit({ left: '黄铜盾' }), by: 'wolf' }
+  const p = plan(o, 'queen').plan
+  const j = project(p)
+  const [fix] = offerAt(j, 'wolf')
+  assert.match(fix.action, /确认已刷到/)
+  assert.equal(row(j, 'wolf').outfit.entries[0].missing, '刷取待确认')
+  const after = prepared(p, fix.next)
+  assert.deepEqual(after.intent.outfit.confirmed, after.workspace.outfit.confirmed)
+  assert.equal(row(project(after), 'wolf').outfit.entries[0].missing, '')
+})
+
+test('the weapon for Malenia must be collected before her, not merely before the Fire Giant', () => {
+  for (const late of [false, true]) {
+    const p = maleniaPlan(late)
+    const j = project(p)
+    const [fix] = offerAt(j, 'site/malenia')
+    assert.equal(offerAt(j, 'giant').length, 0)
+    assert.ok(fix.next, fix.reason)
+    assert.match(fix.detail, /安歇教堂/)
+    assert.match(fix.timing, /第 12 步.*洛德符节/)
+    assert.match(fix.timing, late ? /排在.*之后/ : /未安排/)
+    const fixed = project(restore(JSON.parse(JSON.stringify(prepared(p, fix.next)))))
+    assert.deepEqual(fixed.seq, j.seq)
+    assert.deepEqual(
+      fixed.battles.filter((x) => x.source && x.host === 'giant').map((x) => x.source.id),
+      ['niall', 'tree-knight', 'okina', 'malenia'],
+    )
+    assert.equal(row(fixed, 'site/okina').weapons[armId(river.id)].owned, false)
+    assert.equal(row(fixed, 'site/malenia').weapons[armId(river.id)].actual, 1)
+    assert.deepEqual(fixed.battles.find((x) => x.id === 'site/malenia').issues, [])
+    const ids = fixed.items.map((v) => v.id)
+    const pickup = ids.findIndex((id) => id.startsWith('gear-' + river.id + '/'))
+    assert.ok(ids.indexOf('okina') < pickup && pickup < ids.indexOf('malenia'))
+    assert.equal(ids.filter((id) => id === 'okina').length, 1)
+    const added = place(fixed.v.d, 'agheel', 'giant')
+    const more = project(prepared(p, added))
+    assert.equal(row(more, 'site/malenia').weapons[armId(river.id)].actual, 1)
+  }
+})
+
+test('Rivers of Blood before Morgott is blocked by the Rold Medallion', () => {
+  const p = giantPlan()
+  const d = assign(project(p).v.d, 'morgott', armId(river.id), 1)
+  const [blocked] = offerAt(project(prepared(p, d)), 'morgott')
+  assert.match(blocked.detail, /安歇教堂/)
+  assert.match(blocked.reason, /本场前无法完成.*洛德符节/)
+  assert.equal(blocked.next, undefined)
 })

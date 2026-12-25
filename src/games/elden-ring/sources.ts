@@ -10,6 +10,13 @@ export type Site = {
   region: string
   place?: Id
   requires?: string
+  kind?: '入侵' | '红符' | '协战' | '树灵' | '化身' | '野外'
+  rewards?: string[]
+  goldenSeeds?: number
+  beforeBoss?: string
+  alsoRequires?: string[]
+  otherGates?: Key[]
+  incompatible?: string
   name: string
   detail: string
   gate?: Key
@@ -264,6 +271,9 @@ export const sites: Site[] = [
   },
   {
     id: 'dynasty',
+    kind: '红符',
+    rewards: ['巨星锤'],
+    otherGates: ['altus'],
     boss: true,
     region: '地下',
     name: '蒙格温王朝 · 血池与台阶',

@@ -86,7 +86,7 @@ const late: [number, string, Id, string, string, Key?, string?, boolean?][] = [
     '学院大书库 · 杰廉',
     '需在瑟濂支线终局协助杰廉，和协助瑟濂互斥。',
     'queen',
-    undefined,
+    'aid-jerren',
     true,
   ],
   [
@@ -116,7 +116,7 @@ const late: [number, string, Id, string, string, Key?, string?, boolean?][] = [
     '结冰河道 · 安娜塔西亚',
     '确认触发并击败此处的入侵者后领取。',
     'rold',
-    'niall',
+    'anastasia-snow',
     true,
   ],
   [
@@ -180,6 +180,7 @@ const bells: [string, Id, string, string, Key?, string?][] = [
 export const stoneDetours: Site[] = [
   ...late.map(([n, region, place, name, detail, gate, requires, conditional]) => ({
     id: 'ancient-' + n,
+    alsoRequires: n === 21 ? ['aid-millicent'] : undefined,
     region,
     place,
     name,

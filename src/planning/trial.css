@@ -100,7 +100,7 @@
 .fightName {
   flex: 1;
   display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
   gap: 6px;
   padding: 6px;
   text-align: left;
@@ -320,4 +320,75 @@
     max-height: calc(100dvh - 80px);
     overflow: auto;
   }
+}
+
+.trialPage .orderGrip {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex: none;
+  width: 32px;
+  min-height: 44px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: #a2b9af;
+  cursor: grab;
+  touch-action: none;
+}
+.trialPage .orderGrip:is(:hover, :focus-visible) {
+  color: var(--gold);
+  background: #efcb8514;
+}
+.trialPage .fightName,
+.trialPage .inspectEncounter {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.trialPage .orderGrip + .fightName,
+.trialPage .orderGrip + .inspectEncounter {
+  cursor: grab;
+}
+.orderList {
+  user-select: none;
+}
+.trialPage .orderList [data-dragging] {
+  opacity: 0.62;
+  border-color: var(--gold);
+}
+.trialPage .orderList [data-dragging] button {
+  cursor: grabbing;
+}
+.orderList [data-drop='after'] {
+  box-shadow: 0 3px var(--gold);
+}
+.orderList [data-drop='before'] {
+  box-shadow: 0 -3px var(--gold);
+}
+.trialPage .orderList [data-drop='blocked'] {
+  border-color: #e78d70;
+}
+.orderList .orderHint {
+  position: fixed;
+  z-index: 15;
+  pointer-events: none;
+  background: #11211f;
+  color: var(--gold);
+  border: 1px solid currentColor;
+  box-shadow: 0 5px 18px #0007;
+  padding: 9px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.orderList:has([data-drop='blocked']) .orderHint {
+  color: #ffaf8d;
+}
+.sequence > [role='alert'] {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  background: #192726;
+  padding: 8px;
+  border-left: 2px solid currentColor;
 }

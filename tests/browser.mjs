@@ -1,3 +1,5 @@
+import { viewports, withMobile } from './ui-profile.mjs'
+import * as mobile from './archive/mobile.mjs'
 import { chromium } from 'playwright-core'
 import { mkdir, readFile } from 'node:fs/promises'
 import assert from 'node:assert/strict'
@@ -245,7 +247,7 @@ try {
   for (const name of ['抵达亚坛高原', '领取魔力对蝎', '取得暗月大剑'])
     assert.match(await goal(name), /已完成/)
   await page.reload()
-  for (const width of [1024, 768, 390, 320]) {
+  for (const width of viewports('progress')) {
     await page.setViewportSize({ width, height: 844 })
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width)
     if (width === 390) await snap('mobile')
@@ -258,7 +260,7 @@ try {
   await page.goto('about:blank')
   await page.goto(new URL('../dist/index.html?classic#fresh', import.meta.url).href)
   await page.getByRole('heading', { name: 'Fresh Start · 从零开始' }).waitFor()
-  for (const width of [320, 390, 880, 881, 1024, 1366]) {
+  for (const width of viewports('fresh')) {
     await page.setViewportSize({ width, height: 840 })
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width)
   }
@@ -351,11 +353,7 @@ try {
   await (await reexport).saveAs('.test-output/round-trip.json')
   assert.deepEqual(await json('round-trip'), await json('route'))
   await click('关闭窗口')
-  await page.setViewportSize({ width: 390, height: 844 })
-  await click('编辑步骤')
-  await snap('editor-mobile')
-  assert.ok(await page.locator('dialog.planDialog').evaluate((d) => d.scrollWidth <= d.clientWidth + 1))
-  await click('取消')
+  if (withMobile) await mobile.editor(page, snap, click)
   await page.goto('about:blank')
   await page.goto(new URL('../dist/index.html?classic#run', import.meta.url).href)
   await button('编辑步骤').waitFor()
@@ -434,9 +432,7 @@ try {
   await snap('build-gap')
   await page.getByLabel('失色锻造石 [7]起始库存', { exact: true }).fill('1')
   assert.match(await stats.innerText(), /第 33 步 可强化至 \+10/)
-  await page.setViewportSize({ width: 390, height: 844 })
-  await snap('build-mobile')
-  assert.ok(await page.locator('.forgeScroll').evaluate((el) => el.scrollWidth <= el.clientWidth + 1))
+  if (withMobile) await mobile.forge(page, snap)
   await click('应用强化计划')
   await page.setViewportSize({ width: 1366, height: 840 })
   assert.match((await planned())[23], /暗月大剑 \+9/)
@@ -497,18 +493,7 @@ try {
   await click('选中本路线点位')
   assert.match(await page.locator('.cashCards').innerText(), /14 次 \/ \+12/)
   await snap('flasks')
-  for (const width of [390, 320]) {
-    await page.setViewportSize({ width, height: 800 })
-    for (const name of ['强化', '卢恩', '圣杯', '战前配装']) {
-      await click(name)
-      assert.ok(
-        await page.locator('.forgeScroll').evaluate((e) => e.scrollWidth <= e.clientWidth + 1),
-        name + ' overflows ' + width,
-      )
-      assert.ok(await page.locator('.forge').evaluate((e) => e.scrollWidth <= e.clientWidth + 1))
-    }
-    if (width === 390) await snap('campaign-mobile')
-  }
+  if (withMobile) await mobile.campaign(page, snap, click)
   await click('应用强化计划')
   await page.setViewportSize({ width: 1366, height: 840 })
   await click('我的方案')
@@ -583,9 +568,7 @@ try {
   assert.match(await stage.innerText(), /7,527/)
   assert.match(await panel.innerText(), /4,527 → 7,527.*坠星兽/)
   assert.match(await panel.innerText(), /80,707 → 72,707/)
-  await page.setViewportSize({ width: 360, height: 800 })
-  assert.ok(await panel.evaluate((e) => e.scrollWidth <= e.clientWidth + 1))
-  await snap('supply-mobile')
+  if (withMobile) await mobile.supply(page, snap, panel)
   await click('应用战前路线')
   await page.setViewportSize({ width: 1366, height: 840 })
   await click('我的方案')
@@ -614,9 +597,7 @@ try {
   await click('传送陷阱')
   assert.equal(await page.locator('article.can').count(), 0)
   await click('恢复示例')
-  await page.setViewportSize({ width: 360, height: 800 })
-  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 360)
-  await snap('early-mobile')
+  if (withMobile) await mobile.early(page, snap)
   assert.deepEqual(errors, [])
   console.log(
     'Offline planner, recovery, P3 campaign, equipment, flasks, funds and file round-trips passed',

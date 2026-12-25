@@ -22,12 +22,19 @@ type Props = {
   apply: (p: Plan) => void
   look: (id: string) => void
 }
-export default function Battle({ p, j, selected: n, apply, look, branches, show, pickup }: Props) {
+export function useBattleTools(
+  { p, j, selected: n, apply, look }: Omit<Props, 'branches' | 'pickup' | 'show'>,
+  show: Props['show'],
+) {
   const { v } = j
-  const [trial, setTrial] = useState<{ seed: Sheet; source?: string }>()
+  const [trial, setTrial] = useState<{ seed: Sheet; source?: string; focus?: Key }>()
   const modal = useRef<HTMLDialogElement>(null)
-  const panel = useRef<HTMLDivElement>(null)
   const start = (seed: Sheet, source?: string) => setTrial({ seed, source })
+  const gaps = j.battles.filter((b) => b.issues.length)
+  const openOrder = () => {
+    const first = gaps[0]
+    setTrial({ seed: v.d, source: first?.source?.id, focus: first?.host })
+  }
   const [error, report] = useState('')
   const save = (sheet: Sheet) => {
     const next = prepared(p, sheet)
@@ -48,42 +55,89 @@ export default function Battle({ p, j, selected: n, apply, look, branches, show,
   const selected = n.site ? (entry?.host ?? 'loretta') : (n.id as Key)
   const desk: Desk = {
     v,
-    base: useRef(v).current,
+    base: v,
     selected,
     select,
     locate: select,
     apply: save,
     edit: (prep) => save(configure({ ...v.d, prep }, { preference: prep })),
   }
-  const kit = j.battles.find((b) => (b.source?.id ?? b.id) === n.id)?.sheet.frame?.outfit
-  const marked = p.workspace.stars.includes(selected)
   useLayoutEffect(() => {
     if (trial) modal.current?.showModal()
     else modal.current?.close()
   }, [trial])
+  useLayoutEffect(() => report(''), [n.id])
+  const dialog = (
+    <div className="journeyG6" style={{ display: 'contents' }}>
+      <style>{sharedStyles}</style>
+      <dialog
+        className="battlePreview"
+        ref={modal}
+        aria-label="战斗试排"
+        onCancel={() => setTrial(undefined)}
+      >
+        {trial && error && (
+          <p role="alert" className="trialError">
+            {error}
+          </p>
+        )}
+        {trial && (
+          <Trial
+            desk={trial.focus ? { ...desk, selected: trial.focus } : desk}
+            seed={trial.seed}
+            firstSource={trial.source}
+            cancel={() => setTrial(undefined)}
+            commit={(next) => {
+              if (save(next)) setTrial(undefined)
+            }}
+          />
+        )}
+      </dialog>
+    </div>
+  )
+  return { desk, start, openOrder, gapCount: gaps.length, dialog, error, active: !!trial }
+}
+export default function Battle({
+  p,
+  j,
+  selected: n,
+  apply,
+  branches,
+  show,
+  pickup,
+  tools,
+}: Props & { tools: ReturnType<typeof useBattleTools> }) {
+  const { start, error } = tools
+  const desk = { ...tools.desk, base: useRef(j.v).current }
+  const { selected } = desk
+  const panel = useRef<HTMLDivElement>(null)
+  const kit = j.battles.find((b) => (b.source?.id ?? b.id) === n.id)?.sheet.frame?.outfit
+  const marked = p.workspace.stars.includes(selected)
   useLayoutEffect(() => {
     panel.current?.closest('.details')?.scrollTo(0, 0)
   }, [branches])
   return (
     <div className="journeyG6" ref={panel}>
-      <style>{sharedStyles}</style>
       <div className="fusion">
         <div className="content">
-          {error && !trial && (
+          {error && !tools.active && (
             <p role="alert" className="bad">
               {error}
             </p>
           )}
-          {!branches && kit && (
-            <details className="kitBattle" open={p.workspace.outfit?.by === n.id}>
-              <summary>
-                目标配装 · {kit.warnings.length ? kit.warnings.length + ' 项待处理' : '条件满足'}
-              </summary>
+          {!branches && kit && p.workspace.outfit?.by === n.id && (
+            <details className="kitBattle" open>
+              <summary>本场成型目标 · {kit.warnings.length ? '查看缺口' : '条件满足'}</summary>
               <small>
-                {p.workspace.outfit?.by === n.id ? '已用于本场校验' : '假设本场穿戴'} · 重量{' '}
-                {kit.weight.toFixed(1)} · {kit.load} · 记忆 {kit.memory}/{kit.maxMemory}
+                重量 {kit.weight.toFixed(1)} · {kit.load} · 记忆 {kit.memory}/{kit.maxMemory}
               </small>
-              <p>{kit.entries.map((x) => x.item.name).join('、')}</p>
+              <p>
+                {kit.entries
+                  .filter((x) => !kit.manualCharms || x.item.kind !== 'charm')
+                  .map((x) => x.item.name)
+                  .join('、')}
+              </p>
+              {kit.manualCharms && <small>本场按「人物」中手选的护符计算。</small>}
               {kit.warnings.map((w, i) => (
                 <p key={i} className="warn">
                   {w}
@@ -125,29 +179,6 @@ export default function Battle({ p, j, selected: n, apply, look, branches, show,
           )}
         </div>
       </div>
-      <dialog
-        className="battlePreview"
-        ref={modal}
-        aria-label="战斗试排"
-        onCancel={() => setTrial(undefined)}
-      >
-        {trial && error && (
-          <p role="alert" className="trialError">
-            {error}
-          </p>
-        )}
-        {trial && (
-          <Trial
-            desk={desk}
-            seed={trial.seed}
-            firstSource={trial.source}
-            cancel={() => setTrial(undefined)}
-            commit={(next) => {
-              if (save(next)) setTrial(undefined)
-            }}
-          />
-        )}
-      </dialog>
     </div>
   )
 }

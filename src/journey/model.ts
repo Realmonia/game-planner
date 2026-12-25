@@ -1,5 +1,5 @@
 import { acquisitions } from '../games/elden-ring/equipment.ts'
-import { prerequisites, encounters } from './kitPlan.ts'
+import { prerequisites } from './kitPlan.ts'
 import { access } from '../planning/charmAccess.ts'
 import { charmById } from '../planning/attributes.ts'
 import {
@@ -14,10 +14,18 @@ import {
 import { type Id } from '../games/elden-ring/world.ts'
 import { sites } from '../games/elden-ring/sources.ts'
 import { positions, center, point, rewardHint, link } from '../planning/layout.ts'
-import { routeGates, forStorage, setup, assign, place } from '../planning/arsenal.ts'
+import {
+  type Session,
+  encounters,
+  siteParents,
+  forStorage,
+  setup,
+  assign,
+  place,
+} from '../planning/arsenal.ts'
 import { checkRoute } from '../games/elden-ring/draft.ts'
 import { emptyIntent, validIntent, listFor, type Intent } from './goals.ts'
-import { start, type Sheet, byId } from '../planning/model.ts'
+import { start, byId } from '../planning/model.ts'
 import { book } from '../planning/ledger.ts'
 import { pickupName } from '../games/elden-ring/campaign.ts'
 import { inspectPlan } from '../planning/plan.ts'
@@ -59,7 +67,7 @@ export function blank(): Plan {
     order: [],
   }
 }
-export function prepared(plan: Plan, d: Sheet): Plan {
+export function prepared(plan: Plan, d: Session): Plan {
   // A trial may insert real detours as well as changing the order of existing fights.
   const additions = plan.intent && plan.order ? d.route.filter((k) => !plan.order!.includes(k)) : []
   return {
@@ -67,6 +75,7 @@ export function prepared(plan: Plan, d: Sheet): Plan {
     optional: [...new Set([...plan.optional, ...additions])],
     workspace: forStorage(d, plan.workspace.stars).workspace!,
     order: d.route,
+    intent: plan.intent ? { ...plan.intent, outfit: d.outfit } : undefined,
   }
 }
 
@@ -90,7 +99,7 @@ export type Node = {
   place: Id
   detail: string
   fight: boolean
-  parents: Key[]
+  parents: string[]
   night?: boolean
   site?: boolean
   x: number
@@ -113,11 +122,11 @@ export const nodes: Node[] = [
       short: enemy[s.id],
       name: enemy[s.id],
       place: placeOf[s.id],
-      detail: s.detail,
+      detail: [s.detail, s.kind, ...(s.rewards ?? [])].filter(Boolean).join(' · '),
       night: s.night,
       site: true,
       fight: true,
-      parents: routeGates(s.id),
+      parents: siteParents(s.id),
       x: point(s.id)[0],
       y: point(s.id)[1],
     })),
@@ -211,10 +220,12 @@ function battleVisits(items: Visit[], battle: Battle, sub: Battle[], phase: numb
     const accessories = row.sheet.frame?.kit.ids.map((k) => charmById.get(k)!.name) ?? []
     const drop = byId.get(id)?.somberDrop
     const note = [
+      byId.get(id)?.kind,
       n.night ? '夜间出战' : '',
       ...equipped,
       ...accessories,
       row.issues[0],
+      byId.get(id)?.rewards?.join('、') && '战后 · ' + byId.get(id)!.rewards!.join('、'),
       drop ? '战后另获失色石 [' + drop + '] ×1' : '',
     ]
       .filter(Boolean)

@@ -324,6 +324,18 @@
 .encounterJump small svg {
   width: 12px;
 }
+.supportGap > span:last-child {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  gap: 4px;
+}
+.supportGap[aria-expanded='true'] svg {
+  transform: rotate(90deg);
+}
+.supportGap > span:first-child {
+  white-space: normal;
+}
 .supportGap {
   text-align: left;
   background: #372923;
@@ -543,4 +555,64 @@
 .manualGrip form {
   display: grid;
   gap: 6px;
+}
+
+.fightSupplies,
+.fightSupplies > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+.fightSupplies {
+  padding: 12px;
+  margin: 10px 0;
+  border: 1px solid #49665b;
+  background: #1c302c;
+  border-radius: 10px;
+}
+.fightSupplies > div {
+  padding-top: 8px;
+  border-top: 1px solid #38564d;
+}
+.weaponRoute {
+  display: grid;
+  gap: 5px;
+  margin-top: 5px;
+  padding: 9px 10px 10px;
+  border-radius: 7px;
+  background: #203731;
+  overflow-wrap: anywhere;
+}
+.weaponRoute small:not(.bad) {
+  font-size: 13px;
+  color: #cfdfd9;
+  line-height: 1.5;
+}
+.weaponRoute button,
+.fightSupplies > div > button {
+  width: 100%;
+  min-height: 36px;
+  border-color: #497960;
+  font-weight: 600;
+  padding: 9px;
+  color: #112b25;
+  background: #a5deca;
+  white-space: normal;
+  line-height: 1.4;
+}
+.weaponRoute button:hover,
+.fightSupplies > div > button:hover {
+  background: #bcebd9;
+  color: #112b25;
+}
+.weaponRoute small.supplyEffect,
+.fightSupplies .supplyEffect {
+  color: var(--gold);
+}
+.weaponCard .stoneHelp > button {
+  background: #393322;
+  border: 1px solid #806a3e;
+  margin-block: 6px;
+  justify-content: flex-start;
 }

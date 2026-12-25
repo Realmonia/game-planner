@@ -1,3 +1,4 @@
+import { quickPlace } from '../planning/arsenal'
 import { boardHeight } from '../planning/layout'
 import React, { useEffect, useState, useRef, useMemo, useLayoutEffect } from 'react'
 import type { Bridge } from '../planning/Workspace'
@@ -58,7 +59,7 @@ import GoalEditor from './GoalEditor'
 import { achieved, derive, requestOf, listFor, validIntent, type Editor } from './goals'
 import { label } from '../planning/model'
 import { book } from '../planning/ledger'
-import Battle from './Battle'
+import Battle, { useBattleTools } from './Battle'
 
 type Page = 'goals' | 'plan' | 'run'
 type Session = {
@@ -709,6 +710,8 @@ function Planner(d: Desk) {
     back && d.current.pickup && d.current.focus === n.id ? { id: n.id, pickup: d.current.pickup } : null,
   )
   const branches = branch?.id === n.id
+  const toggleBranches = (open: boolean) => setBranch(open ? { id: n.id } : null)
+  const tools = useBattleTools(d, toggleBranches)
   const field = useRef<HTMLDivElement>(null)
   const drag = useRef<{ x: number; y: number } | undefined>(undefined)
   const choose = (id: string) => {
@@ -716,6 +719,22 @@ function Planner(d: Desk) {
     look(id)
     panel(true)
     search('')
+  }
+  // Only the card itself edits the route. Search, links and right-click inspect it.
+  const activate = (t: Node) => {
+    choose(t.id)
+    if (j.position(t.id)) return
+    if (t.site) {
+      const sheet = quickPlace(j.v, t.id)
+      if (sheet) tools.desk.apply(sheet, '已加入战斗')
+      return
+    }
+    const k = t.id as Key
+    if (j.v.excluded(k) || (!p.intent && !optKeys.includes(k))) return
+    if (j.position('altus') && ['cliff', 'killed', 'left', 'right', 'lift'].includes(k)) return
+    const next = sideChange(p, j, k)
+    if (!next) return
+    applyBranch(d, next)
   }
   useLayoutEffect(() => {
     const el = field.current
@@ -756,7 +775,16 @@ function Planner(d: Desk) {
   const focusedHost = open ? battleByNode.get(n.id)?.host : undefined
   const sources = j.battles.filter((b) => b.host === focusedHost && b.source)
   const hot = (k: string) =>
-    open && (k === n.id || n.parents.includes(k as Key) || by[k].parents.includes(n.id as Key))
+    open && (k === n.id || n.parents.includes(k) || by[k].parents.includes(n.id))
+  const edges = nodes
+    .flatMap((t) =>
+      t.parents.map((k) => ({
+        k,
+        t,
+        priority: open && (t.id === n.id || k === n.id) ? 2 : j.position(t.id) && j.position(k) ? 1 : 0,
+      })),
+    )
+    .sort((a, b) => a.priority - b.priority)
   const exact = (t: Node) => Number(t.name === q.trim() || t.short === q.trim())
   const matches = nodes
     .filter((t) =>
@@ -765,6 +793,7 @@ function Planner(d: Desk) {
     .sort((a, b) => exact(b) - exact(a))
   return (
     <main className={'planner ' + (open ? 'inspecting' : '')}>
+      {tools.dialog}
       <div className="work">
         <div className="graphTools">
           {back && (
@@ -777,7 +806,7 @@ function Planner(d: Desk) {
             <Search />
             <input
               aria-label="查找节点"
-              placeholder="查找行动或地区"
+              placeholder="查找行动、地区或掉落"
               value={q}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && matches.length) {
@@ -808,6 +837,19 @@ function Planner(d: Desk) {
               </>
             )}
           </div>
+          {j.battles.length > 0 && (
+            <button
+              className="openTrial"
+              onClick={() => {
+                search('')
+                tools.openOrder()
+              }}
+            >
+              <Swords />
+              战斗试排
+              {tools.gapCount > 0 && <span>{tools.gapCount} 场有缺口</span>}
+            </button>
+          )}
         </div>
         <div
           ref={field}
@@ -848,24 +890,18 @@ function Planner(d: Desk) {
                     <path d="M0 0L6 3L0 6Z" className={c} />
                   </marker>
                 ))}
-                {nodes.flatMap((t) =>
-                  (t.y >= 1232 && (!open || t.id !== n.id) ? [] : t.parents).map((k) => {
-                    const style =
-                      open && (t.id === n.id || k === n.id)
-                        ? 'hot'
-                        : j.position(t.id) && j.position(k)
-                          ? 'path'
-                          : 'idle'
-                    return (
-                      <path
-                        key={k + t.id}
-                        d={link(k, t.site ? { id: t.id } : (t.id as Key))}
-                        className={style}
-                        markerEnd={'url(#' + style + ')'}
-                      />
-                    )
-                  }),
-                )}
+                {edges.map(({ t, k, priority }) => {
+                  const style = ['idle', 'path', 'hot'][priority]
+                  return (
+                    <path
+                      key={k + t.id}
+                      data-edge={k + '-' + t.id}
+                      d={link(k, t.site ? { id: t.id } : (t.id as Key))}
+                      className={style}
+                      markerEnd={'url(#' + style + ')'}
+                    />
+                  )
+                })}
               </svg>
               {nodes.map((t) => {
                 const i = j.position(t.id),
@@ -895,7 +931,12 @@ function Planner(d: Desk) {
                     data-node={t.id}
                     data-supply={battle?.source ? battle.host : undefined}
                     style={{ top: t.y, left: t.x }}
-                    onClick={() => choose(t.id)}
+                    onClick={() => activate(t)}
+                    onContextMenu={(e) => {
+                      e.preventDefault()
+                      choose(t.id)
+                    }}
+                    title={(i ? '查看详情' : '左键排入可用支路，右键查看') + ' · ' + t.detail}
                     aria-pressed={sel}
                     className={
                       'node ' +
@@ -983,7 +1024,8 @@ function Planner(d: Desk) {
               <Battle
                 {...d}
                 branches={branches}
-                show={(open) => setBranch(open ? { id: n.id } : null)}
+                tools={tools}
+                show={toggleBranches}
                 pickup={branch?.pickup}
               />
             ) : (
@@ -1015,7 +1057,8 @@ function Planner(d: Desk) {
     </main>
   )
 }
-function Explore({ selected: n, p, j, preview, choose }: Desk & { choose: (k: string) => void }) {
+function Explore(d: Desk & { choose: (k: string) => void }) {
+  const { selected: n, p, j, choose } = d
   const charm = n.id === 'delivered' && !j.idx('charm') ? sideChange(p, j, 'charm') : undefined
   return (
     <>
@@ -1026,7 +1069,7 @@ function Explore({ selected: n, p, j, preview, choose }: Desk & { choose: (k: st
             <TriangleAlert />
             交刀后会错过魔力对蝎
           </span>
-          <button className="primary" onClick={() => preview(charm)}>
+          <button className="primary" onClick={() => applyBranch(d, charm)}>
             交刀前补拿护符
           </button>
         </div>
@@ -1061,7 +1104,14 @@ function sideChange(p: Plan, j: Journey, k: Key) {
   if (!next.plan || next.dropped.length || achieved(next.plan.order!, k) === exists) return
   return next.plan
 }
-function Options({ p, j, selected: n, preview }: Desk) {
+function applyBranch(d: Desk, next: Plan) {
+  const after = project(next)
+  const kept = new Set(after.items.map((v) => v.id))
+  if (d.j.items.some((v) => !kept.has(v.id))) d.preview(next)
+  else d.apply(next)
+}
+function Options(d: Desk) {
+  const { p, j, selected: n } = d
   const id = n.id,
     k = n.id as Key
   if (n.site) return null
@@ -1083,7 +1133,7 @@ function Options({ p, j, selected: n, preview }: Desk) {
     next = sideChange(p, j, k)
   }
   return next ? (
-    <button className="primary" onClick={() => preview(next!)}>
+    <button className="primary" onClick={() => applyBranch(d, next!)}>
       {title}
       <ArrowRight />
     </button>

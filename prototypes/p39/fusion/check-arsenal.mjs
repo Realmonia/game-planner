@@ -1,4 +1,4 @@
-import {fieldBattles} from '../../../src/games/elden-ring/field.ts'
+import { fieldBattles } from '../../../src/games/elden-ring/field.ts'
 import assert from 'node:assert/strict'
 export async function verifyArsenal({
   production,
@@ -106,7 +106,7 @@ export async function verifyArsenal({
   assert.equal(await level('veil', detail), '+0')
   await selectBattle('morgott')
   assert.equal(await level('veil', detail), '+5')
-  await press(page.locator('.timelineBar button').last())
+  await press(page.getByRole('button', { name: /^全部战斗/ }))
   await selectBattle('loux')
   await click('本场使用名刀月隐')
   await detail.getByLabel('名刀月隐战前下限').selectOption('2')
@@ -139,7 +139,7 @@ export async function verifyArsenal({
   assert.match(await aside.innerText(), /仿身泪滴/)
   assert.equal(await aside.getByLabel('选择后续战斗').locator('option[value=wolf]').count(), 0)
   await aside.getByLabel('选择后续战斗').selectOption('morgott')
-  await click('加入试排')
+  await click(production ? '更新顺序' : '加入试排')
   assert.match(await site('roots').innerText(), /蒙葛特前/)
   await click('添加武器')
   await click('添加打刀')

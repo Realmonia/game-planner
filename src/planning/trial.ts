@@ -39,9 +39,35 @@ export function exchange(d: Sheet, earlier: Key, later: Key) {
   const next = ordered({ ...d, route })
   const issue = check(next)
   if (issue) return { error: issue.message }
-  for (const [id, host] of Object.entries(rack(next).pins)) {
-    if (allowedAt(inspectPlan(d), id, host) && !allowedAt(inspectPlan(next), id, host))
-      return { error: enemy[id] + '需要先满足取材前置' }
+  const pins = Object.entries(rack(next).pins)
+  if (pins.length) {
+    const before = inspectPlan(d),
+      after = inspectPlan(next)
+    for (const [id, host] of pins) {
+      if (allowedAt(before, id, host) && !allowedAt(after, id, host))
+        return { error: enemy[id] + '需要先满足取材前置' }
+    }
+  }
+  return { next }
+}
+// Moving one row must preserve the relative order of every other fight. Check
+// each crossed fight, but publish only the final candidate (one undo step).
+export function moveBattle(
+  d: Sheet,
+  from: Key,
+  to: Key,
+): { next: Sheet; error?: never } | { error: string; next?: never } {
+  const list = battles(d)
+  const start = list.indexOf(from),
+    end = list.indexOf(to)
+  if (start < 0 || end < 0) return { error: '两场都要先排进草稿' }
+  let next = d
+  const dir = Math.sign(end - start)
+  for (let i = start; i !== end; i += dir) {
+    const other = list[i + dir]
+    const step = dir > 0 ? exchange(next, from, other) : exchange(next, other, from)
+    if (!step.next) return { error: step.error! }
+    next = step.next
   }
   return { next }
 }

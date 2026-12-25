@@ -1,3 +1,5 @@
+import { siteParents } from '../../../src/planning/arsenal.ts'
+import { sites } from '../../../src/games/elden-ring/sources.ts'
 import { fieldBattles } from '../../../src/games/elden-ring/field.ts'
 import assert from 'node:assert/strict'
 
@@ -40,8 +42,20 @@ export async function checkMap(page) {
   const got = await page.evaluate(geometry)
   assert.deepEqual(got.faults, [])
   assert.equal(got.count, 53 + (process.argv.includes('--production') ? fieldBattles.length : 0))
-  assert.deepEqual(got.regions, ['宁姆格福', '龙墓与盖利德', '湖之利耶尼亚'])
-  assert.deepEqual(got.gates, ['altus-altus-beast', 'altus-dynasty', 'mimic-roots', 'radahn-dynasty'])
+  const live = process.argv.includes('--production')
+  assert.deepEqual(
+    got.regions,
+    live ? ['宁姆格福', '符节与断崖', '盖利德与龙墓'] : ['宁姆格福', '龙墓与盖利德', '湖之利耶尼亚'],
+  )
+  assert.deepEqual(
+    got.gates,
+    live
+      ? sites
+          .filter((s) => s.boss)
+          .flatMap((s) => siteParents(s.id).map((p) => p + '-' + s.id))
+          .sort()
+      : ['altus-altus-beast', 'altus-dynasty', 'mimic-roots', 'radahn-dynasty'],
+  )
   assert.equal(await page.locator('.sideCaption').count(), 0)
 }
 export async function checkLinks({ page, press, aside, close, snap, mobile, open }) {

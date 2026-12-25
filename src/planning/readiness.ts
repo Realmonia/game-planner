@@ -2,7 +2,15 @@ import type { Kit } from './attributes.ts'
 import { isBattle, type Key, type Sheet, type View } from './model.ts'
 import { title } from './plan.ts'
 import { breakdown, enemy, type Encounter } from './supplyReplay.ts'
-import { rack, assign, limit, setPanel, usesBothHands, somber } from './arsenal.ts'
+import {
+  rack,
+  assign,
+  limit,
+  setPanel,
+  usesBothHands,
+  somber,
+  type Session as PlanSheet,
+} from './arsenal.ts'
 import { atFight, group } from './ledger.ts'
 export const fields = ['等级', '力气', '灵巧', '智力', '生命力', '集中力', '耐力', '信仰', '感应']
 export type PanelValues = (number | null)[]
@@ -179,7 +187,9 @@ export function modules(v: View, a: Fight): Weapon[] {
 export function assessment(v: View, a: Fight, order = line(v)) {
   const sheet = person(v, a, order),
     slots = modules(v, a)
+  const d: PlanSheet = v.d
   const planned =
+    d.outfit?.by === a.id ||
     slots.some((x) => x.chosen) ||
     sheet.panel.some(Boolean) ||
     !!sheet.frame?.kit.ids.length ||

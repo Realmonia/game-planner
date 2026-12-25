@@ -696,24 +696,24 @@ function Workspace({
                           onChange={(e) => setQuery(e.target.value)}
                         />
                       </label>
-                      {sourceNodes
-                        .filter(
-                          (s) =>
-                            query.trim() && (s.name + enemy[s.id] + s.detail).includes(query.trim()),
-                        )
-                        .map((s) => (
-                          <button key={s.id} className="jump" onClick={() => inspectSource(s.id)}>
-                            {enemy[s.id]}
-                            <small>取材战</small>
-                            <ChevronRight />
-                          </button>
-                        ))}
                       {keys
                         .filter((k) => (steps[k].name + label(k)).includes(query.trim()))
                         .map((k) => (
                           <button key={k} className="jump" onClick={() => select(k)}>
                             {label(k)}
                             <small>{v.note(k)}</small>
+                            <ChevronRight />
+                          </button>
+                        ))}
+                      {sourceNodes
+                        .filter(
+                          (s) =>
+                            query.trim() && [s.name,enemy[s.id],s.detail,s.kind,...s.rewards??[]].join(' ').includes(query.trim()),
+                        )
+                        .map((s) => (
+                          <button key={s.id} className="jump" onClick={() => inspectSource(s.id)}>
+                            {enemy[s.id]}
+                            <small>{s.kind??'取材战'}</small>
                             <ChevronRight />
                           </button>
                         ))}

@@ -6,8 +6,12 @@
 
 1. 从最新 `main` 建立短分支，如 `feat/stone-sources` 或 `fix/talisman-timing`。一个合并请求围绕一个可评审的变化，说明对应阶段、玩家影响和回退办法。
 2. 使用 Node.js 24，执行 `npm ci`。规则变动至少补一条可达例和一条反例。改数据时记录来源、条件、版本与未知项，运行 `npm run coverage:write`。实机反馈参照[记录说明](docs/p3/verification.md#怎样对照实机)。
-3. 运行 `npm test`、`npm run data:check`、`npm run build`。涉及交互、布局或文件读写时，在装有 Chrome 的环境运行 `npm run check:ui`。持续集成也会检查离线路径。
+3. 运行 `npm test`、`npm run data:check`、`npm run build`。涉及交互、布局或文件读写时，在装有 Chrome 的环境运行 `npm run check:ui`。日常持续集成和预发布标签只跑桌面 Web，保留离线路径检查。
 4. 使用 `feat(scope)`、`fix(scope)`、`docs(scope)` 或 `test(scope)` 等提交前缀。PR 描述列明兼容性和验证结果。重要变化同步更新版本日志，合并前检查差异和新增依赖的许可。
+
+### 正式上线前的界面检查
+
+构建后运行 `npm run check:ui:release`。它在桌面检查之外恢复[原有窄屏和触控矩阵](tests/ui-profile.mjs)与[归档用例](tests/archive/mobile.mjs)。发布前检查需要包含窄屏布局、触控排序、退出与重载。也可以在 GitHub Actions 的 Planner checks 中手动勾选 `release_ui`。稳定版标签（如 `v1.0.0`）会再次运行完整检查。
 
 请只提交有权分享的原创代码、文字及可核对的事实。不要提交游戏资源、存档、整份第三方数据、账号信息、个人观测文件或带私密信息的图片。代码使用仓库的 [MIT 许可](LICENSE)。外部内容须单独注明来源和使用范围。内置依赖声明随离线应用分发。
 
