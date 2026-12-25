@@ -1,7 +1,7 @@
 import { sourceNodes } from './SourceNode'
 import { enemy } from './supplyReplay'
 import { book } from './ledger'
-import { rack, routeGates } from './arsenal'
+import { rack, siteParents, quickPlace } from './arsenal'
 import { title } from './plan'
 import { results } from './readiness'
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -178,8 +178,14 @@ export function Mesh({
                 }),
               )}
               {sourceNodes.flatMap((site) =>
-                (site.place && focus !== 'site/' + site.id ? [] : routeGates(site.id)).map((from) => {
-                  const id = v.done(from) ? 'done' : 'open'
+                siteParents(site.id).map((from) => {
+                  const id = (
+                    keys.includes(from as Key)
+                      ? v.done(from as Key)
+                      : rows.some((r) => r.source?.id === from)
+                  )
+                    ? 'done'
+                    : 'open'
                   const key = from + '-' + site.id
                   return (
                     <path
@@ -187,7 +193,12 @@ export function Mesh({
                       data-edge={key}
                       data-gate={site.id}
                       d={link(from, site)}
-                      className={id + (focus === 'site/' + site.id || focus === from ? ' hot' : '')}
+                      className={
+                        id +
+                        (focus === 'site/' + site.id || focus === 'site/' + from || focus === from
+                          ? ' hot'
+                          : '')
+                      }
                       markerEnd={'url(#arrow-' + id + ')'}
                     />
                   )
@@ -244,7 +255,11 @@ export function Mesh({
                     className="mainNode"
                     aria-label={'取材战 · ' + enemy[id]}
                     title={site.detail}
-                    onClick={() => inspectSource(id)}
+                    onClick={() => {
+                      const next = !entry && quickPlace(v, id)
+                      if (next) desk.apply(next, '已加入战斗')
+                      inspectSource(id)
+                    }}
                   >
                     <span>
                       <Swords />

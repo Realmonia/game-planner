@@ -1,3 +1,4 @@
+import { viewports } from './ui-profile.mjs'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
 import { mkdir } from 'node:fs/promises'
@@ -5,7 +6,7 @@ const out = '.test-output/official-journey/'
 await mkdir(out, { recursive: true })
 const browser = await chromium.launch({ headless: true, channel: process.env.TEST_CHANNEL || 'chrome' })
 try {
-  for (const width of [1366, 900, 768, 390, 360, 320]) {
+  for (const width of viewports('journey')) {
     const page = await browser.newPage({
       offline: true,
       viewport: { width, height: width <= 390 ? 730 : 820 },

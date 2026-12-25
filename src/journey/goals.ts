@@ -2,8 +2,8 @@ import { validOutfit, acquisitions, type Outfit } from '../games/elden-ring/equi
 import { equipWorkspace, prerequisites } from './kitPlan.ts'
 import { preview, checkRoute, parseTargets } from '../games/elden-ring/draft.ts'
 import { engine, freshStart, keys, rules, steps, type Key } from '../games/elden-ring/progress.ts'
-import { label, start, unique } from '../planning/model.ts'
-import { catalog } from '../planning/arsenal.ts'
+import { byId, label, start, unique } from '../planning/model.ts'
+import { catalog, encounters } from '../planning/arsenal.ts'
 import type { Plan } from './model.ts'
 
 export const modes = { must: '必达', wish: '尽量达成', exclude: '排除' }
@@ -185,11 +185,28 @@ export function derive(
   const unavailable = selection.find((a) => !a.start && !a.source)
   if (unavailable)
     return { warning: unavailable.item.name + ' · 全部来源已排除，请恢复一种来源或标为已有。' }
+  const requiredFights = new Set(
+    selection.flatMap((a) => (!a.start && a.source?.boss ? encounters(a.source.boss) : [])),
+  )
+  for (const id of requiredFights) {
+    const site = byId.get(id)!
+    if (
+      site.incompatible &&
+      (requiredFights.has(site.incompatible) ||
+        (p.workspace.rack.pins[site.incompatible] && !p.workspace.autoGear?.[site.incompatible]))
+    ) {
+      return {
+        warning:
+          site.name + '与' + byId.get(site.incompatible)!.name + '互斥，请更换来源或取消冲突战斗。',
+      }
+    }
+  }
   const conflict = selection.find(
     (a) =>
       !a.start &&
       a.source?.boss &&
-      (intent.avoid || p.workspace.rack.preference.excluded.includes(a.source.boss)),
+      (intent.avoid ||
+        encounters(a.source.boss).some((id) => p.workspace.rack.preference.excluded.includes(id))),
   )
   if (conflict) return { warning: conflict.item.name + ' · 所需战斗已排除，请更换来源或调整限制。' }
   const must = unique([...listFor(intent, 'must'), ...prerequisites(outfit)]),

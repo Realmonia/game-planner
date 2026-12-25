@@ -1,3 +1,4 @@
+import { FightOrder, OrderGrip, type Move } from './FightOrder'
 import { configure } from './arsenal'
 import { Fragment } from 'react'
 import { group } from './ledger'
@@ -11,7 +12,7 @@ import { type Desk } from './logic'
 import { Loadout, Stones } from './Weapons'
 import { results, fight, type Fight } from './readiness'
 import { inspectPlan, title } from './plan'
-import { battles, exchange, detour, seven, loot, supplyIds, underground } from './trial'
+import { battles, moveBattle, detour, seven, loot, supplyIds, underground } from './trial'
 import { SupplyPoint } from './Combat'
 
 function Detour({ d, update }: { d: Sheet; update: (d: Sheet, msg: string) => void }) {
@@ -104,7 +105,7 @@ export function Trial({
 }) {
   const [history, setHistory] = useState<{ d: Sheet; msg: string }[]>([])
 
-  const [all, showAll] = useState(!seed.prep)
+  const [all, showAll] = useState(true)
   const [notice, notify] = useState('')
   const v = useMemo(() => inspectPlan(history.at(-1)?.d ?? seed), [history, seed])
   const d = v.d,
@@ -156,7 +157,8 @@ export function Trial({
     s = r?.report.get(focus)
   const selectedHosts = new Set(checked.map((x) => x.host))
   const everything = all || !checked.length || !selectedHosts.has(focus)
-  const list = battles(d).filter((k) => everything || selectedHosts.has(k))
+  const main = battles(d)
+  const list = everything ? main : main.filter((k) => selectedHosts.has(k))
   const detail = useRef<HTMLElement>(null)
   const update = (next: Sheet, msg: string) => {
     setHistory([...history, { d: next, msg }])
@@ -169,15 +171,30 @@ export function Trial({
   const show = (a: Fight) => {
     choose(a.id)
     notify('')
+    detail.current?.scrollTo(0, 0)
     if (matchMedia('(max-width:760px)').matches)
       requestAnimationFrame(() => detail.current?.scrollIntoView({ block: 'start' }))
   }
-  const move = (k: Key, other: Key, up: boolean) => {
-    const result = up ? exchange(d, other, k) : exchange(d, k, other)
-    choose(k)
-    if (result.next) update(result.next, '已改为先打' + title(up ? k : other))
-    else notify(result.error!)
+  function preview(from: string, to: string): Move {
+    const a = entries.find((row) => row.id === from)
+    const b = entries.find((row) => row.id === to)
+    if (!a || !b) return { error: '未找到战斗' }
+    const message = a.name + ' → ' + b.name + (entries.indexOf(a) < entries.indexOf(b) ? '之后' : '之前')
+    if (a.source && b.source && a.host === b.host) {
+      const stage = group(v, a.host)!
+      const change = moveSource(d, stage, a.source.id, entries.indexOf(b) - entries.indexOf(a))
+      return change.error ? { error: change.error } : { next: change.next, message }
+    }
+    if (a.source || b.source) return { error: '补给战只能在同一组内排序' }
+    const change = moveBattle(d, a.host, b.host)
+    return change.next ? { next: change.next, message } : { error: change.error }
   }
+  function applyMove(from: string, move: Move) {
+    if ('error' in move) return notify(move.error)
+    choose(from)
+    update(move.next, move.message)
+  }
+  const move = (k: Key, other: Key) => applyMove(k, preview(k, other))
   useEffect(() => {
     if (firstSource && matchMedia('(max-width:760px)').matches)
       detail.current?.scrollIntoView({ block: 'start' })
@@ -238,47 +255,48 @@ export function Trial({
         <div className="trialLayout">
           <section className="sequence">
             <div className="trialSummary">
-              <div>
-                <small>仅检查已设要求的战斗</small>
-                <h2>{checked.length ? score + ' / ' + checked.length + ' 场达标' : '还未设置要求'}</h2>
-              </div>
+              <h2>{checked.length ? score + ' / ' + checked.length + ' 场达标' : '战斗顺序'}</h2>
               {first ? (
                 <button className="bad" onClick={() => show(first)}>
                   {first.name}有缺口
                   <ChevronRight />
                 </button>
               ) : (
-                <b className="unchecked">{entries.length - checked.length} 场未设要求</b>
+                <b className="unchecked">共 {entries.length} 场</b>
               )}
             </div>
-            <p>点任一战斗规划进场状态。箭头调整路线战顺序，取材战可在同一组内换序。</p>
+            <p>
+              拖动左侧手柄排序，点战斗调整准备。
+              {entries.some((row) => row.source) && '补给战可在同一组内移动。'}
+            </p>
             {magic && (
               <p className="storyNote">
                 手填示例 · 原计划等级 55，打完罗蕾塔再去拿陨石杖。点红狼右侧的
                 ↑，看看月隐和法杖有什么变化。
               </p>
             )}
-            <div className="timelineBar">
-              <button
-                aria-pressed={!everything}
-                disabled={!checked.length}
-                onClick={() => {
-                  showAll(false)
-                  if (!selectedHosts.has(focus)) choose(checked[0].id)
-                }}
-              >
-                战前计划
-              </button>
-              <button aria-pressed={everything} onClick={() => showAll(true)}>
-                全部战斗 · {entries.length}
-              </button>
-            </div>
+            {selectedHosts.size > 0 && selectedHosts.size < main.length && (
+              <div className="timelineBar">
+                <button aria-pressed={everything} onClick={() => showAll(true)}>
+                  全部战斗 · {entries.length}
+                </button>
+                <button
+                  aria-pressed={!everything}
+                  onClick={() => {
+                    showAll(false)
+                    if (!selectedHosts.has(focus)) choose(checked[0].id)
+                  }}
+                >
+                  战前计划
+                </button>
+              </div>
+            )}
             {notice && (
               <p role="alert" className="bad">
                 {notice}
               </p>
             )}
-            <div className="orderList">
+            <FightOrder preview={preview} commit={applyMove}>
               {list.map((k, i) => {
                 const stage = group(v, k)
                 const row = entries.find((x) => x.id === k)!
@@ -301,10 +319,9 @@ export function Trial({
                           )
                         }
                         move={(id, offset) => {
-                          const change = moveSource(d, stage, id, offset)
-                          choose('site/' + id)
-                          if (change.error) notify(change.error)
-                          else update(change.next, '已调整补给战顺序')
+                          const rows = breakdown(stage).rows
+                          const to = rows[rows.findIndex((row) => row.id === id) + offset]
+                          if (to) applyMove('site/' + id, preview('site/' + id, 'site/' + to.id))
                         }}
                       />
                     )}
@@ -312,6 +329,7 @@ export function Trial({
                       data-fight={k}
                       className={'fightRow ' + (k === focus && !encounter ? 'selected' : '')}
                     >
+                      {list.length > 1 && <OrderGrip name={row.name} />}
                       <button className="fightName" onClick={() => show(row)}>
                         <div>
                           <small>第 {rank} 步</small>
@@ -331,14 +349,13 @@ export function Trial({
                             {row.status && ' · ' + row.status}
                           </span>
                         </div>
-                        <small>{row.issues.length ? '有缺口' : row.planned ? '就绪' : ''}</small>
                       </button>
                       <div className="nudge">
                         <button
                           aria-label={'提前' + title(k)}
                           title={'提前' + title(k)}
                           disabled={i === 0}
-                          onClick={() => move(k, list[i - 1], true)}
+                          onClick={() => move(k, list[i - 1])}
                         >
                           <ArrowUp />
                         </button>
@@ -346,7 +363,7 @@ export function Trial({
                           aria-label={'推后' + title(k)}
                           title={'推后' + title(k)}
                           disabled={i === list.length - 1}
-                          onClick={() => move(k, list[i + 1], false)}
+                          onClick={() => move(k, list[i + 1])}
                         >
                           <ArrowDown />
                         </button>
@@ -355,7 +372,7 @@ export function Trial({
                   </Fragment>
                 )
               })}
-            </div>
+            </FightOrder>
             {impact.length > 0 && (
               <div className="effect">
                 <small>与草稿相比 · 武器与缺口变化</small>

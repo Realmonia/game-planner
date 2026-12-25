@@ -8,7 +8,7 @@ import { reference } from '../docs/p3/checks.mjs'
 import { sourceIds, sites, veins } from '../src/games/elden-ring/sources.ts'
 import { positions, point } from '../src/planning/layout.ts'
 import { enemy } from '../src/planning/supplyReplay.ts'
-import { routeGates, catalog } from '../src/planning/arsenal.ts'
+import { battleParents, routeGates, catalog } from '../src/planning/arsenal.ts'
 import { endingChoices } from '../src/games/elden-ring/endings.ts'
 import { freshStart } from '../src/games/elden-ring/progress.ts'
 const unique = (ids, scope) => assert.equal(new Set(ids).size, ids.length, scope + ' ID 重复')
@@ -51,16 +51,25 @@ export function auditData() {
     if (site.closes) assert.ok(keys.includes(site.closes))
     if (site.gate) assert.ok(keys.includes(site.gate), site.id + ' 缺通行条件')
     if (site.place) assert.ok(ids.includes(site.place))
-    if (site.boss) {
-      assert.ok(!keys.includes(site.id), site.id + ' 重复占用主线 ID')
-      const path = new Set([site.id])
-      let parent = site.requires
-      while (parent) {
+    function visit(id, path) {
+      for (const parent of battleParents(id)) {
         const prereq = sites.find((s) => s.id === parent)
         assert.ok(prereq?.boss && !path.has(parent), site.id + ' 战斗前置无效或成环')
-        path.add(parent)
-        parent = prereq.requires
+        visit(parent, new Set([...path, parent]))
       }
+    }
+    visit(site.id, new Set([site.id]))
+    if (site.boss) {
+      assert.ok(!keys.includes(site.id), site.id + ' 重复占用主线 ID')
+      if (site.beforeBoss)
+        assert.ok(sites.some((s) => s.boss && s.id === site.beforeBoss && s.id !== site.id))
+      if (site.incompatible)
+        assert.ok(
+          sites.some(
+            (s) =>
+              s.boss && s.id === site.incompatible && s.incompatible === site.id && s.id !== site.id,
+          ),
+        )
       assert.ok(enemy[site.id], site.id + ' 未登记战斗')
       assert.ok(point(site.id).every(Number.isFinite), site.id + ' 未排入全网')
       for (const gate of routeGates(site.id)) assert.ok(keys.includes(gate))

@@ -1,7 +1,7 @@
 import { ChevronRight, Swords, ArrowRight } from 'lucide-react'
 import { byId, label, type Key, type Sheet } from './model'
 import type { Desk } from './logic'
-import { allowedAt, rack, place, configure, routeGates } from './arsenal'
+import { battleParents, encounters, allowedAt, rack, place, configure, routeGates } from './arsenal'
 import { results } from './readiness'
 import { enemy } from './supplyReplay'
 import { Loadout, Stones } from './Weapons'
@@ -30,20 +30,36 @@ export function SourceNode({
   const hosts = d.route.filter((k) => allowedAt(v, id, k))
   const pref = d.prep ?? r.preference
   const off = pref.excluded.includes(id)
-  const gates = routeGates(id)
+  const gates = [...new Set(encounters(id).flatMap(routeGates))]
   const missing = gates.filter((k) => !v.done(k))
   const pinned = r.pins[id]
   const automatic = v.supply?.used.has(id)
   return (
     <>
       <h2>{enemy[id]}</h2>
-      {site.requires && (
+      {site.rewards && (
         <small>
-          需先击败{enemy[site.requires]}，未安排的前置战将一起加入。已排在后面的前置需先移到本场前。
+          {site.kind} · 战后 · {site.rewards.join('、')}
         </small>
       )}
+      <p>{site.detail}</p>
+      {battleParents(id).length > 0 && (
+        <small>
+          前置战 ·{' '}
+          {battleParents(id)
+            .map((p) => enemy[p])
+            .join('、')}
+          {!entry && '。未安排的前置战会一并加入。'}
+        </small>
+      )}
+      {site.incompatible && (
+        <p className={r.pins[site.incompatible] ? 'bad' : undefined}>
+          与「{enemy[site.incompatible]}」互斥{r.pins[site.incompatible] ? '，请先取消另一场。' : ''}
+        </p>
+      )}
+      {site.beforeBoss && <small>须在{enemy[site.beforeBoss]}之前完成</small>}
       {site.night && !pref.night && <p className="bad">需在补给支线允许夜战。</p>}
-      {!gates.length && !entry && (
+      {!gates.length && !battleParents(id).length && !entry && (
         <small>
           {site.region} · 可独立安排{site.night ? ' · 需夜间' : ''}
           {site.mine ? ' · 需进入结晶坑道' : ''}
@@ -61,7 +77,6 @@ export function SourceNode({
         </>
       ) : (
         <>
-          <p>{site.detail}</p>
           <small>可安排在满足通行条件的战斗前。</small>
           {off ? (
             <button

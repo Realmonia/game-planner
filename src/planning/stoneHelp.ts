@@ -5,7 +5,7 @@ import { engine } from '../games/elden-ring/progress.ts'
 import { atFight, type Shortage } from './ledger.ts'
 import { inspectPlan } from './plan.ts'
 import { label, type Sheet, type View } from './model.ts'
-import { configure, place, rack, routeGates } from './arsenal.ts'
+import { encounters, battleParents, configure, place, rack, routeGates } from './arsenal.ts'
 import type { Fight } from './readiness.ts'
 
 type Option = { site: Site; reason: string; action?: string; next?: Sheet; effect?: string }
@@ -40,10 +40,12 @@ export function stoneOptions(v: View, a: Fight, weapon: string, gap: Shortage): 
     if (id === a.source?.id) return blocked('本场战后才掉落')
     if (id !== 'iji' && now.collected.has(id))
       return blocked(site.trade != null ? '已经解锁' : '本场前已计入，不能重复拾取')
-    const parent = site.requires && !now.collected.has(site.requires) ? site.requires : undefined
-    const gates = [...routeGates(id), ...(parent ? routeGates(parent) : [])]
-    if (parent && (d.avoid || p.excluded.includes(parent) || a.source?.id === parent))
-      return blocked('需先击败' + enemy[parent] + '，请检查排除或战斗顺序')
+    const parents = battleParents(id).filter((p) => !now.collected.has(p))
+    const gates = encounters(id).flatMap(routeGates)
+    for (const parent of parents) {
+      if (d.avoid || p.excluded.includes(parent) || a.source?.id === parent)
+        return blocked('需先击败' + enemy[parent] + '，请检查排除或战斗顺序')
+    }
     const gate = gates.find((k) => engine.value(state, k) !== true)
     const extra = gate ? approach(d, host, gates) : undefined
     if (gate && !extra)
@@ -69,7 +71,7 @@ export function stoneOptions(v: View, a: Fight, weapon: string, gap: Shortage): 
     const gather = site.boss || id === 'iji' ? r.gather : { ...r.gather, [id]: host }
     let next = configure(extra?.next ?? d, { preference, sources, gather })
     if (site.boss) next = place(next, id, a.host)
-    if (parent && !r.pins[parent]) next = place(next, parent, host)
+    for (const parent of parents) if (!r.pins[parent]) next = place(next, parent, host)
     const trial = inspectPlan(next)
     const frame = atFight(trial, a.id)
     const entry = frame?.weapons[weapon]
@@ -91,7 +93,7 @@ export function stoneOptions(v: View, a: Fight, weapon: string, gap: Shortage): 
         : '还缺 ' + entry.gap!.need + ' 块'
     const reason = [
       site.conditional ? '仅在确认满足说明中的额外条件后安排' : '',
-      parent ? '先安排战斗 · ' + enemy[parent] : '',
+      parents.length ? '先安排战斗 · ' + parents.map((p) => enemy[p]).join('、') : '',
       excluded ? '已排除' : '',
       extend ? '需允许绕行' : '',
       extra ? '先完成或提前 · ' + extra.path.map(label).join(' → ') : '',

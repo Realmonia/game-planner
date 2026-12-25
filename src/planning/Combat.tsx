@@ -5,13 +5,14 @@ import { paths, type PrepReport, type Prep } from '../games/elden-ring/preparati
 import { sources } from '../games/elden-ring/world'
 import { byId, steps, keys, label, toggle, track, links, type Key } from './model'
 import { site, setSource, type Desk } from './logic'
-import { Loadout, Stones } from './Weapons'
+import { Loadout, Stones, StoneHelp, SupplyAction } from './Weapons'
 import { group } from './ledger'
 import { rack, configure } from './arsenal'
 import { fight, results } from './readiness'
 import { shortIssue, supplyLabels } from './trial'
 import { FlaskSupplies } from './FlaskSupplies'
 import { title } from './plan'
+import { supplyOffers } from './supplyHelp'
 
 const usedBy = (report: PrepReport | undefined, id: string) =>
   report?.stages.find((s) => s.events.some((e) => e.source === id))
@@ -114,7 +115,7 @@ export function BranchLink({ open }: { open: () => void }) {
   return (
     <button className="branchLink" aria-label="补给支线" onClick={open}>
       <GitFork />
-      补给支线<small>取材 · 圣杯</small>
+      补给支线<small>装备 · 取材 · 圣杯</small>
       <ChevronRight />
     </button>
   )
@@ -156,13 +157,14 @@ export function Branches(props: BranchProps) {
     </>
   )
 }
-function BattleSupplies({ thread = true, desk, trial, host }: BranchProps & { host?: Key }) {
+function BattleSupplies({ thread = true, desk, trial, host, source }: BranchProps & { host?: Key }) {
   const { v, base } = desk,
     report = v.supply,
     p = v.d.prep ?? rack(v.d).preference
   const [over, hover] = useState<Key>()
   const focus = over ?? host
   const all = results(v)
+  const row = all.find((x) => x.host === host && x.source?.id === source)
   const stages = all.filter((x) => !x.source && (x.host === host || x.planned || group(v, x.host)))
   const examined = all.filter((x) => !x.source)
   const change = (prep: Prep, msg: string) =>
@@ -210,6 +212,12 @@ function BattleSupplies({ thread = true, desk, trial, host }: BranchProps & { ho
   const removed = ids.filter((id) => p.excluded.includes(id))
   return (
     <>
+      {row && <FightSupplies desk={desk} row={row} />}
+      {host &&
+        !source &&
+        all
+          .filter((x) => x.host === host && x.source && x.issues.length)
+          .map((x) => <FightSupplies key={x.id} desk={desk} row={x} />)}
       <div className="spread">
         {report && <small>取材偏好</small>}
         {report && (
@@ -311,6 +319,35 @@ type PreparationProps = {
   branches: () => void
   trial: (d: Desk['v']['d'], source?: string) => void
 }
+function SideGap({
+  desk,
+  row,
+  trial,
+}: Pick<PreparationProps, 'desk' | 'trial'> & { row: ReturnType<typeof results>[number] }) {
+  const [open, show] = useState(false)
+  return (
+    <div className="sideGap">
+      <button className="bad supportGap" aria-expanded={open} onClick={() => show(!open)}>
+        <span>
+          {row.name} · {row.issues[0]}
+        </span>
+        <span>
+          {open ? '收起' : '怎么补'}
+          <ChevronRight />
+        </span>
+      </button>
+      {open && (
+        <>
+          <FightSupplies desk={desk} row={row} />
+          <button className="jump" onClick={() => trial(desk.v.d, row.source!.id)}>
+            调整{row.name}战前准备
+            <ChevronRight />
+          </button>
+        </>
+      )}
+    </div>
+  )
+}
 export function BattlePreparation({ desk, branches, trial }: PreparationProps) {
   const { v, selected: k } = desk,
     { d } = v
@@ -320,10 +357,7 @@ export function BattlePreparation({ desk, branches, trial }: PreparationProps) {
       {all
         .filter((x) => x.host === k && x.source && x.issues.length)
         .map((x) => (
-          <button key={x.id} className="bad supportGap" onClick={() => trial(d, x.source!.id)}>
-            {x.name} · {x.issues[0]}
-            <ChevronRight />
-          </button>
+          <SideGap key={x.id} desk={desk} row={x} trial={trial} />
         ))}
       <Loadout desk={desk} a={fight(k)} trial={trial} />
       {d.route.includes(k) && <BranchLink open={branches} />}
@@ -424,5 +458,58 @@ export function Combat({
         )}
       </div>
     </>
+  )
+}
+
+function FightSupplies({ desk, row }: { desk: Desk; row: ReturnType<typeof results>[number] }) {
+  const options = supplyOffers(desk.v, row)
+  const gaps = row.slots.flatMap((w) => {
+    const gap = row.sheet.frame?.weapons[w.id]?.gap
+    return w.chosen && gap ? [{ w, gap }] : []
+  })
+  const [changed, setChanged] = useState(false)
+  const other = [...new Set(row.issues)].filter(
+    (s) =>
+      !options.some((x) => s.includes(x.name) || x.resolved?.includes(s)) &&
+      !gaps.some(({ gap }) => s.includes(gap.name)),
+  )
+  if (!options.length && !gaps.length && !changed && !row.issues.length) return null
+  return (
+    <section aria-label="本场补给建议" className="fightSupplies">
+      <b>
+        {row.name}前 · {row.issues.length ? '补齐缺口' : '已按路线重算'}
+      </b>
+      {options.map((offer) => (
+        <div key={offer.name}>
+          <b>{offer.name}</b>
+          <SupplyAction
+            offer={offer}
+            apply={(next, message) => {
+              desk.apply(next, message)
+              setChanged(true)
+            }}
+          />
+        </div>
+      ))}
+      {gaps.map(({ w, gap }) => (
+        <div key={w.id}>
+          <b>
+            {w.name} +{w.target}
+          </b>
+          <StoneHelp desk={desk} a={row} w={w} gap={gap} v={desk.v} pending={false} />
+        </div>
+      ))}
+      {other.length > 0 && (
+        <small>
+          {other.join('、')}。{options.length ? '安排后重新检查。' : ''}
+          {other.some((x) => /力气|感应|信仰|智力|灵巧/.test(x)) && '属性和持握可在本场「人物」调整。'}
+        </small>
+      )}
+      {!row.issues.length && !options.length && !gaps.length && (
+        <small className="good" role="status">
+          本场已设置的战前条件均满足。
+        </small>
+      )}
+    </section>
   )
 }

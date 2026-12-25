@@ -1,10 +1,11 @@
+import { viewports } from './ui-profile.mjs'
 import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
 import { mkdir, readFile } from 'node:fs/promises'
 await mkdir('.test-output/workspace', { recursive: true })
 const browser = await chromium.launch({ channel: process.env.TEST_CHANNEL || 'chrome', headless: true })
 try {
-  for (const width of [1366, 360, 320]) {
+  for (const width of viewports('workspace')) {
     const page = await browser.newPage({ offline: true, viewport: { width, height: 800 } })
     page.setDefaultTimeout(3500)
     const errors = []
@@ -178,7 +179,7 @@ try {
       await fill('本场力气', '21')
       await click('应用本场数值')
       await click('护符')
-      assert.match(await page.locator('.accessoryList').innerText(),/可补齐持握属性 · 碎星的传说/)
+      assert.match(await page.locator('.accessoryList').innerText(), /可补齐持握属性 · 碎星的传说/)
       await click('碎星的传说')
       assert.match(await page.locator('.statsLine').innerText(), /力气 26/)
       await capture('talismans')

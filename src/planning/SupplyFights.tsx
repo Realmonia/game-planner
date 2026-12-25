@@ -1,3 +1,4 @@
+import { OrderGrip } from './FightOrder'
 import { ArrowUp, ArrowDown, ChevronRight } from 'lucide-react'
 import type { Stage } from '../games/elden-ring/preparation'
 import { byId, type Sheet, type View } from './model'
@@ -36,6 +37,7 @@ export function SupplyFights({
             className={'encounter ' + (chosen === f.id ? 'highlight' : '')}
             data-encounter={f.id}
           >
+            {rows.length > 1 && <OrderGrip name={enemy[f.id]} />}
             <button className="inspectEncounter" onClick={() => choose(f.id)}>
               <span>{enemy[f.id]}</span>
               <small className={state.issues.length ? 'bad' : state.planned ? 'good' : ''}>

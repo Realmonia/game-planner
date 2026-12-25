@@ -2,13 +2,23 @@ import { inspectOutfit, armId, equipment } from '../games/elden-ring/equipment.t
 import { createPickupLog, pouchLimit } from './charmAccess.ts'
 import { attributes, charms, weaponStats as stats, panelIndex } from './attributes.ts'
 import { byId, isBattle, label, type View, type Key } from './model.ts'
-import { normalRecipe, normalName, schedule } from '../games/elden-ring/campaign.ts'
+import { normalRecipe, normalName, schedule, upgradeFlask } from '../games/elden-ring/campaign.ts'
 import { type Stage, type StopEvent } from '../games/elden-ring/preparation.ts'
 import { tiers } from '../games/elden-ring/build.ts'
 import { sites, yieldCount, ijiStock } from '../games/elden-ring/sources.ts'
 import { engine } from '../games/elden-ring/progress.ts'
 import { enemy, sequence, settings, projections, type Encounter } from './supplyReplay.ts'
-import { rack, gripNeeds, usesBothHands, somber, allowedAt, type Session, type Arm } from './arsenal.ts'
+import {
+  rack,
+  battleParents,
+  encounters,
+  gripNeeds,
+  usesBothHands,
+  somber,
+  allowedAt,
+  type Session,
+  type Arm,
+} from './arsenal.ts'
 
 const charmWeights = new Map(
   charms.map(({ id, name }) => [
@@ -69,6 +79,7 @@ export function replay(v: View) {
     rare = [...r.stock]
   const { hero, outfit } = d as Session
   let base = [pref.level, ...pref.stats, ...(hero?.values?.slice(4) ?? Array(5).fill(null))]
+  let extraSeeds = 0
   let heavy = false
   const seen = new Set<string>(),
     levels: Record<string, number> = {},
@@ -76,7 +87,9 @@ export function replay(v: View) {
     groups = new Map<Key, Stage>(),
     invalid: string[] = []
   const flask = schedule(v.history, r.flask)
-  const ledger: Replay = { timeline: flask, frames, groups, seen, invalid }
+  const withSeeds = (i: number) =>
+    upgradeFlask({ ...flask[i].flask, seeds: flask[i].flask.seeds + extraSeeds })
+  const ledger: Replay = { timeline: [...flask], frames, groups, seen, invalid }
   books.set(v, ledger)
   const owner = new Map<string, { name: string; fight: string }[]>()
   const when = (fight: string) =>
@@ -95,6 +108,7 @@ export function replay(v: View) {
       if (seen.has(e.source)) return
       seen.add(e.source)
       const site = byId.get(e.source)
+      extraSeeds += site?.goldenSeeds ?? 0
       if (site?.somberDrop) rare[site.somberDrop - 1]++
       if (site?.tier) (site.somber ? rare : normal)[site.tier - 1] += yieldCount(site, pref.excluded)
     }
@@ -280,7 +294,7 @@ export function replay(v: View) {
       stones: [...normal],
       rare: [...rare],
       ijiRemaining: [...remaining],
-      flask: flask[index].flask,
+      flask: withSeeds(index),
     }
     frames.set(id, frame)
     completed.add(id)
@@ -322,12 +336,12 @@ export function replay(v: View) {
           if (host !== k || seen.has(id)) continue
           const site = byId.get(id)!
           if (
-            (site.requires && !seen.has(site.requires)) ||
+            battleParents(site.id).some((p) => !seen.has(p)) ||
             (id === 'ancient-21' &&
               outfit &&
               Object.values(outfit.parts).includes('200004E2') &&
               !outfit.owned.includes('200004E2')) ||
-            (after && site.requires !== after) ||
+            (after && !battleParents(site.id).includes(after)) ||
             pref.excluded.includes(id) ||
             (site.closes && v.history[index][site.closes] === true) ||
             (site.tier && !yieldCount(site, pref.excluded)) ||
@@ -350,6 +364,15 @@ export function replay(v: View) {
       gather()
       const s = supply?.report.get(k)
       const pins = pinMap.get(k) ?? []
+      // Stable insertion before a closing encounter when both share a host.
+      // Explicit trial orders are still checked against the actual event log.
+      for (const id of [...pins]) {
+        const end = byId.get(id)?.beforeBoss
+        if (!end || !pins.includes(end) || pins.indexOf(id) < pins.indexOf(end)) continue
+        const move = new Set(encounters(id))
+        const tail = pins.splice(pins.indexOf(end))
+        pins.push(...tail.filter((p) => move.has(p)), ...tail.filter((p) => !move.has(p)))
+      }
       const extra = pins.map((id) => {
         const site = byId.get(id)!
         return { label: site.name, delta: 0, source: id, boss: true, balance: 0 }
@@ -382,8 +405,14 @@ export function replay(v: View) {
           if (e.label.startsWith('铁匠 ·') || e.label.includes(' · 购入')) continue
           if (e.boss && e.source && !seen.has(e.source)) {
             const id = e.source
-            const parent = byId.get(id)?.requires
-            if (parent && !seen.has(parent)) {
+            const cutoff = byId.get(id)?.beforeBoss
+            if (cutoff && seen.has(cutoff)) {
+              invalid.push(id)
+              error = enemy[id] + '须早于' + enemy[cutoff]
+              continue
+            }
+            const parent = battleParents(id).find((p) => !seen.has(p))
+            if (parent) {
               invalid.push(id)
               error = '需先击败' + enemy[parent] + '再安排' + enemy[id]
               continue
@@ -432,6 +461,7 @@ export function replay(v: View) {
       }
       log = []
     }
+    if (extraSeeds) ledger.timeline[index + 1] = { ...flask[index + 1], flask: withSeeds(index + 1) }
     if (normal.some((x) => x < 0) || rare.some((x) => x < 0)) throw Error('共享库存不足')
   }
   if (supply) {

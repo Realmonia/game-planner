@@ -1,11 +1,13 @@
+import { viewports } from './ui-profile.mjs'
 import assert from 'node:assert/strict'
+import { giantPlan, maleniaPlan } from './giant-fixture.mjs'
 import { chromium } from 'playwright-core'
 import { mkdir } from 'node:fs/promises'
 const browser = await chromium.launch({ channel: process.env.TEST_CHANNEL || 'chrome', headless: true })
 const out = '.test-output/equipment/'
 await mkdir(out, { recursive: true })
 try {
-  for (const width of [1366, 390, 320]) {
+  for (const width of viewports('equipment')) {
     const page = await browser.newPage({
       offline: true,
       viewport: { width, height: width === 1366 ? 920 : 750 },
@@ -20,7 +22,7 @@ try {
     const inspect = async (name) => {
       const overflow = await page
         .locator(
-          '.outfitCard,.kitGrid,.kitTile,.kitSettings,.kitDialog[open],.kitResults,.kitOption,.goals,.kitFoot,.run,.kitBattle',
+          '.outfitCard,.kitGrid,.kitTile,.kitSettings,.kitDialog[open],.kitResults,.kitOption,.goals,.kitFoot,.run,.kitBattle,.fightSupplies,.fightSupplies button',
         )
         .evaluateAll((es) =>
           es.filter((e) => e.clientWidth && e.scrollWidth > e.clientWidth + 2).map((e) => e.className),
@@ -71,6 +73,63 @@ try {
       await page.reload()
       await click('周目目标')
       await page.getByRole('button', { name: '选择左手', exact: true }).waitFor()
+      // Reopen a saved beta.1 plan with missing equipment on a non-deadline boss.
+      await page.evaluate(
+        (plan) =>
+          localStorage.setItem(
+            'gp.journey.1',
+            JSON.stringify({ plan, page: 'plan', anchor: 'giant', selected: 'giant', back: false }),
+          ),
+        giantPlan(),
+      )
+      await page.reload()
+      await page.getByRole('button', { name: '补给支线', exact: true }).waitFor()
+      assert.equal(await page.locator('.kitBattle').count(), 0)
+      await click('补给支线')
+      const supply = page.locator('.fightSupplies')
+      await supply.waitFor()
+      await inspect('supply')
+      assert.match(await supply.innerText(), /感应 15 → 20/)
+      const arrange = (name) => supply.getByRole('button', { name: new RegExp('安排' + name) }).click()
+      await arrange('玛莉卡')
+      await arrange('尸山血海')
+      await supply.getByRole('status').waitFor()
+      await click('撤销')
+      await arrange('尸山血海')
+      await click('返回本场准备')
+      await page.reload()
+      assert.match(await page.locator('.weaponCard').first().innerText(), /达到 \+1/)
+      assert.equal(await page.locator('.kitBattle').count(), 0)
+      assert.match(await page.locator('.statsLine').innerText(), /感应 20/)
+      await inspect('ready')
+      await page.evaluate(
+        (plan) =>
+          localStorage.setItem(
+            'gp.journey.1',
+            JSON.stringify({ plan, page: 'plan', anchor: 'giant', selected: 'giant', back: false }),
+          ),
+        maleniaPlan(),
+      )
+      await page.reload()
+      const gap = page.getByRole('button', { name: /米凯拉的锋刃.*未取得尸山血海.*怎么补/ })
+      await gap.click()
+      await supply.waitFor()
+      assert.match(await supply.innerText(), /安歇教堂/)
+      assert.match(await supply.innerText(), /洛德符节已满足/)
+      await inspect('side-gap')
+      await arrange('尸山血海')
+      await gap.waitFor({ state: 'detached' })
+      await click('撤销')
+      await gap.waitFor()
+      await click('补给支线')
+      await supply.waitFor()
+      await arrange('尸山血海')
+      await click('返回本场准备')
+      await page.reload()
+      await page.locator('[data-node="malenia"]').click()
+      await page.locator('.weaponCard .good').first().waitFor()
+      assert.match(await page.locator('.weaponCard').first().innerText(), /达到 \+1/)
+      await inspect('side-ready')
       assert.deepEqual(errors, [])
       console.log(width + ' equipment, draft, deadline, execution, replan passed')
     } catch (e) {

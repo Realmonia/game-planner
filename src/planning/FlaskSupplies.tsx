@@ -13,7 +13,7 @@ export function FlaskSupplies({ desk, host, source, pickup }: Props) {
   const { v } = desk,
     { d } = v,
     { flask } = rack(d)
-  const { timeline } = book(v)
+  const { timeline, frames } = book(v)
   const at = host ? d.route.indexOf(host) : -1
   const selected = (s: Window) => flask.pickups.includes(s.id)
   const windows = flaskWindows(v.history)
@@ -58,8 +58,8 @@ export function FlaskSupplies({ desk, host, source, pickup }: Props) {
       {windows.filter((s) => s.index === i).map(row)}
     </div>
   )
-  const summary = (name: string, i: number) => {
-    const { charges, potency, seeds } = timeline[i].flask
+  const summary = (name: string, i: number, fight?: string) => {
+    const { charges, potency, seeds } = (fight && frames.get(fight)?.flask) || timeline[i].flask
     return (
       <div>
         <small>{name}</small>
@@ -86,10 +86,11 @@ export function FlaskSupplies({ desk, host, source, pickup }: Props) {
         {summary(
           host && at >= 0 ? (source ? enemy[source] : title(host)) + '进场' : '路线起点',
           Math.max(0, at),
+          source ? 'site/' + source : host,
         )}
         {summary('路线结束', timeline.length - 1)}
       </div>
-      <p>完成对应步骤后拾取，材料足够时自动强化。</p>
+      <p>沿途拾取和战后掉落的黄金种子都会计入，材料足够时自动强化。</p>
       {!!before.length && (
         <>
           <h4>本场前</h4>

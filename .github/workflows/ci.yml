@@ -4,6 +4,12 @@ on:
     branches: [main]
     tags: ['v*']
   pull_request:
+  workflow_dispatch:
+    inputs:
+      release_ui:
+        type: boolean
+        description: 'Run the pre-release UI suite including narrow layouts and touch'
+        default: false
 permissions:
   contents: read
 jobs:
@@ -22,4 +28,12 @@ jobs:
       - run: npm test
       - run: npm run data:check
       - run: npm run build
-      - run: npm run check:ui
+      - name: Check Web interface
+        env:
+          RELEASE_UI: ${{ inputs.release_ui == true || (startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '-')) }}
+        run: |
+          if [ "$RELEASE_UI" = "true" ]; then
+            npm run check:ui:release
+          else
+            npm run check:ui
+          fi

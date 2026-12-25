@@ -251,27 +251,48 @@ export function setPanel(d: Sheet, level: number, stats: number[]) {
 }
 // Graph, placement and validation share the same route gates. Night and
 // mine access remain encounter conditions, not progression dependencies.
+export function battleParents(id: string): string[] {
+  const site = byId.get(id)
+  return [...(site?.requires ? [site.requires] : []), ...(site?.alsoRequires ?? [])]
+}
+export function encounters(id: string): string[] {
+  return [...new Set([...battleParents(id).flatMap(encounters), id])]
+}
 export function routeGates(id: string): Key[] {
-  const gate = byId.get(id)!.gate
-  const gates: Key[] = gate ? [gate] : []
-  if (id === 'dynasty') gates.push('altus')
-  return gates
+  const site = byId.get(id)!
+  return [...(site.gate ? [site.gate] : []), ...(site.otherGates ?? [])]
+}
+// Avoid drawing a second copy of a gate already enforced by a parent fight.
+export function siteParents(id: string): string[] {
+  const parents = battleParents(id)
+  const inherited = new Set(parents.flatMap(encounters).flatMap(routeGates))
+  return [...parents, ...routeGates(id).filter((k) => !inherited.has(k))]
+}
+export function quickPlace(v: View, id: string) {
+  if (rack(v.d).pins[id] || v.supply?.used.has(id)) return
+  const host = v.d.route.find((k) => allowedAt(v, id, k))
+  if (host) return place(v.d, id, host)
 }
 export function allowedAt(v: View, id: string, k: Key): boolean {
   const i = v.d.route.indexOf(k)
   const site = byId.get(id)!
   const pref = v.d.prep ?? rack(v.d).preference
-  const prior = site.requires && rack(v.d).pins[site.requires]
-  const canEnter =
-    !site.requires ||
-    (prior
-      ? v.d.route.indexOf(prior) <= i && allowedAt(v, site.requires, prior)
-      : allowedAt(v, site.requires, k))
+  const pins = rack(v.d).pins
+  const canEnter = battleParents(id).every((parent) => {
+    const prior = pins[parent]
+    return prior ? v.d.route.indexOf(prior) <= i && allowedAt(v, parent, prior) : allowedAt(v, parent, k)
+  })
   return (
     !!site.boss &&
     i >= 0 &&
     isBattle(k) &&
     !v.d.avoid &&
+    (!site.closes || !engine.value(v.history[i], site.closes)) &&
+    (!site.beforeBoss || !pins[site.beforeBoss] || i <= v.d.route.indexOf(pins[site.beforeBoss])) &&
+    (!site.incompatible || !pins[site.incompatible]) &&
+    !Object.entries(pins).some(
+      ([other, host]) => byId.get(other)?.beforeBoss === id && v.d.route.indexOf(host) > i,
+    ) &&
     !(id === 'iron' && v.history[i].morgott === true) &&
     canEnter &&
     (!site.night || pref.night) &&
@@ -284,8 +305,7 @@ export function place(d: Sheet, id: string, host?: Key) {
   const pins = { ...rack(d).pins }
   if (host) {
     const add = (key: string) => {
-      const parent = byId.get(key)?.requires
-      if (parent && !pins[parent]) add(parent)
+      for (const parent of battleParents(key)) if (!pins[parent]) add(parent)
       delete pins[key]
       pins[key] = host
     }

@@ -22,7 +22,7 @@ export const access: Record<string, Access> = {
   'marika-sore': {
     place: 'halig',
     battle: 'tree-knight',
-    path: '索尔城与白金村符节 → 仪典镇 → 圣树骑士罗蕾塔 → 艾布雷菲尔，两把石剑钥匙',
+    path: '索尔城击败老将尼奥 → 集齐白金村与索尔城的秘密符节 → 仪典镇 → 圣树骑士罗蕾塔 → 艾布雷菲尔，用石剑钥匙开雾门',
   },
 }
 

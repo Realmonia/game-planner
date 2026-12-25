@@ -14,6 +14,41 @@ import { rack, configure, assign } from './arsenal'
 import { tiers } from '../games/elden-ring/build'
 import { Character } from './Character'
 import { assessment, type Fight, type Weapon } from './readiness'
+import { supplyOffers, type SupplyOffer } from './supplyHelp'
+
+// The caller owns the transaction. In a trial this edits only its undo history.
+export function SupplyAction({
+  offer,
+  apply,
+  staged,
+  blocked,
+}: {
+  offer: SupplyOffer
+  apply: Desk['apply']
+  staged?: number
+  blocked?: boolean
+}) {
+  const { name, detail, timing, reason, next, action, effect } = offer
+  return (
+    <>
+      <small>{detail}</small>
+      {timing && <small>{timing}</small>}
+      {reason && <small className="bad">{reason}</small>}
+      {next &&
+        (blocked ? (
+          <small>请先采用或取消另一把武器的试算下限。</small>
+        ) : (
+          <>
+            {effect && <small className="supplyEffect">{effect}</small>}
+            <button onClick={() => apply(next, '已更新' + name + '的获取路线')}>
+              {staged != null && '采用 +' + staged + ' 并'}
+              {action}
+            </button>
+          </>
+        ))}
+    </>
+  )
+}
 
 type Props = { desk: Desk; a: Fight; trial?: (d: Sheet) => void }
 export function Loadout({ desk, a, trial }: Props) {
@@ -24,6 +59,10 @@ export function Loadout({ desk, a, trial }: Props) {
   const slot = saved.slots.find((w) => w.id === edits?.id)
   const preview = slot && edits ? inspectPlan(slot.change(edits.level)) : v
   const { sheet, slots } = preview === v ? saved : assessment(preview, a)
+  const missing = slots.filter((w) => w.chosen && !w.owned)
+  const offers =
+    sheet.scheduled && (missing.length || (!trial && sheet.gaps.length)) ? supplyOffers(preview, a) : []
+  const otherOffers = offers.filter((o) => !missing.some((w) => w.id === o.weaponId))
   const current = sheet.stage
   const explore = !!current && seven(current) && a.host === 'wolf' && !a.source
   const tryLevel = (w: Weapon, n: number) => {
@@ -46,6 +85,7 @@ export function Loadout({ desk, a, trial }: Props) {
         if (!w.chosen && slots.length > 1) return null
         const value = w.chosen ? w.target : w.suggestion
         const uncertain = !sheet.scheduled
+        const offer = w.chosen && !w.owned && offers.find((o) => o.weaponId === w.id)
         const prefix = slots.length === 1 ? '' : w.name
         const label = slots.length === 1 ? a.name : prefix
         return (
@@ -140,6 +180,16 @@ export function Loadout({ desk, a, trial }: Props) {
                 {shortIssue(x)}
               </div>
             ))}
+            {offer && (
+              <div className="weaponRoute" aria-label={w.name + '获取路线'} role="group">
+                <SupplyAction
+                  offer={offer}
+                  apply={apply}
+                  staged={pending ? value : undefined}
+                  blocked={!!edits && !pending}
+                />
+              </div>
+            )}
             {gap && <StoneHelp desk={desk} a={a} w={w} gap={gap} v={preview} pending={!!edits} />}
             {w.chosen && !uncertain && !w.issues.length ? (
               <div className="good">
@@ -147,7 +197,7 @@ export function Loadout({ desk, a, trial }: Props) {
                 {w.actual! > w.target ? '沿用上场强化 · ' : ''}达到 +{w.target} · {w.hint}
               </div>
             ) : (
-              <small>{w.hint}</small>
+              !offer && <small>{w.hint}</small>
             )}
             {explore && w.id === 'glaive' && <small>{sevenNote(current)}</small>}
             {(pending || (!w.chosen && !a.source && !edits)) && (
@@ -168,6 +218,13 @@ export function Loadout({ desk, a, trial }: Props) {
           </div>
         )
       })}
+      {!trial &&
+        otherOffers.map((o) => (
+          <div className="weaponRoute" key={o.name} role="group" aria-label={o.name + '获取路线'}>
+            <b>{o.name}</b>
+            <SupplyAction offer={o} apply={apply} />
+          </div>
+        ))}
       {trial && sheet.scheduled && (
         <button className={'trialLink' + (explore ? ' primary' : '')} onClick={() => trial(preview.d)}>
           <Swords />
@@ -261,7 +318,7 @@ export function Stones({ desk, a }: { desk: Desk; a?: Fight }) {
   )
 }
 
-function StoneHelp({
+export function StoneHelp({
   desk,
   a,
   w,

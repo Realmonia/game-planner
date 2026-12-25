@@ -423,10 +423,16 @@ export function Character(props: Info) {
   const chosen = items.filter((i) => i.required)
   const gapsInKit = [...missing.map((x) => x.name), ...info.missingTools]
   const show = (name: string) => () => set(open === name ? '' : name)
+  const r = rack(props.desk.v.d)
+  const held = r.list.filter((w) => r.goals[props.a.id]?.[w.id] != null)
+  const visible = panelIndex.filter((_, i) => i < 3 || held.some((w) => gripNeeds(w, false)[i]))
   const deficits = Object.values(frame?.weapons ?? {}).flatMap((w) =>
     w.issues.filter((x) => stats.some((k) => x.startsWith(k))),
   )
-  const feedback = [...new Set([...gaps, ...deficits])]
+  const feedback = [
+    ...new Set([...gaps.filter((g) => !frame?.outfit?.warnings.includes(g)), ...deficits]),
+  ]
+  const blocked = frame?.kit.ids.some((id) => frame.blocks[id])
   return (
     <section className="character">
       <button
@@ -441,7 +447,7 @@ export function Character(props: Info) {
         <ChevronDown />
       </button>
       <div className="statsLine">
-        {[1, 2, 3].map((i) => (
+        {visible.map((i) => (
           <span key={i}>
             {fields[i]} <b>{scheduled ? (values[i] ?? '—') : '—'}</b>
           </span>
@@ -456,7 +462,9 @@ export function Character(props: Info) {
         <small>护符 · {frame.kit.ids.map((id) => charmById.get(id)!.name).join('、')}</small>
       )}
       {scheduled && feedback.length > 0 && (
-        <small className="bad">{feedback.join('、')} · 在人物中调整数值、护符或持握</small>
+        <small className="bad">
+          {feedback.join('、')} · {blocked ? '请先安排护符来源' : '在人物中调整数值、护符或持握'}
+        </small>
       )}
       {open === 'stats' && <Numbers {...props} />}
       <button
