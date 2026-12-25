@@ -131,17 +131,18 @@ export function graphChange(p: Plan, j: Journey, t: Node, action: Command): Chan
   const via = j.seq.includes('lift') ? 'lift' : j.seq.includes('cliff') ? 'cliff' : p.via
   // Keep existing witnesses when a player explicitly adds another. Only replace
   // them on removal, exclusion, or an actual objective edit.
-  const target = j.seq.find((x) => rules[x].count?.of.includes(k))
-  const keep = target
-    ? rules[target].count!.of.filter(
-        (x) => x !== k && j.position(x) > 0 && j.position(x) < j.position(target),
-      )
-    : []
+  // One action may contribute to several thresholds at different points.
+  // Preserve the witnesses of each, including those of a later gate.
+  const targets = j.seq.filter((x) => rules[x].count?.of.includes(k))
+  const target = targets.at(-1)
+  const keep = targets.flatMap((g) =>
+    rules[g].count!.of.filter((x) => x !== k && j.position(x) > 0 && j.position(x) < j.position(g)),
+  )
   const result = derive(p, proposal, j.seq, [...new Set([...manual, ...keep])], via)
   if (result.plan && keep.length) result.plan.optional = manual
   if (result.plan && add && keep.length && target) {
     const route = result.plan.order!
-    if (route.indexOf(k) > route.indexOf(target)) {
+    if (route.includes(target) && route.indexOf(k) > route.indexOf(target)) {
       const prefix = route.slice(0, route.indexOf(target))
       const extra = engine.solve(
         prefix.reduce(engine.apply, freshStart),

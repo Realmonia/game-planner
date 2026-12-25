@@ -125,3 +125,82 @@ test('two requested sources are enough without banning every other boss', () => 
   assert.ok(j.position('juno') < j.position('rykard'))
   assert.equal(capitalRunes(j.items).status('rykard'), 'late')
 })
+
+test('every pair can keep a third source, then drop either original witness across nested gates', () => {
+  const pairs = intent('mend')
+  let cases = 0
+  for (const [i, a] of runeSources.entries())
+    for (const b of runeSources.slice(i + 1)) {
+      const initial = derive(blank(), intent('mend', a, b), []).plan
+      // Simulate an existing hand-edited order, without requiring either particular boss.
+      const manual = { ...initial, intent: pairs }
+      for (const c of runeSources.filter((x) => x !== a && x !== b)) {
+        const added = change(manual, c, 'add')
+        assert.deepEqual(capitalRunes(project(added).items).eligible.sort(), [a, b, c].sort())
+        for (const old of [a, b]) {
+          const removed = change(added, old, 'remove')
+          assert.deepEqual(
+            capitalRunes(project(removed).items).eligible.sort(),
+            [a, b, c].filter((x) => x !== old).sort(),
+          )
+          cases++
+        }
+      }
+    }
+  assert.equal(cases, 60)
+  const viaSnow = derive(
+    blank(),
+    {
+      ...intent('mend', 'blood-lord'),
+      targets: [...intent('mend', 'blood-lord').targets, { key: 'dynasty', mode: 'exclude' }],
+    },
+    [],
+  )
+  const j = project(viaSnow.plan)
+  assert.equal(capitalRunes(j.items).status('blood-lord'), 'late')
+  assert.ok(j.position('secret') > j.position('capital'))
+})
+
+test('capital truth table and route replay cover every snapshot and ban combination', () => {
+  const runes = ['godrick', 'queen', 'radahn', 'rykard', 'blood-lord']
+  const conditions = [...runes, 'sentinel', 'champions']
+  let trues = 0,
+    unknown = 0,
+    ok = 0
+  for (let mask = 0; mask < 3 ** 7; mask++) {
+    const facts = conditions.map((k, i) => [false, true, null][Math.floor(mask / 3 ** i) % 3])
+    const state = { ...freshStart, ...Object.fromEntries(conditions.map((k, i) => [k, facts[i]])) }
+    const evaluate = (fallback) =>
+      facts.slice(0, 5).filter((f) => f ?? fallback).length >= 2 &&
+      facts.slice(5).some((f) => f ?? fallback)
+    const expected = evaluate(false) ? true : evaluate(true) ? null : false
+    assert.equal(engine.gate(state, 'capital'), expected, 'ternary ' + mask)
+    trues += Number(expected === true)
+    unknown += Number(expected === null)
+  }
+  assert.equal(trues, 655)
+  assert.equal(unknown, 1201)
+  for (let mask = 0; mask < 128; mask++) {
+    const banned = conditions.filter((_, i) => mask & (1 << i)),
+      available = (k) => !banned.includes(k)
+    const opens =
+      runes.filter(available).length >= 2 &&
+      (available('sentinel') || (available('champions') && available('radahn')))
+    const result = derive(
+      blank(),
+      {
+        ...emptyIntent(),
+        targets: [{ key: 'mend', mode: 'must' }, ...banned.map((key) => ({ key, mode: 'exclude' }))],
+      },
+      [],
+    )
+    assert.equal(!!result.plan, opens, JSON.stringify([banned, result.warning]))
+    if (opens) {
+      const j = project(restore(JSON.parse(JSON.stringify(result.plan))))
+      assert.ok(j.items.at(-1).id === 'mend' && capitalRunes(j.items).eligible.length >= 2)
+      assert.ok(j.items.every((t) => available(t.id)))
+      ok++
+    }
+  }
+  assert.equal(ok, 67)
+})
