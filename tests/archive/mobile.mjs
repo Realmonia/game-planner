@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 
-// Kept for the pre-release run. These probes depend on the current page and draft.
+// Kept for optional mobile experiments. These probes depend on the current page and draft.
 export async function early(page, snap) {
   await page.setViewportSize({ width: 360, height: 800 })
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 360)

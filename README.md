@@ -4,11 +4,11 @@
 
 > 这次我想早拿核心护符，走群星结局，跳过史东薇尔城。把某一步提前后，还能不能同时做到这三件事？
 
-**v0.4.0-beta.3 · 桌面测试候选**　[发布评审](docs/p4/readiness.md) · [版本日志](CHANGELOG.md) · [参与贡献](CONTRIBUTING.md)
+**v0.4.0 · 桌面 Web**　[发布评审](docs/p4/readiness.md) · [版本日志](CHANGELOG.md) · [参与贡献](CONTRIBUTING.md)
 
 ## 从一个周目开始
 
-解压桌面包，在 Chrome 或 Edge 中打开 `index.html` 即可离线使用。也可以[从源码构建](#从源码构建)。规划器不读取游戏存档。
+首次使用请[从源码构建](#从源码构建)，然后在 Chrome 或 Edge 打开 `dist/index.html`。如果已有离线包，解压后直接打开 `index.html`。规划器不读取游戏存档。手机端和 MCP 留在后续探索阶段。
 
 1. 在「周目目标」输入「拿月隐，完成菈妮支线，尽量少打 Boss 通关」，点「解析目标」。核对必达、尽量达成与尽量避开，生成路线。
 2. 在「路线规划」找到禁卫骑士罗蕾塔，设置月隐的强化下限，查看战前缺口。回去改目标时先预览改线，再决定是否采用。
@@ -55,7 +55,7 @@ npm run dev
 - `npm run audit:hardcodes` 扫描代码中的固定分支，供人工复核。
 - `npm run data:web` 可选联网比对两份固定提交的公开数据，见[来源与边界](docs/p3/verification.md)。
 - `npm run check:ui` 在构建后用本机 Chrome 离线检查桌面端交互与连线，截图写入 `.test-output/`。可设置环境变量 `TEST_CHANNEL=msedge` 改用 Edge。
-- 正式上线前运行 `npm run check:ui:release`，包含已归档的窄屏和触控检查。
+- 发布时使用桌面检查。需要研究手机端时可单独运行 `npm run check:ui:mobile`，额外检查窄屏和触控。
 
 ## 一次试完主要功能
 

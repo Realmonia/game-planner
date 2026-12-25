@@ -49,4 +49,4 @@
 ## 验证入口
 
 - [逻辑测试](../tests/progress.test.mjs)逐项检查可达、回放样例、窗口与未知状态、两半符节、联合求解和无解回溯。
-- [桌面浏览器回归](../tests/journey-browser.mjs)覆盖重选目标、确认或取消改线、撤销和跨页重载。构建后执行 `npm run check:ui` 检查桌面端，正式上线前执行 `npm run check:ui:release` 恢复窄屏与触控。
+- [桌面浏览器回归](../tests/journey-browser.mjs)覆盖重选目标、确认或取消改线、撤销和跨页重载。构建后执行 `npm run check:ui` 检查桌面端，后续手机端探索可用 `npm run check:ui:mobile` 另测窄屏与触控。

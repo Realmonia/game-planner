@@ -76,6 +76,8 @@ try {
   await click('保存方案')
   await status('方案已保存')
   await click('我的方案')
+  // The dialog mounts before its effect loads the saved plans from storage.
+  await btn('复制直接保存').waitFor()
   assert.equal(await page.locator('.savedRow').count(), 2)
   const [original] = await Promise.all([page.waitForEvent('download'), click(show + '「星月远征」')])
   assert.equal(JSON.parse(await readFile(await original.path(), 'utf8')).name, '星月远征')
