@@ -2,6 +2,7 @@ import { validWorkspace, type WorkspaceData } from './workspace.ts'
 export type StoredDraft = RouteData & { workspace?: WorkspaceData }
 import {
   engine,
+  originalSteps,
   keys,
   presets,
   rules,
@@ -13,7 +14,7 @@ import { checkRoute, type RouteData } from '../games/elden-ring/draft.ts'
 import { validBuild, type Build } from '../games/elden-ring/build.ts'
 import { validPrep, type Prep } from '../games/elden-ring/preparation.ts'
 
-const version = { game: 'elden-ring', pack: 'base-3', patch: 'unverified' } as const
+const version = { game: 'elden-ring', pack: 'base-4', patch: 'unverified' } as const
 const prefix = 'game-planner:elden-ring:plan:'
 export type Plan = typeof version & {
   format: 1 | 2 | 3 | 4 | 5
@@ -66,6 +67,21 @@ export function readPlan(text: string): Plan {
       !has(obj.start, 'veil')
     )
       obj.start = { ...obj.start, veil: null }
+    obj.pack = 'base-3'
+  }
+  if (obj.pack === 'base-3') {
+    const prior = obj.start
+    if (
+      prior &&
+      typeof prior === 'object' &&
+      !Array.isArray(prior) &&
+      Object.keys(prior).length === Object.keys(originalSteps).length &&
+      Object.keys(originalSteps).every((k) => has(prior, k))
+    ) {
+      // Legacy snapshots could never encode any of these plan actions.
+      // Preserve the old plan's assumptions without inventing victories.
+      obj.start = { ...snapshot([]), ...prior }
+    }
     obj.pack = version.pack
   }
   if (obj.format === 5) {

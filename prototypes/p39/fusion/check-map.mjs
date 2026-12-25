@@ -82,7 +82,10 @@ export async function checkLinks({ page, press, aside, close, snap, mobile, open
   assert.equal(await page.locator('[data-node=radahn].associated').count(), 1)
   await close()
   await press(site('dynasty'))
-  assert.match(await aside.innerText(), /路线前置 · .*拉塔恩/)
+  assert.match(
+    await aside.innerText(),
+    production ? /路线前置 · 大卢恩任选 1 枚/ : /路线前置 · .*拉塔恩/,
+  )
   assert.match(await aside.innerText(), /路线前置 · 亚坛高原/)
   const box = await site('dynasty').boundingBox()
   const panel = await aside.boundingBox()

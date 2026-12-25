@@ -1,17 +1,17 @@
-import { approach } from './approach'
-import { label } from './model'
+import { supplyOffers } from './supplyHelp'
+import { enemy } from './supplyReplay'
 import { access } from './charmAccess'
-import { allowedAt, place } from './arsenal'
 import { useState } from 'react'
 import { BookOpen, ChevronDown, UserRound, Plus, X } from 'lucide-react'
 import { charms, validKit, suggestKit, type Kit } from './attributes'
 import { Acquisition } from './Acquisition'
-import { rack, usesBothHands, gripNeeds, setGrip, configure } from './arsenal'
+import { encounters, rack, usesBothHands, gripNeeds, setGrip, configure } from './arsenal'
 import { weaponStats as stats, panelIndex, charmById } from './attributes'
 import { origins } from '../games/elden-ring/preparation'
 import type { Desk } from './logic'
 import {
   hero,
+  pickupWindow,
   fields,
   record,
   setOrigin,
@@ -87,6 +87,8 @@ function Accessories({ desk, a, info }: Info) {
   const limit = info.frame?.limit ?? 1
   const kit = cfg.accessories?.[a.id] ?? { slots: limit, ids: [] }
   const r = rack(d)
+  const pickupTimes = pickupWindow(desk.v, a.id)
+  const fixes = info.frame && kit.ids.some((id) => info.frame!.blocks[id]) ? supplyOffers(desk.v, a) : []
   const suggested =
     info.frame &&
     suggestKit(
@@ -118,7 +120,7 @@ function Accessories({ desk, a, info }: Info) {
         </select>
       </label>
       <small>
-        击败玛尔基特或蒙葛特、两枚大卢恩后找恩雅、击败葛孚雷金色幻影，各增一槽。首次选择按战前拾取，起点持有为手动声明。烙印会增加承伤。
+        击败玛尔基特或蒙葛特、两枚大卢恩后找恩雅、击败葛孚雷金色幻影，各增一槽。新选护符默认本场前取得，保留已生效的更早记录。起点持有为手动声明。烙印会增加承伤。
       </small>
       {suggested && (
         <small className="good">
@@ -130,26 +132,21 @@ function Accessories({ desk, a, info }: Info) {
         const rule = access[t.id],
           reason = info.frame?.blocks[t.id],
           parent = rule.battle
-        const detour =
-          on && rule.gate && reason && cfg.obtained?.[t.id] === '<' + a.id
-            ? approach(d, a.host, [rule.gate])
-            : undefined
-        const canAdd =
-          parent &&
-          cfg.obtained?.[t.id] === '<' + a.id &&
-          !a.source &&
-          !r.pins[parent] &&
-          reason === '缺前置战斗' &&
-          allowedAt(desk.v, parent, a.host)
+        const fix = on && reason ? fixes.find((x) => x.charm === t.id) : undefined
+        const missing = parent ? encounters(parent).filter((id) => !info.frame?.collected.has(id)) : []
+        const moving = missing.some((id) => r.pins[id] || desk.v.supply?.used.has(id))
         const next = { ...kit, ids: on ? kit.ids.filter((x) => x !== t.id) : [...kit.ids, t.id] }
-        const at = cfg.obtained?.[t.id] ?? '<' + a.id
+        const previous = cfg.obtained?.[t.id]
+        const at = previous ?? pickupTimes.defaultAt
+        const pickup =
+          previous && pickupTimes.dates.has(previous) && !reason ? previous : pickupTimes.defaultAt
         return (
           <div key={t.id} className="accessory">
             <button
               aria-label={t.name}
               aria-pressed={on}
               disabled={!validKit(next) || (!on && kit.ids.length >= limit)}
-              onClick={() => update(next, { ...cfg.obtained, [t.id]: at })}
+              onClick={() => update(next, on ? cfg.obtained : { ...cfg.obtained, [t.id]: pickup })}
             >
               <span>
                 {on ? '✓ ' : ''}
@@ -165,23 +162,32 @@ function Accessories({ desk, a, info }: Info) {
               </small>
             )}
             {on && !reason && <small>{at === 'start' ? '起点持有' : rule.path}</small>}
-            {!!detour?.path.length && (
+            {fix?.next && (
               <>
-                <small>{detour.path.map(label).join(' → ')}</small>
-                <button onClick={() => desk.apply(detour.next, '已按取得时间补齐前置')}>
-                  补齐或提前上述步骤
+                {moving && (
+                  <small>
+                    {missing.map((id) => enemy[id]).join(' → ')} · 提前到{a.name}前
+                  </small>
+                )}
+                {rule.gate && <small>{fix.detail}</small>}
+                <button
+                  className="charmRepair"
+                  onClick={() => desk.apply(fix.next!, '已按本场取得时间重算')}
+                >
+                  {missing.length
+                    ? moving
+                      ? '提前前置战斗'
+                      : '安排前置战斗'
+                    : rule.gate && reason === '需先交出猎杀指头刀'
+                      ? '补齐或提前上述步骤'
+                      : '改为本场前取得'}
                 </button>
               </>
             )}
-            {on && canAdd && (
-              <button
-                onClick={() => desk.apply(place(d, parent!, a.host), '已补前置战，请核对原取得时间')}
-              >
-                安排前置战斗
-              </button>
-            )}
+            {fix?.reason && <small className="bad">{fix.reason}</small>}
             {on && (
               <Acquisition
+                deadline={a.id}
                 v={desk.v}
                 at={at}
                 label={t.name + '取得时间'}

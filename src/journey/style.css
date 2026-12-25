@@ -118,7 +118,6 @@ h3,
 .buttons,
 .graphTools,
 .control,
-.node span,
 .nodeSearch {
   display: flex;
   align-items: center;
@@ -619,105 +618,6 @@ button.primary:hover {
   flex: 1;
   overflow: hidden;
   background: radial-gradient(ellipse at 50% 30%, #20342f, #0f1b1a);
-}
-.field {
-  position: absolute;
-  inset: 0;
-  cursor: grab;
-  user-select: none;
-  touch-action: pan-x pan-y;
-}
-.field:active {
-  cursor: grabbing;
-}
-.graph {
-  width: 1190px;
-  height: 1232px;
-  position: relative;
-  isolation: isolate;
-  transform-origin: top left;
-}
-.graph .terrain {
-  opacity: 0.48;
-}
-.edges {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-}
-.idle {
-  color: #506863;
-}
-.path {
-  color: #7bbea1;
-}
-.hot {
-  color: #f3c776;
-}
-.edges > path {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.5px;
-}
-.edges > path.hot {
-  stroke-width: 2.3px;
-}
-.edges marker path {
-  fill: currentColor;
-  stroke: none;
-}
-.node {
-  position: absolute;
-  transform: translate(-50%, -50%);
-  width: 146px;
-  height: 56px;
-  color: #a3b2ac;
-  background: #172522;
-  border: 1px solid #41534d;
-  flex-direction: column;
-  gap: 0;
-  padding: 0 3px;
-}
-.node.on {
-  color: #d7ead9;
-  background: #203831;
-  border-color: #547e6e;
-}
-.node.on small.gap {
-  color: #ffb396;
-}
-.node.on small {
-  color: #a1c6b6;
-}
-.node.site {
-  border-style: dashed;
-}
-.node.associated {
-  border-color: var(--mint);
-  box-shadow: 0 0 0 3px #9ae7ca26;
-}
-.node.near {
-  border-color: #b3a373;
-}
-.node[aria-pressed='true'],
-.node:enabled:hover {
-  color: var(--gold);
-  background: #3b3425;
-  border: 1.5px solid var(--gold);
-  box-shadow: 0 0 0 4px #fbd07915;
-}
-.node span {
-  gap: 5px;
-  font-size: 13px;
-  white-space: nowrap;
-}
-.node svg.lucide {
-  width: 14px;
-}
-.node small {
-  font-size: 11px;
 }
 .graphTools,
 .control {
@@ -1312,10 +1212,6 @@ button.primary:hover {
   }
 }
 
-.field {
-  padding: 54px 0 65px;
-  scroll-padding: 70px 0;
-}
 .fold {
   display: none;
 }

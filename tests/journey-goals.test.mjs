@@ -14,7 +14,7 @@ function build(p, goals, manual = p.optional, via = p.via) {
   assert.equal(check(project(plan).v.d), null)
   return plan
 }
-test('blank journeys and all 44 singleton objectives have no fixed milestones or empty itinerary phases', () => {
+test('blank journeys and all singleton objectives have no fixed milestones or empty itinerary phases', () => {
   const p = blank()
   assert.deepEqual(project(p).items, [])
   assert.equal(p.workspace.rack.list.length, 0)
@@ -67,7 +67,16 @@ test('route comparison honors strict exclusions, alternative entrances, and opti
   assert.deepEqual(build(p, upsert(goal, 'lift', 'exclude')).order, ['killed', 'cliff'])
   const ban = upsert(upsert(goal, 'lift', 'exclude'), 'cliff', 'exclude')
   assert.match(derive(p, ban, []).warning, /排除/)
-  assert.equal(derive(p, upsert(intent('mend'), 'altus', 'exclude'), []).plan, undefined)
+  const tunnel = build(p, upsert(intent('mend'), 'altus', 'exclude'))
+  assert.ok(
+    tunnel.order.includes('champions') &&
+      !tunnel.order.includes('sentinel') &&
+      !tunnel.order.includes('lift'),
+  )
+  assert.equal(
+    derive(p, upsert(upsert(intent('mend'), 'altus', 'exclude'), 'champions', 'exclude'), []).plan,
+    undefined,
+  )
   assert.match(derive(p, { ...intent('sword'), avoid: true }, []).warning, /Boss/)
   assert.deepEqual(build(p, { ...goal, avoid: true }).order, ['left', 'right', 'lift'])
   const soft = derive(p, upsert(upsert(goal, 'amber', 'wish'), 'veil', 'wish'), [])

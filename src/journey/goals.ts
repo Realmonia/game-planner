@@ -213,20 +213,30 @@ export function derive(
     excluded = listFor(intent, 'exclude'),
     wish = listFor(intent, 'wish')
   if (!must.length && !selection.length) return { warning: '请至少选择一个必达目标。' }
-  const draft = { ...start('fresh'), excluded, avoid: intent.avoid }
+  const banned = p.workspace.rack.preference.excluded.filter((id): id is Key => Object.hasOwn(steps, id))
+  const draft = { ...start('fresh'), excluded: unique([...excluded, ...banned]), avoid: intent.avoid }
   const solve = (goals: Key[]) => {
     if (!goals.length) return []
     const base = preview(draft, goals, intent.avoid, false)
     const proposal = base.propose()
     if (proposal.warning) return null
     const candidates = [proposal.plan]
-    // Explore the two known alternative gates using the same solver as the workspace.
-    for (const entrance of ['lift', 'cliff'] as const)
-      for (const festival of ['intel', 'grace'] as const) {
-        const blocked = new Set<Key>([...base.blocked, entrance, festival])
-        const branch = engine.solve(freshStart, goals, blocked, old)
-        if (branch) candidates.push(branch)
-      }
+    // Compare the automatic route alternatives defined by the game pack.
+    // The unrestricted proposal stays available when a run needs both branches.
+    const relevant = engine.dependencies(freshStart, goals)
+    const groups = keys.flatMap((k) => (rules[k].oneOf && relevant.has(k) ? [rules[k].oneOf!] : []))
+    let variants = [base.blocked]
+    for (const group of groups) {
+      variants = variants.flatMap((blocked) =>
+        group
+          .filter((k) => !blocked.has(k))
+          .map((k) => new Set([...blocked, ...group.filter((x) => x !== k)])),
+      )
+    }
+    for (const blocked of variants) {
+      const branch = engine.solve(freshStart, goals, blocked, old)
+      if (branch) candidates.push(branch)
+    }
     const options = candidates.map((route) => {
       const seq = mergeOrder(route, old, base.blocked)
       const m = measure(seq)
@@ -294,6 +304,22 @@ export function derive(
       ...route.slice(before.length).filter((k) => !move.has(k)),
     ]
     if (!checkRoute({ ...draft, route: ordered }, goals)) route = ordered
+  }
+  // A deadline can require a different set of witnesses, not just a reordering.
+  // Search for a legal prefix without the deadline and replay it before solving the tail.
+  if (outfit?.by) {
+    const deadline = outfit.by
+    const gates = prerequisites({ ...outfit, by: undefined })
+    const before = route.slice(0, route.indexOf(deadline))
+    if (gates.some((g) => !achieved(before, g))) {
+      const limits = preview(draft, goals, intent.avoid, false).blocked
+      const prefix = engine.solve(freshStart, gates, new Set([...limits, deadline]), route)
+      if (prefix) {
+        const tail = engine.solve(prefix.reduce(engine.apply, freshStart), goals, limits, route)
+        if (tail && !checkRoute({ ...draft, route: [...prefix, ...tail] }, goals))
+          route = [...prefix, ...tail]
+      }
+    }
   }
   const fail = checkRoute({ ...draft, route }, goals)
   if (fail) return { warning: fail.message }

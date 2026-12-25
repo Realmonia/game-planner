@@ -64,6 +64,18 @@ export function line(v: View): Fight[] {
     return [...(s ? breakdown(s).rows.map((f) => fight(k, f)) : []), fight(k)]
   })
 }
+// A supply encounter has its own entry boundary even when several fights share a host.
+export function pickupWindow(v: View, deadline: string) {
+  const order = line(v)
+  const end = order.findIndex((f) => f.id === deadline)
+  const choices = order.slice(0, end + 1)
+  const dates = new Set([
+    'start',
+    '',
+    ...choices.flatMap((f) => (f.id === deadline ? ['<' + f.id] : ['<' + f.id, '>' + f.id])),
+  ])
+  return { choices, dates, defaultAt: end >= 0 ? '<' + deadline : '' }
+}
 function position(item: Possession, here: number, order: Fight[]) {
   if (item.at === 'start') return { owned: true, when: '起点持有' }
   if (!item.at) return { owned: false, when: '取得时间未定' }

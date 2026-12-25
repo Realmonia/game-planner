@@ -1,3 +1,4 @@
+import { storyPositions } from './games/elden-ring/story.ts'
 import { useState } from 'react'
 import { ArrowLeft, GitBranch, Route, Undo2, RotateCcw, Plus, X, Check } from 'lucide-react'
 import { Terrain } from './art'
@@ -36,6 +37,7 @@ type Props = {
   back: (focus?: Key) => void
 }
 const positions: Record<Key, [number, number, string]> = {
+  ...storyPositions,
   left: [88, 0, '左符节'],
   right: [254, 0, '右符节'],
   killed: [420, 0, '马卡尔'],

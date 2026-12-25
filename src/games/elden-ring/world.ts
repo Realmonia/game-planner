@@ -1,5 +1,16 @@
 const area = (slug: string) => 'https://www.powerpyx.com/elden-ring-' + slug + '-walkthrough/'
 export const sources = {
+  npc: 'https://roundtablehold.net/checklists/npc_questlines.html',
+  goldmask: 'https://eldenring.wiki.gg/wiki/Goldmask',
+  needleQuest: 'https://www.pcgamer.com/elden-ring-millicent-quest/',
+  curseQuest:
+    'https://www.gamesradar.com/elden-ring-dung-eater-quest-questline-walkthrough-seedbed-curses-locations-blessing-of-despair/',
+  flame: 'https://eldenring.wiki.gg/wiki/Lord_of_Frenzied_Flame_%28ending%29',
+  endings: 'https://www.pcgamer.com/best-elden-ring-ending-good-secret/',
+  alex: 'https://eldenring.wiki.gg/wiki/Alexander%2C_Warrior_Jar',
+  sellen: 'https://www.pcgamer.com/elden-ring-sellen-quest-location/',
+  jarQuest:
+    'https://www.denofgeek.com/games/elden-ring-how-to-complete-jar-bairn-questline-location-guide/',
   veil: 'https://www.gameskinny.com/tips/elden-ring-where-to-find-the-moonveil-katana-location/',
   start: area('limgrave'),
   weep: area('weeping-peninsula'),

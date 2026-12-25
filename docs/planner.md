@@ -26,7 +26,7 @@
 
 在浏览器打开 `dist/index.html#run`，载入[38 步方案](../examples/altus-ranni-finale.json)。这份手排样例从可自由探索时开始。走升降机，先拿护符再交刀，取得暗月大剑，进王城收集古兰桑克斯的雷电，最后修复法环。已排的步骤只存在于草稿。
 
-- 王城样例固定为满月女王与碎星两枚大卢恩、圆桌厅堂对话和东北城门。还有其它可行组合，见[大卢恩与主线条件](https://www.gamesradar.com/elden-ring-main-bosses-required/)。若排除其中一位，当前样例可能无解。
+- 王城的[五选二和任选入口](p4/model.md)由进城前的行动决定。排除某位来源时重算，菈妮等独立目标仍须各自满足。
 - 按[王城流程](https://www.powerpyx.com/elden-ring-leyndell-royal-capital-walkthrough/)处理荆棘和洛德符节，按[火焰大锅与天空城流程](https://www.powerpyx.com/elden-ring-how-to-reach-crumbling-farum-azula/)检查古兰桑克斯的雷电。击败黑剑触发灰城，继而按[灰城流程](https://www.powerpyx.com/elden-ring-leyndell-ashen-capital-walkthrough/)完成最终战。
 - 以本体常规周目为范围，假定已接受梅琳娜协助、无癫火锁定。可在周目菜单做[六种结局条件试算](p4/data.md)。其它结局取得链、跳跃技巧、全部 NPC 变化、战斗强度和往返耗时仍未完整建模。资料未经过指定补丁的实机核验。
 
@@ -46,7 +46,7 @@
 
 [战前路线](p3/early.md)使用 `format=4`。保存 `prep` 中的武器、1 至 4 个有序战前要求、角色、库存、预算、入口偏好、排除来源和战斗限制。进度节点排除与来源排除分开。配置与旧 `build` 互斥，应用替换会提示。导入时重算战前明细，不保存推导出的余额。允许保留资源不足的草稿，进度步骤仍需合法。
 
-新文件使用 `game=elden-ring`、`pack=base-3`、`patch=unverified`，上限 64,000 字节。读取旧版 `base-2` 的 1、2 格式时在内存升级，旧自定义快照没有盖尔坑道记录时标为未知，旧文件不会被覆盖。里程碑均为一次性，步骤以行动 ID 保序，允许目标尚未全部达成的草稿。未知版本、陌生字段、重复步骤、非法顺序和排除冲突均拒绝载入。见[存储实现](../src/storage/plans.ts)与[迁移测试](../tests/campaign.test.mjs)。
+新文件使用 `game=elden-ring`、`pack=base-4`、`patch=unverified`，上限 64,000 字节。读取旧版 `base-2` 的 1、2 格式与 `base-3` 方案时在内存升级，旧自定义快照没有盖尔坑道记录时标为未知，旧文件不会被覆盖。里程碑均为一次性，步骤以行动 ID 保序，允许目标尚未全部达成的草稿。未知版本、陌生字段、重复步骤、非法顺序和排除冲突均拒绝载入。见[存储实现](../src/storage/plans.ts)与[迁移测试](../tests/campaign.test.mjs)。
 
 ## 排除节点与对照路线
 

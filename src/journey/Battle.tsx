@@ -51,8 +51,12 @@ export function useBattleTools(
     show(false)
     look(key)
   }
-  const entry = n.site ? j.battles.find((x) => x.source?.id === n.id) : undefined
-  const selected = n.site ? (entry?.host ?? 'loretta') : (n.id as Key)
+  const entry =
+    n.site || j.battles.some((b) => b.source?.id === n.id)
+      ? j.battles.find((x) => x.source?.id === n.id)
+      : undefined
+  const selected =
+    n.site || j.battles.some((b) => b.source?.id === n.id) ? (entry?.host ?? 'loretta') : (n.id as Key)
   const desk: Desk = {
     v,
     base: v,
@@ -148,13 +152,13 @@ export default function Battle({
           {branches ? (
             <Branches
               fromRoute={!n.fight}
-              source={n.site ? n.id : undefined}
+              source={n.site || j.battles.some((b) => b.source?.id === n.id) ? n.id : undefined}
               pickup={pickup}
               desk={desk}
               trial={start}
               thread={false}
             />
-          ) : n.site ? (
+          ) : n.site || j.battles.some((b) => b.source?.id === n.id) ? (
             <SourceNode branches={() => show(true)} desk={desk} trial={start} id={n.id} />
           ) : (
             <>

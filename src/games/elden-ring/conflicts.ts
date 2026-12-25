@@ -1,4 +1,4 @@
-import { engine, keys, type Key, type RecordState } from './progress.ts'
+import { engine, rules, keys, type Key, type RecordState } from './progress.ts'
 
 export type Loss = { goal: Key; causes: Key[]; index: number }
 
@@ -8,10 +8,23 @@ export function traceLosses(history: readonly RecordState[]): Loss[] {
   const end = history.length - 1
   if (end < 0) return []
   const losses: Loss[] = []
+  const changes = history.map(
+    (current, i) =>
+      i > 0 &&
+      keys.some(
+        (k) =>
+          current[k] !== history[i - 1][k] &&
+          (engine.closures.has(k) || rules[k].terminal || current[k] !== true),
+      ),
+  )
   for (const goal of keys) {
     if (!engine.lossCauses(history[end], goal).length) continue
     let index = end
-    while (index > 0 && engine.lossCauses(history[index - 1], goal).length) index--
+    while (index > 0) {
+      const prev = history[index - 1]
+      if (changes[index] && !engine.lossCauses(prev, goal).length) break
+      index--
+    }
     const atLoss = engine.lossCauses(history[index], goal)
     const triggers = atLoss.filter((k) => index === 0 || engine.value(history[index - 1], k) !== true)
     // The player may have corrected ownership after the triggering action.

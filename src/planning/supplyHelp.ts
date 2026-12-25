@@ -1,7 +1,7 @@
 import { armId, itemsById } from '../games/elden-ring/equipment.ts'
 import { engine } from '../games/elden-ring/progress.ts'
 import { approach } from './approach.ts'
-import { encounters, place, rack, routeGates, type Session } from './arsenal.ts'
+import { configure, encounters, place, rack, routeGates, type Session } from './arsenal.ts'
 import { access } from './charmAccess.ts'
 import { panelIndex, weaponStats, charmById } from './attributes.ts'
 import { atFight, group } from './ledger.ts'
@@ -13,6 +13,7 @@ import { breakdown, enemy } from './supplyReplay.ts'
 export type SupplyOffer = {
   name: string
   weaponId?: string
+  charm?: string
   detail: string
   timing?: string
   reason?: string
@@ -49,20 +50,25 @@ export function supplyOffers(v: View, a: Fight) {
       random?: boolean
     },
   ) {
-    const { gate, boss, charm, gear, confirm, random } = spec
-    const result: SupplyOffer = { name, detail, weaponId: spec.weaponId }
+    const { gate, boss, charm, gear, confirm, random, weaponId } = spec
+    const result: SupplyOffer = { name, detail, charm, weaponId: spec.weaponId }
     offers.push(result)
     const block = (reason: string) => {
       result.reason = reason
     }
     const fights = boss ? encounters(boss).filter((id) => !before!.collected.has(id)) : []
-    if (fights.includes(a.source?.id ?? '')) return block('本场或其后续战斗才会掉落，请更换本场装备。')
+    if (fights.includes(a.source?.id ?? a.id)) return block('本场或其后续战斗才会掉落，请更换本场装备。')
     const banned = fights.find((id) => excluded.includes(id))
     if (banned) return block('已排除' + enemy[banned] + '，可恢复该战斗或换装。')
     if (fights.length && d.avoid) return block('已限制额外战斗，请调整目标偏好或换装。')
     const night = fights.find((id) => byId.get(id)?.night)
     if (night && !(d.prep ?? r.preference).night) return block('需先在取材偏好允许夜战。')
-    const gates = [...new Set([...(gate ? [gate] : []), ...fights.flatMap(routeGates)])]
+    const gates = [
+      ...new Set([
+        ...(gate ? [gate] : []),
+        ...fights.flatMap((id) => (Object.hasOwn(state, id) && gear ? [id as Key] : routeGates(id))),
+      ]),
+    ]
     const missing = gates.find((k) => engine.value(state, k) !== true)
     const extra = missing ? approach(d, a.host, gates) : undefined
     if (missing && !extra)
@@ -76,7 +82,7 @@ export function supplyOffers(v: View, a: Fight) {
       ...(extra?.path.map(label) ?? []),
       ...fights.map((id) => enemy[id]).filter((name) => !detail.includes(name)),
     ]
-    for (const id of fights) next = place(next, id, a.host)
+    for (const id of fights) if (!next.route.includes(id as Key)) next = place(next, id, a.host)
     // The main fight is a scheduling window. Its side encounters each have a
     // separate deadline, and new pins would normally be appended to that window.
     if (fights.length && a.source) {
@@ -88,7 +94,7 @@ export function supplyOffers(v: View, a: Fight) {
         : []
       const index = order.indexOf(a.source.id)
       if (index < 0) return block('请先把本场战斗加入路线。')
-      order.splice(index, 0, ...fights)
+      order.splice(index, 0, ...fights.filter((id) => !next.route.includes(id as Key)))
       // Keep the same order for manual fights if later edits invalidate the
       // complete (manual + automatic) replay order.
       const pins = { ...rack(next).pins }
@@ -103,7 +109,11 @@ export function supplyOffers(v: View, a: Fight) {
         support: { ...next.support, orders: { ...next.support?.orders, [a.host]: order } },
       }
     }
-    if (confirm && next.outfit) {
+    if (confirm && weaponId && before!.weapons[weaponId]?.pickup) {
+      next = configure(next, {
+        list: rack(next).list.map((w) => (w.id === weaponId ? { ...w, confirmed: true } : w)),
+      })
+    } else if (confirm && next.outfit) {
       next = {
         ...next,
         outfit: { ...next.outfit, confirmed: [...new Set([...(next.outfit.confirmed ?? []), confirm])] },
@@ -113,8 +123,7 @@ export function supplyOffers(v: View, a: Fight) {
     if (charm && after?.blocks[charm] && d.hero?.obtained?.[charm] !== '<' + a.id) {
       // An earlier failed pickup stays failed even if its prerequisites are met later.
       const at = '<' + a.id
-      if (d.hero?.obtained?.[charm] && d.hero.obtained[charm] !== at)
-        return block('原取得时点不可用。请在人物中将护符取得时间调到本场前，或先处理原场次。')
+      result.timing = '原取得时点不可用，将改为' + a.name + '前取得。'
       next = record(next, { obtained: { ...d.hero?.obtained, [charm]: at } })
       after = atFight(inspectPlan(next), a.id)
     }
@@ -122,6 +131,7 @@ export function supplyOffers(v: View, a: Fight) {
     if (
       !after ||
       missingItem ||
+      (gear && weaponId && after.weapons[weaponId]?.pickup?.missing) ||
       (charm && after.blocks[charm]) ||
       !fights.every((id) => after.collected.has(id))
     )
@@ -185,18 +195,23 @@ export function supplyOffers(v: View, a: Fight) {
     offer(name, rule.path, { gate: rule.gate, boss: rule.battle, charm: id })
     planned.add(name)
   }
-  for (const entry of before.outfit?.entries ?? []) {
+  const extra = Object.values(before.weapons).flatMap((w) => (w.pickup ? [w.pickup] : []))
+  for (const entry of [...(before.outfit?.entries ?? []), ...extra]) {
     const { item, source, missing } = entry
     const weaponId = armId(item.id)
     const used = goals[weaponId] != null
-    if (!missing || (!worn && !used) || (manual && item.kind === 'charm')) continue
+    if (!missing || ((!worn || 'weaponId' in entry) && !used) || (manual && item.kind === 'charm'))
+      continue
     planned.add(item.name)
     if (!source) {
       offers.push({ name: item.name, weaponId, detail: '全部来源已排除，请在周目目标恢复来源。' })
       continue
     }
     const confirm =
-      source.conditional && !d.outfit?.confirmed?.includes(source.id) ? source.id : undefined
+      (source.conditional || source.random) &&
+      !('confirmed' in entry ? entry.confirmed : d.outfit?.confirmed?.includes(source.id))
+        ? source.id
+        : undefined
     const reason = !confirm
       ? ''
       : source.random

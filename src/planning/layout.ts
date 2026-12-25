@@ -30,6 +30,8 @@ const rows = [
   '- mend beast loux gideon maliketh -',
 ]
 export const center = (row: number) => 72 + row * 86
+const extra = keys.filter((k) => !rows.some((line) => line.split(' ').includes(k)))
+for (let i = 0; i < extra.length; i += 7) rows.push(extra.slice(i, i + 7).join(' '))
 const cells = new Map<string, [number, number]>()
 rows.forEach((line, row) =>
   line.split(' ').forEach((id, col) => {

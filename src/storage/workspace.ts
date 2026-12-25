@@ -1,4 +1,4 @@
-import { validOutfit, itemsById, type Outfit } from '../games/elden-ring/equipment.ts'
+import { validOutfit, itemsById, armId, choices, type Outfit } from '../games/elden-ring/equipment.ts'
 import { validKit, charmById } from '../planning/attributes.ts'
 import { flames, runeKeys, type EndingInput } from '../games/elden-ring/endings.ts'
 import type { Rack } from '../planning/arsenal.ts'
@@ -115,7 +115,19 @@ export function validWorkspace(value: unknown): value is WorkspaceData {
   const limits = new Map<string, number>()
   for (const w of r.list) {
     if (
-      !only(w, ['id', 'name', 'recipe', 'custom', 'twoHand', 'catalyst', 'at', 'fixed', 'minimum']) ||
+      !only(w, [
+        'id',
+        'name',
+        'recipe',
+        'custom',
+        'twoHand',
+        'catalyst',
+        'at',
+        'fixed',
+        'minimum',
+        'pickup',
+        'confirmed',
+      ]) ||
       (w.twoHand !== undefined && ((w.custom && !w.minimum) || typeof w.twoHand !== 'boolean')) ||
       (w.minimum !== undefined &&
         (!w.custom ||
@@ -134,6 +146,17 @@ export function validWorkspace(value: unknown): value is WorkspaceData {
       !named(w.name, 32)
     )
       return false
+    if (w.pickup !== undefined || w.confirmed !== undefined) {
+      if (typeof w.pickup !== 'string') return false
+      const item = itemsById.get(w.pickup.split('/')[0])
+      if (!item || armId(item.id) !== w.id || !['weapon', 'shield'].includes(item.kind)) return false
+      const source = choices(item).find((c) => c.id === w.pickup)
+      if (
+        !source ||
+        (w.confirmed !== undefined && (w.confirmed !== true || !(source.conditional || source.random)))
+      )
+        return false
+    }
     if (w.id.startsWith('gear-')) {
       const item = itemsById.get(w.id.slice(5))
       if (

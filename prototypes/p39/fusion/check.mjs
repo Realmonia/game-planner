@@ -5,14 +5,17 @@ import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { chromium } from 'playwright-core'
 import { sites } from '../../../src/games/elden-ring/sources.ts'
-import { keys, steps, routeBattles } from '../../../src/games/elden-ring/progress.ts'
+import { originalSteps, steps, routeBattles } from '../../../src/games/elden-ring/progress.ts'
 const originalDemo = process.argv.includes('--original')
 const g3 = !originalDemo && !process.argv.includes('--g2')
 const g4 = g3 && !process.argv.includes('--g3')
 const g5 = g4 && !process.argv.includes('--g4')
 const g6 = g5 && !process.argv.includes('--g5')
 const production = process.argv.includes('--production')
-const battleKeys = production ? routeBattles : keys.filter((k) => steps[k].boss)
+const keys = Object.keys(originalSteps)
+const battleKeys = production
+  ? routeBattles.filter((k) => keys.includes(k))
+  : keys.filter((k) => steps[k].boss)
 const out = production
   ? '.test-output/workspace'
   : '.test-output/p39/' +
@@ -472,6 +475,7 @@ try {
       assert.match(await node('radahn').innerText(), /进场 \+16/)
       if (g5) {
         await click('添加武器')
+        if (production) await aside.getByLabel('搜索本场武器').fill('名刀月隐')
         await click('添加名刀月隐')
         assert.match(await text(), /未取得名刀月隐/)
         assert.equal(await aside.locator('.weaponCard').count(), 2)
@@ -651,6 +655,7 @@ try {
         const add = async (kind, name, at) => {
           if (production && kind === '圣印记') {
             await click('添加武器')
+            await detail.locator('details.manualWeapon summary').click()
             await click('圣印记')
             await detail.getByLabel('圣印记名称').fill(name)
             await detail.getByLabel('武器取得时间').selectOption(at)
@@ -693,6 +698,7 @@ try {
         assert.match(await text(), /等级 62/)
         if (g5) {
           await click('添加武器')
+          if (production) await aside.getByLabel('搜索本场武器').fill('黑夜骑兵剑刃戟')
           await click('添加黑夜骑兵剑刃戟')
           await samePanel(aside, 3)
         } else {

@@ -54,7 +54,7 @@ try {
       assert.equal(await page.locator('[data-target]').count(), 3)
       await click('添加目标')
       await click('战斗')
-      await input('搜索目标').fill('罗蕾塔')
+      await input('搜索目标').fill('禁卫骑士罗蕾塔')
       await inspect('picker')
       await page.locator('.pickList button').click()
       await click('完成选择')
@@ -151,6 +151,33 @@ try {
       assert.ok(await picked('haight').isChecked())
       await click('返回清单')
       await inspect('explore')
+      await click('周目目标')
+      await click('从零开始')
+      await click('添加目标')
+      await click('结局')
+      const endings = page.locator('.pickList button')
+      assert.equal(await endings.count(), 6)
+      await endings.filter({ hasText: '群星' }).click()
+      await click('完成选择')
+      await click('预览改线')
+      await click('应用改线')
+      await node('endStars').waitFor()
+      await page.reload()
+      await click('执行清单')
+      const phase = async (text) => {
+        if (await page.locator('.phaseLinks').isVisible())
+          await page.locator('.phaseLinks button').filter({ hasText: text }).click()
+        else {
+          const option = page.locator('.phaseSelect option').filter({ hasText: text })
+          await input('切换阶段').selectOption(await option.getAttribute('value'))
+        }
+      }
+      await phase('群星时代')
+      await page.locator('[data-item=endStars]').waitFor()
+      assert.equal(await page.locator('[data-item=mend]').count(), 0)
+      await inspect('stars')
+      await phase('暗月大剑')
+      assert.equal(await page.locator('[data-item=sword]').count(), 1)
       assert.deepEqual(errors, [])
       console.log(
         width,

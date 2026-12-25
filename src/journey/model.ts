@@ -15,6 +15,7 @@ import { type Id } from '../games/elden-ring/world.ts'
 import { sites } from '../games/elden-ring/sources.ts'
 import { positions, center, point, rewardHint, link } from '../planning/layout.ts'
 import {
+  armPickups,
   type Session,
   encounters,
   siteParents,
@@ -24,7 +25,7 @@ import {
   place,
 } from '../planning/arsenal.ts'
 import { checkRoute } from '../games/elden-ring/draft.ts'
-import { emptyIntent, validIntent, listFor, type Intent } from './goals.ts'
+import { derive, emptyIntent, validIntent, listFor, type Intent } from './goals.ts'
 import { start, byId } from '../planning/model.ts'
 import { book } from '../planning/ledger.ts'
 import { pickupName } from '../games/elden-ring/campaign.ts'
@@ -111,12 +112,12 @@ export const nodes: Node[] = [
     short: positions[k][2],
     ...steps[k],
     fight: isBattle(k),
-    parents: [...engine.parents(freshStart, k)],
+    parents: engine.candidates(freshStart, k),
     x: positions[k][0],
     y: center(positions[k][1]),
   })),
   ...sites
-    .filter((s) => s.boss)
+    .filter((s) => s.boss && !Object.hasOwn(steps, s.id))
     .map((s) => ({
       id: s.id,
       short: enemy[s.id],
@@ -154,6 +155,22 @@ export function restore(
 ): Plan {
   if ('workspace' in raw) {
     if (!validWorkspace(raw.workspace)) throw Error('无效的战前配置')
+    // Existing browser plans predate quest-aware pickups. Upgrade only if
+    // acquisition rules added a missing milestone, preserving valid old orders.
+    if (
+      raw.intent &&
+      raw.order &&
+      raw.workspace.outfit &&
+      validIntent(raw.intent) &&
+      raw.order.every((k) => keys.includes(k)) &&
+      !checkRoute({ ...start('fresh'), route: raw.order }, [])
+    ) {
+      const state = raw.order.reduce(engine.apply, freshStart)
+      if (prerequisites(raw.workspace.outfit).some((k) => !engine.value(state, k))) {
+        const upgrade = derive(raw, raw.intent, raw.order)
+        if (upgrade.plan && !upgrade.dropped.length) return clean(upgrade.plan)
+      }
+    }
     return clean(raw)
   }
   const { min, mine, fights, ...plan } = raw
@@ -397,7 +414,25 @@ export function project(plan: Plan) {
         phase,
         i + 1,
       )
-    else items.push({ id: k, focus: k, phase, step: i + 1, place: steps[k].place, label: steps[k].name })
+    else
+      items.push({
+        id: k,
+        focus: k,
+        phase,
+        step: i + 1,
+        place: steps[k].place,
+        label: steps[k].name,
+        note:
+          k === 'forge'
+            ? frames[i].frenzy
+              ? '梅琳娜已离开，亲自点火'
+              : '与梅琳娜对话，由她点火'
+            : k === 'capital'
+              ? frames[i].sentinel
+                ? '从城门进入'
+                : '从深根底层传送'
+              : undefined,
+      })
     for (const stop of timeline[i + 1].picked) {
       // Open the supply plan at the next fight, keeping the actual pickup as the return visit.
       const { charges, potency } = timeline[i + 1].flask
@@ -417,20 +452,38 @@ export function project(plan: Plan) {
     }
     if (i === ends[phase]) phase++
   }
-  if (plan.workspace.outfit) {
-    const outfit = plan.workspace.outfit
+  const outfit = plan.workspace.outfit
+  const extraPickups = armPickups(plan.workspace.rack.list, outfit).filter(
+    (a) =>
+      plan.workspace.rack.list.find((w) => w.id === a.weaponId)?.fixed ||
+      battles.some((b) => plan.workspace.rack.goals[b.id]?.[a.weaponId] != null),
+  )
+  if (outfit || extraPickups.length) {
     if (!phases.length) phases.push('开局配装')
     const inserts = new Map<number, Visit[]>()
     const additional = new Set<string>()
-    for (const { item, source: s, start } of acquisitions(outfit)) {
+    const goals = outfit ? acquisitions(outfit) : []
+    for (const entry of [...goals, ...extraPickups.map((a) => ({ ...a, start: false }))]) {
+      const { item, source: s, start } = entry
+      const local = 'weaponId' in entry
+      const confirmed = local ? entry.confirmed : outfit?.confirmed?.includes(s?.id ?? '')
       if (!s && !start) continue
       const gate = start ? undefined : s?.gate
       const boundary = gate ? frames.findIndex((f) => engine.value(f, gate) === true) : 0
+      if (local && boundary < 0) continue
       let anchor = boundary > 0 ? items.findIndex((v) => v.id === seq[boundary - 1]) + 1 : 0
       const extra = start ? undefined : s?.boss
-      const ids = extra ? encounters(extra) : []
+      const ids = extra ? (seq.includes(extra as Key) ? [extra] : encounters(extra)) : []
+      // A fight-only source is a proposal until its real encounters have been scheduled.
+      if (local && ids.some((id) => !items.some((v) => v.id === id))) continue
       for (const id of ids) anchor = Math.max(anchor, items.findIndex((v) => v.id === id) + 1)
-      const focus = outfit.by ?? seq[Math.max(0, boundary - 1)] ?? 'left'
+      const request = local
+        ? battles.find((b) => plan.workspace.rack.goals[b.id]?.[entry.weaponId] != null)
+        : undefined
+      const focus =
+        (local ? (request?.source?.id ?? request?.id) : outfit?.by) ??
+        seq[Math.max(0, boundary - 1)] ??
+        'left'
       const rows = inserts.get(anchor) ?? []
       const phase = items[anchor]?.phase ?? items.at(-1)?.phase ?? 0
       const step = items[anchor]?.step ?? items.at(-1)?.step ?? 1
@@ -444,7 +497,7 @@ export function project(plan: Plan) {
             label: '前置战 · ' + b.name,
             detail: b.detail,
             note: '需另行安排战斗',
-            gear: true,
+            gear: !local,
             phase,
             step,
           })
@@ -454,7 +507,7 @@ export function project(plan: Plan) {
       rows.push({
         id: 'gear-' + (start ? 'owned-' + item.id : s!.id),
         focus,
-        gear: true,
+        gear: !local,
         phase,
         step,
         place: start ? 'start' : s!.place,
@@ -462,8 +515,10 @@ export function project(plan: Plan) {
         note: start ? '起点持有' : s!.note,
         detail: start
           ? '已计入初始装备'
-          : s!.conditional && !outfit.confirmed?.includes(s!.id)
-            ? '取得后在周目目标的「获取方式与排除」确认，按此步骤计入。'
+          : (s!.conditional || s!.random) && !confirmed
+            ? local
+              ? '满足条件后，在本场武器的获取路线中确认。'
+              : '取得后在周目目标的「获取方式与排除」确认，按此步骤计入。'
             : s!.note,
       })
       inserts.set(anchor, rows)
@@ -474,7 +529,7 @@ export function project(plan: Plan) {
     altus: ['altus', plan.cliff ? '从古遗迹断崖登顶' : '集齐两半符节，乘大升降机'],
     nokron: ['nokron', '击败碎星后，从雾林陨石坑进入'],
     moon: ['moon', '取得暗月戒指并击败艾丝缇'],
-    city: ['capital', '击败龙装大树守卫、满月女王与碎星，按样例前往王城'],
+    city: ['capital', '取得两枚大卢恩并与恩雅对话，从城门或深根底层传送门进城'],
     ash: ['gideon', '击败黑剑后进入灰城'],
     end: ['beast', '击败荷莱·露后进入最终战'],
     red: ['radahn', '祭典开启后可挑战碎星'],

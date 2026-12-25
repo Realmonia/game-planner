@@ -23,6 +23,8 @@ import {
   clothing,
   emptyOutfit,
   equipment,
+  describe,
+  searchEquipment,
   equipped,
   fits,
   hands,
@@ -38,23 +40,6 @@ import { routeBattles, steps } from '../games/elden-ring/progress'
 import type { Key } from '../games/elden-ring/progress'
 
 const icons = [Crown, Shirt, Hand, Footprints]
-const normalize = (s: string) =>
-  s
-    .normalize('NFKC')
-    .replace(/[\s'’·:]/g, '')
-    .toLowerCase()
-function describe(t: Item) {
-  const stats = t.req?.flatMap((n, i) => (n ? [['力', '敏', '智', '信', '感'][i] + n] : []))
-  return [
-    t.group,
-    stats?.join(' '),
-    t.kg != null ? t.kg + ' 重量' : '',
-    t.memory ? t.memory + ' 格' : '',
-    t.mat === 10 ? '失色' : t.mat === 25 ? '普通' : t.mat === 0 ? '不可强化' : '',
-  ]
-    .filter(Boolean)
-    .join(' · ')
-}
 export function OutfitEditor({
   value,
   onChange,
@@ -82,18 +67,7 @@ export function OutfitEditor({
     ? []
     : equipment.filter((i) => fits(slot, i) && (!host || !compatible || host.allow?.includes(i.id)))
   const groups = [...new Set(options.map((t) => t.group))]
-  const term = normalize(query)
-  const exact = (item: Item) =>
-    Number([item.name, item.en, item.name.replace(/^战灰：/, '')].some((s) => normalize(s) === term))
-  const matches = !picking
-    ? []
-    : options
-        .filter(
-          (i) =>
-            (!filter || i.group === filter) &&
-            normalize(i.name + i.en + i.group + i.note).includes(term),
-        )
-        .sort((a, b) => (term ? exact(b) - exact(a) : 0))
+  const matches = searchEquipment(options, query, filter)
   const check = inspectOutfit(o, [])
   const problems = [...new Set([...check.warnings, ...(warning ?? [])])]
   useEffect(() => {

@@ -1,3 +1,4 @@
+import { runeSources, requiredRunes } from '../games/elden-ring/greatRunes.ts'
 import type { Id } from '../games/elden-ring/world.ts'
 import type { RecordState } from '../games/elden-ring/progress.ts'
 import type { Profile } from './readiness.ts'
@@ -27,19 +28,13 @@ export const access: Record<string, Access> = {
 }
 
 export function pouchLimit(state: RecordState, seen: Set<string>) {
-  const runes = [
-    state.queen,
-    state.radahn,
-    seen.has('godrick'),
-    seen.has('blood-lord'),
-    seen.has('malenia'),
-  ].filter((x) => x === true).length
-  const enia = runes >= 2
+  const runes = runeSources.filter((id) => state[id] === true || seen.has(id)).length
+  const enia = runes >= requiredRunes
   return {
     enia,
     limit:
       1 +
-      Number(seen.has('iron') || state.morgott === true) +
+      Number(state.iron === true || seen.has('iron') || state.morgott === true) +
       Number(enia) +
       Number(state.shade === true),
   }

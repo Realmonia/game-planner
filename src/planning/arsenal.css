@@ -208,3 +208,49 @@
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
+
+.weaponSearch {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(90px, 32%);
+  gap: 6px;
+}
+.weaponSearch input,
+.weaponSearch select {
+  width: 100%;
+  min-width: 0;
+  font-size: 13px;
+  padding: 7px;
+}
+.weaponResults {
+  max-height: min(315px, 34vh);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.weaponResults .rackAdd {
+  width: 100%;
+  padding: 8px 4px;
+  gap: 9px;
+}
+.weaponResults .rackAdd small {
+  line-height: 1.55;
+  margin-top: 2px;
+  overflow-wrap: anywhere;
+}
+.weaponResults .rackAdd small:last-child {
+  color: #b8caca;
+}
+.weaponResults .alternate {
+  text-align: left;
+  justify-content: flex-start;
+  padding-left: 29px;
+  font-size: 12px;
+}
+.weaponResults .rackDone {
+  width: 100%;
+}
+.manualWeapon summary {
+  cursor: pointer;
+  padding: 5px 0;
+  font-size: 13px;
+  color: var(--dim);
+}

@@ -1,4 +1,5 @@
-import { sourceNodes } from './SourceNode'
+import { originalSteps } from '../games/elden-ring/progress'
+import { sourceNodes as allSources } from './SourceNode'
 import { enemy } from './supplyReplay'
 import { book } from './ledger'
 import { rack, siteParents, quickPlace } from './arsenal'
@@ -8,7 +9,7 @@ import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Flag, Info, Minus, Plus, Scan, Search, Swords, TriangleAlert, ArrowRight } from 'lucide-react'
 import { Terrain } from '../art'
 import { engine, isBattle } from '../games/elden-ring/progress'
-import { label, steps, keys, type Key } from './model'
+import { label, steps, keys as allKeys, type Key } from './model'
 import { boardHeight as height, positions, center, link, point, rewardHint, regions } from './layout'
 import type { Desk } from './logic'
 type Props = {
@@ -96,6 +97,12 @@ export function Mesh({
     if (move || source) fit(false)
   }, [move, source])
   const origin = active ? (v.losses(selected)?.first.causes ?? []) : []
+  // Preserve the compact legacy board. Include new objectives on demand
+  // and render promoted encounters only once.
+  const keys = allKeys.filter(
+    (k) => Object.hasOwn(originalSteps, k) || v.d.route.includes(k) || v.goals.includes(k),
+  )
+  const sourceNodes = allSources.filter((site) => !keys.includes(site.id as Key))
   const rows = useMemo(() => results(v), [v])
   const [hover, highlight] = useState<string>()
   const focus = source ? 'site/' + source : active ? selected : hover
@@ -299,7 +306,7 @@ export function Mesh({
                 v.ready(k) && boss
                   ? v.analysis.impact(
                       k,
-                      keys.filter((n) => !v.done(n) && !v.losses(n)),
+                      keys.filter((n) => !v.done(n)),
                     ).closes
                   : []
               const star = stars.includes(k)

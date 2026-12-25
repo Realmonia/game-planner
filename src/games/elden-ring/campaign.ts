@@ -21,7 +21,7 @@ export const rewards: Partial<Record<Key, number>> = {
   loux: 300000,
   beast: 500000,
 }
-export const bosses = keys.filter((k) => steps[k].boss)
+export const bosses = keys.filter((k) => steps[k].boss && rewards[k] != null)
 export const weapons = {
   sword: { name: '暗月大剑', requires: [16, 11, 38], id: 3090000 },
   veil: { name: '名刀月隐', requires: [12, 18, 23], id: 9060000 },

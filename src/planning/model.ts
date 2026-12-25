@@ -69,7 +69,13 @@ export const toggle = <T>(list: T[], value: T) =>
   list.includes(value) ? list.filter((x) => x !== value) : [...list, value]
 export const sibling = (k: Key) => keys.find((other) => rules[other].oneOf?.includes(k))
 export const links = (k: Key) =>
-  keys.filter((x) => rules[x].oneOf?.includes(k) || rules[x].needs?.includes(k))
+  keys.filter(
+    (x) =>
+      rules[x].oneOf?.includes(k) ||
+      rules[x].needs?.includes(k) ||
+      rules[x].count?.of.includes(k) ||
+      rules[x].via?.includes(k),
+  )
 export const check = (s: Sheet) => checkRoute(s, s.goals)
 export function inspect(d: Sheet) {
   const p = preview(d, d.goals, d.avoid, d.blade)

@@ -6,8 +6,8 @@ import {
   gearGoals,
   type Outfit,
 } from '../games/elden-ring/equipment.ts'
-import { engine, freshStart, isBattle, type Key } from '../games/elden-ring/progress.ts'
-import { encounters, battleParents, catalog, routeGates, type Arm } from '../planning/arsenal.ts'
+import { engine, steps, freshStart, isBattle, type Key } from '../games/elden-ring/progress.ts'
+import { encounters, battleParents, itemArm, routeGates } from '../planning/arsenal.ts'
 import { byId } from '../planning/model.ts'
 import type { WorkspaceData } from '../storage/workspace.ts'
 
@@ -19,35 +19,42 @@ function needed(o: Outfit) {
   ]
 }
 export function prerequisites(o?: Outfit) {
-  return o ? [...new Set([...gearGoals(o), ...needed(o).flatMap(routeGates)])] : []
+  if (!o) return []
+  const extra = acquisitions(o).flatMap((a) => {
+    if (a.start || !a.source?.boss) return []
+    const boss = a.source.boss
+    if (Object.hasOwn(steps, boss)) return [boss as Key]
+    return encounters(boss).flatMap((id) => (Object.hasOwn(steps, id) ? [id as Key] : routeGates(id)))
+  })
+  return [...new Set([...gearGoals(o), ...extra])]
 }
 export function equipWorkspace(previous: WorkspaceData, outfit: Outfit | undefined, route: Key[]) {
-  if (!outfit && !previous.outfit) return previous
   const rack = previous.rack
+  if (!outfit && !previous.outfit && !route.some((k) => rack.pins[k] || rack.goals['site/' + k]))
+    return previous
   const selected = outfit ? equipped(outfit).filter((a) => hands.includes(a.slot)) : []
   const list = rack.list.filter(
     (w) =>
       !w.id.startsWith('gear-') ||
+      w.pickup ||
       selected.some(({ item }) => armId(item.id) === w.id) ||
       Object.values(rack.goals).some((r) => r[w.id] != null),
   )
   for (const { item: t } of selected) {
     const id = armId(t.id)
     if (list.some((w) => w.id === id)) continue
-    const preset = catalog.find((w) => w.id === id)
-    const arm: Arm = preset ?? {
-      id,
-      custom: true,
-      name: t.name,
-      minimum: t.mat ? t.req : undefined,
-      recipe: t.mat === 10 ? 'veil' : 'uchi',
-      ...(['法杖', '圣印记'].includes(t.group)
-        ? { catalyst: t.group as '法杖' | '圣印记', fixed: t.mat === 0, at: '' }
-        : {}),
-    }
-    list.push(arm)
+    list.push(itemArm(t))
   }
   const pins = { ...rack.pins }
+  const goals = { ...rack.goals }
+  for (const k of route) {
+    delete pins[k]
+    const previous = goals['site/' + k]
+    if (previous) {
+      goals[k] = { ...previous, ...goals[k] }
+      delete goals['site/' + k]
+    }
+  }
   const owners: Record<string, Key> = {}
   const auto = previous.autoGear ?? {}
   for (const [key, k] of Object.entries(auto)) {
@@ -55,13 +62,15 @@ export function equipWorkspace(previous: WorkspaceData, outfit: Outfit | undefin
   }
   const frames = [freshStart]
   for (const k of route) frames.push(engine.apply(frames.at(-1)!, k))
-  for (const id of outfit ? needed(outfit) : []) {
-    if (pins[id] || rack.preference.excluded.includes(id)) continue
+  for (const id of outfit ? needed(outfit).filter((id) => !Object.hasOwn(steps, id)) : []) {
+    if (route.includes(id as Key) || pins[id] || rack.preference.excluded.includes(id)) continue
     const { incompatible, closes, beforeBoss } = byId.get(id)!
     const options = route.filter(
       (k, i) =>
         isBattle(k) &&
-        battleParents(id).every((parent) => pins[parent] && route.indexOf(pins[parent]) <= i) &&
+        battleParents(id).every(
+          (parent) => frames[i][parent as Key] || (pins[parent] && route.indexOf(pins[parent]) <= i),
+        ) &&
         (!incompatible || !pins[incompatible]) &&
         (!closes || !engine.value(frames[i], closes)) &&
         (!beforeBoss || !pins[beforeBoss] || route.indexOf(pins[beforeBoss]) >= i) &&
@@ -74,6 +83,6 @@ export function equipWorkspace(previous: WorkspaceData, outfit: Outfit | undefin
     ...previous,
     outfit,
     autoGear: Object.keys(owners).length ? owners : undefined,
-    rack: { ...rack, list, pins },
+    rack: { ...rack, list, pins, goals },
   }
 }

@@ -1,4 +1,4 @@
-import type { Outfit } from '../games/elden-ring/equipment.ts'
+import { type Outfit, type Item, armId, choices, itemsById } from '../games/elden-ring/equipment.ts'
 import type { StoredDraft } from '../storage/plans.ts'
 import type { Profile } from './readiness.ts'
 import type { Settings } from './supplyReplay.ts'
@@ -16,6 +16,8 @@ export type Arm = {
   recipe: 'glaive' | 'uchi' | 'sword' | 'veil'
   custom?: boolean
   minimum?: number[]
+  pickup?: string
+  confirmed?: true
   twoHand?: boolean
   catalyst?: '法杖' | '圣印记'
   at?: string
@@ -25,6 +27,33 @@ export const catalog: Arm[] = [
   { id: 'glaive', name: '黑夜骑兵剑刃戟', recipe: 'glaive' },
   ...(['veil', 'sword', 'uchi'] as const).map((id) => ({ id, name: weapons[id].name, recipe: id })),
 ]
+// One identity for goal equipment, battle selections and legacy weapon presets.
+export function itemArm(t: Item): Arm {
+  const id = armId(t.id)
+  const preset = catalog.find((w) => w.id === id)
+  return (
+    preset ?? {
+      id,
+      custom: true,
+      name: t.name,
+      minimum: t.mat ? t.req : undefined,
+      recipe: t.mat === 10 ? 'veil' : 'uchi',
+      ...(t.group === '法杖' || t.group === '圣印记'
+        ? { catalyst: t.group, fixed: t.mat === 0, at: '' }
+        : {}),
+    }
+  )
+}
+export function armPickups(list: Arm[], outfit?: Outfit) {
+  const equipped = new Set(Object.values(outfit?.parts ?? {}))
+  return list.flatMap((w) => {
+    if (!w.pickup) return []
+    const item = itemsById.get(w.pickup.split('/')[0])
+    if (!item || equipped.has(item.id)) return []
+    const source = choices(item).find((c) => c.id === w.pickup)
+    return source ? [{ item, source, confirmed: !!w.confirmed, weaponId: w.id }] : []
+  })
+}
 export const somber = (w: Arm) => w.recipe === 'sword' || w.recipe === 'veil'
 export const limit = (w: Arm) => (somber(w) ? 10 : 25)
 export const requires = (w: Arm) =>
@@ -229,6 +258,22 @@ export function enlist(d: Sheet, arm: Arm) {
   const r = rack(d)
   return configure(d, { list: [...r.list, arm], next: r.next + 1 })
 }
+export function addBattleArm(d: Session, fight: string, item: Item, path = 0) {
+  const r = rack(d)
+  const arm = itemArm(item)
+  const existing = r.list.find((w) => w.id === arm.id)
+  const pickup = existing?.pickup ?? choices(item)[path].id
+  const use = {
+    ...arm,
+    ...existing,
+    pickup,
+    confirmed: existing?.pickup === pickup ? existing.confirmed : undefined,
+  }
+  const next = existing
+    ? configure(d, { list: r.list.map((w) => (w.id === arm.id ? use : w)) })
+    : enlist(d, use)
+  return arm.fixed ? next : assign(next, fight, arm.id, r.goals[fight]?.[arm.id] ?? 1)
+}
 export function discard(d: Sheet, id: string) {
   const r = rack(d)
   const goals: Rack['goals'] = {}
@@ -279,11 +324,15 @@ export function allowedAt(v: View, id: string, k: Key): boolean {
   const pref = v.d.prep ?? rack(v.d).preference
   const pins = rack(v.d).pins
   const canEnter = battleParents(id).every((parent) => {
+    if (v.d.route.includes(parent as Key)) return v.d.route.indexOf(parent as Key) < i
     const prior = pins[parent]
     return prior ? v.d.route.indexOf(prior) <= i && allowedAt(v, parent, prior) : allowedAt(v, parent, k)
   })
   return (
     !!site.boss &&
+    !v.d.route.includes(id as Key) &&
+    (!site.beforeBoss || !v.history[i]?.[site.beforeBoss as Key]) &&
+    (!site.incompatible || !v.d.route.includes(site.incompatible as Key)) &&
     i >= 0 &&
     isBattle(k) &&
     !v.d.avoid &&
@@ -295,6 +344,7 @@ export function allowedAt(v: View, id: string, k: Key): boolean {
     ) &&
     !(id === 'iron' && v.history[i].morgott === true) &&
     canEnter &&
+    (!site.threshold || engine.count(v.history[i], site.threshold)?.met === true) &&
     (!site.night || pref.night) &&
     !pref.excluded.includes(id) &&
     routeGates(id).every((gate) => engine.value(v.history[i], gate) === true) &&
@@ -305,7 +355,8 @@ export function place(d: Sheet, id: string, host?: Key) {
   const pins = { ...rack(d).pins }
   if (host) {
     const add = (key: string) => {
-      for (const parent of battleParents(key)) if (!pins[parent]) add(parent)
+      for (const parent of battleParents(key))
+        if (!pins[parent] && !d.route.includes(parent as Key)) add(parent)
       delete pins[key]
       pins[key] = host
     }
