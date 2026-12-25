@@ -1,7 +1,7 @@
 {
   "name": "game-planner-elden-ring",
   "private": true,
-  "version": "0.4.0",
+  "version": "0.5.0-beta.1",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -18,6 +18,7 @@
     "check:ui:mobile": "node scripts/check-ui.mjs --with-mobile"
   },
   "dependencies": {
+    "@noble/hashes": "2.5.1",
     "lucide-react": "^0.562.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0"
