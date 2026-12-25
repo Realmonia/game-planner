@@ -141,6 +141,7 @@ header:has(.saveOpen) {
   gap: 16px;
 }
 .saveTabs {
+  flex-wrap: wrap;
   display: flex;
   gap: 14px;
   border-bottom: 1px solid var(--line);
@@ -215,6 +216,26 @@ header:has(.saveOpen) {
 }
 .saveList li p {
   font-size: 13px;
+}
+.saveCollectTarget {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  color: var(--gold);
+}
+.saveCollectTarget button,
+.saveExpand {
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  color: var(--mint);
+}
+.saveExpand {
+  width: 100%;
+}
+.saveList li .saveMark {
+  white-space: nowrap;
 }
 .saveMarks {
   display: flex;

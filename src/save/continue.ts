@@ -10,7 +10,7 @@ import { battleChecks, type Inventory } from './inventory.ts'
 import type { SaveSlot } from './reader.ts'
 
 export type Facts = { done: Key[]; pending: Key[]; ended: boolean; encounters?: string[] }
-function pickupGates(source: { gate?: Key; boss?: string }) {
+export function pickupGates(source: { gate?: Key; boss?: string }) {
   const gates = source.gate ? [source.gate] : []
   for (const id of source.boss ? encounters(source.boss) : []) {
     if (Object.hasOwn(steps, id)) gates.push(id as Key)
@@ -25,6 +25,7 @@ export type Action = {
   place: string
   detail: string
   confirm?: Key
+  collectionId?: string
   warnings: string[]
 }
 export function sameCharacter(prev: SaveSlot, next?: SaveSlot) {

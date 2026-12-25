@@ -1,0 +1,127 @@
+.regionMap {
+  margin: 10px 0;
+  border: 1px solid #415751;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #162522;
+}
+.regionTools {
+  display: flex;
+  flex-wrap: wrap;
+  padding: 6px 11px;
+  align-items: center;
+  gap: 4px;
+}
+.regionTools button {
+  font-size: 13px;
+  min-height: 30px;
+  padding: 4px 13px;
+}
+.regionTools button[aria-pressed='true'] {
+  color: #f4dfb0;
+  background: #393529;
+}
+.regionTools span,
+.regionNote {
+  font-size: 12px;
+  color: #c0cdc8;
+}
+.regionTools span {
+  margin-left: auto;
+}
+.regionTools i {
+  margin-left: 15px;
+  color: #ffde9d;
+  font-style: normal;
+}
+.regionFrame {
+  background:
+    repeating-linear-gradient(0deg, #8ddad508 0 1px, transparent 1px 34px),
+    repeating-linear-gradient(90deg, #8ddad508 0 1px, transparent 1px 34px),
+    radial-gradient(ellipse at 40% 40%, #1c393a, #0e2024 72%);
+  overflow-x: auto;
+}
+.regionMap[data-layer='underground'] .regionFrame {
+  background: radial-gradient(ellipse at 45% 42%, #293144, #111d2a 76%);
+}
+.regionFrame > svg {
+  display: block;
+  width: 100%;
+  min-width: 696px;
+}
+.regionPin {
+  --rim: #bee1c4;
+  --paper: #99d1b5;
+  --number: #10231e;
+  --label: #eef1e4;
+  user-select: none;
+  pointer-events: none;
+}
+.regionPin[role='button'] {
+  cursor: pointer;
+  pointer-events: auto;
+}
+.regionPin.empty {
+  --rim: #738982;
+  --paper: #192d2f;
+  --number: #a3b4ad;
+  --label: #b1c3bd;
+}
+.regionPin.destination,
+.regionPin[role='button']:hover {
+  --rim: #ffe5ad;
+  --paper: #f6d596;
+  --number: #271d0b;
+  --label: #ffdf98;
+}
+.regionPin[aria-pressed='true'] {
+  --rim: #ffda90;
+  --paper: #f9ddb1;
+  --number: #271d0b;
+  --label: #ffe6ad;
+}
+.regionPin .regionRing {
+  stroke: transparent;
+}
+.regionPin[aria-pressed='true'] .regionRing,
+.regionPin[role='button']:hover .regionRing {
+  stroke: var(--rim);
+}
+.regionPin .regionBadge {
+  fill: var(--paper);
+  stroke: var(--rim);
+  stroke-width: 1.5;
+}
+.regionPin text {
+  fill: var(--number);
+}
+.regionPin .regionLabel {
+  fill: var(--label);
+  stroke: #0c1b1e;
+  stroke-width: 5;
+  stroke-linejoin: round;
+  font-weight: 500;
+}
+.regionNote {
+  padding: 7px 13px;
+}
+.regionMap.miniRegions {
+  margin: 7px 0;
+}
+.miniRegions .regionFrame > svg {
+  min-width: 0;
+  max-height: 150px;
+}
+.miniRegions .regionPin {
+  color: #d4e2d6;
+  --label: #eef1e4;
+}
+.miniRegions .regionPin.destination {
+  --label: #ffdf98;
+  color: #ffdc8c;
+}
+.miniRegions .regionLandmark {
+  fill: #122324;
+  stroke: currentColor;
+  stroke-width: 1.6;
+}

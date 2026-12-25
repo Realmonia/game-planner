@@ -3,6 +3,8 @@ import { createPortal } from 'react-dom'
 import { FileInput, PictureInPicture2, X } from 'lucide-react'
 import { localHandle, openSave, readOnce, watchSave, type Selection } from './watch.ts'
 import styles from './controls.css?inline'
+import { RegionMap } from './RegionMap'
+import type { Id } from '../games/elden-ring/world'
 
 const browser = window as Window & {
   showOpenFilePicker?: (options: {
@@ -211,7 +213,17 @@ export function SaveFileControl(props: FileProps) {
 }
 
 type Guide = { popup: Window; body: HTMLElement; pinned: boolean }
-export function FloatingGuide({ title, lines }: { title: string; lines: string[] }) {
+export function FloatingGuide({
+  title,
+  lines,
+  next,
+  counts,
+}: {
+  title: string
+  lines: string[]
+  next?: Id
+  counts?: Partial<Record<Id, number>>
+}) {
   const [guide, setGuide] = useState<Guide>()
   const [opening, setOpening] = useState(false)
   const [blocked, setBlocked] = useState(false)
@@ -229,7 +241,7 @@ export function FloatingGuide({ title, lines }: { title: string; lines: string[]
   }, [])
   async function toggleGuide() {
     if (current.current) return current.current.close()
-    const size = { width: 360, height: 235 }
+    const size = { width: 384, height: 398 }
     setOpening(true)
     let popup: Window | null = null
     let pinned = false
@@ -302,6 +314,7 @@ export function FloatingGuide({ title, lines }: { title: string; lines: string[]
                 <X />
               </button>
             </div>
+            {next && <RegionMap compact next={next} counts={counts ?? {}} />}
             <article aria-live="polite">
               <p>{lines[0] || '请先生成路线'}</p>
               {lines.length > 1 && (

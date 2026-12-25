@@ -1,0 +1,135 @@
+.powerTest {
+  font-variant-numeric: tabular-nums;
+}
+.powerTest .powerFields {
+  display: grid;
+  grid-template-columns: 1.2fr 0.85fr 1.6fr;
+  gap: 12px;
+}
+.powerTest .powerFields label {
+  min-width: 0;
+  color: var(--dim);
+  font-size: 13px;
+  gap: 5px;
+}
+.powerTest .powerFields select {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+.powerTest .powerCaption {
+  font-size: 12px;
+  color: var(--dim);
+  margin: 8px 0 10px;
+}
+.powerTest .powerNote {
+  color: #ffd097;
+  margin: 8px 0;
+  padding: 7px 10px;
+  border-left: 2px solid #ae8053;
+  background: #332d21;
+}
+.powerTest .powerAttributes {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 7px;
+  margin: 10px 0;
+}
+.powerTest .powerAttributes button {
+  flex-direction: column;
+  gap: 2px;
+  background: #192826;
+  padding: 8px 2px;
+  border: 1px solid transparent;
+}
+.powerTest .powerAttributes button[aria-pressed='true'] {
+  color: var(--gold);
+  border-color: #9e895b;
+  background: #302e22;
+}
+.powerTest .powerOutcome,
+.powerTest .powerChart > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.powerTest .powerOutcome {
+  padding: 12px 17px;
+  border-radius: 7px;
+  background: #1a302b;
+}
+.powerTest .powerOutcome b {
+  font: 26px var(--serif);
+  color: var(--gold);
+}
+.powerTest .powerOutcome strong {
+  font: 21px var(--serif);
+  color: var(--mint);
+  margin-left: 14px;
+}
+.powerTest .powerOutcome p,
+.powerTest .powerAdvice {
+  font-size: 13px;
+}
+.powerTest .powerInput {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 10px 0;
+}
+.powerTest .powerInput input {
+  flex: 1;
+  min-width: 40px;
+  accent-color: var(--gold);
+  cursor: pointer;
+}
+.powerTest .powerInput button,
+.powerTest .powerStops button {
+  font-size: 13px;
+  min-width: 34px;
+  padding-inline: 8px;
+  border: 1px solid var(--line);
+}
+.powerTest .powerChart {
+  background: #0c1717;
+  padding: 10px 14px;
+  border-radius: 6px;
+  margin-top: 8px;
+}
+.powerTest .powerChart svg {
+  display: block;
+  width: 100%;
+  height: 84px;
+  margin: 4px 0;
+}
+.powerTest .powerChart span,
+.powerTest .powerStops b {
+  color: var(--gold);
+}
+.powerTest .powerStops {
+  margin-top: 5px;
+}
+.powerTest .powerStops button {
+  flex: 1;
+  white-space: nowrap;
+  color: var(--dim);
+}
+@media (max-width: 650px) {
+  .powerTest .powerFields {
+    grid-template-columns: 1.5fr 1fr;
+    gap: 5px;
+  }
+  .powerTest .powerFields label:last-child {
+    grid-column: 1/-1;
+  }
+  .powerTest .powerAttributes {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .powerTest .powerInput {
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+}
