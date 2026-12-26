@@ -3,8 +3,8 @@ import { createPortal } from 'react-dom'
 import { FileInput, PictureInPicture2, X } from 'lucide-react'
 import { localHandle, openSave, readOnce, watchSave, type Selection } from './watch.ts'
 import styles from './controls.css?inline'
-import { RegionMap } from './RegionMap'
-import type { Id } from '../games/elden-ring/world'
+import { MiniMap } from './MiniMap'
+import type { MapSettings } from './MapView'
 
 const browser = window as Window & {
   showOpenFilePicker?: (options: {
@@ -216,15 +216,14 @@ type Guide = { popup: Window; body: HTMLElement; pinned: boolean }
 export function FloatingGuide({
   title,
   lines,
-  next,
-  counts,
+  settings,
 }: {
   title: string
   lines: string[]
-  next?: Id
-  counts?: Partial<Record<Id, number>>
+  settings: MapSettings
 }) {
   const [guide, setGuide] = useState<Guide>()
+  const [route, showRoute] = useState(false)
   const [opening, setOpening] = useState(false)
   const [blocked, setBlocked] = useState(false)
   const current = useRef<Window | null>(null)
@@ -241,7 +240,8 @@ export function FloatingGuide({
   }, [])
   async function toggleGuide() {
     if (current.current) return current.current.close()
-    const size = { width: 384, height: 398 }
+    const size = { width: 342, height: 402 }
+    showRoute(false)
     setOpening(true)
     let popup: Window | null = null
     let pinned = false
@@ -261,7 +261,7 @@ export function FloatingGuide({
       }
       if (!popup || popup.closed) return setBlocked(true)
       const doc = popup.document
-      doc.title = '路线提示'
+      doc.title = '周边小地图'
       doc.documentElement.lang = 'zh-CN'
       doc.body.style.margin = '0'
       current.current = popup
@@ -308,23 +308,39 @@ export function FloatingGuide({
           <div className="guideSheet">
             <style>{styles}</style>
             <div>
-              <strong>{title || '路线提示'}</strong>
+              <strong>{route ? title || '路线提示' : '周边小地图'}</strong>
               <small>{guide.pinned ? '置顶' : '普通窗口 · 不置顶'}</small>
+              {!route && settings.source === 'online' && (
+                <button
+                  type="button"
+                  aria-label="关闭在线底图"
+                  title="关闭在线底图"
+                  onClick={() => settings.setSource(undefined)}
+                >
+                  在线 ×
+                </button>
+              )}
+              <button type="button" onClick={() => showRoute(!route)}>
+                {route ? '小地图' : '路线'}
+              </button>
               <button type="button" aria-label="关闭攻略浮窗" onClick={() => guide.popup.close()}>
                 <X />
               </button>
             </div>
-            {next && <RegionMap compact next={next} counts={counts ?? {}} />}
-            <article aria-live="polite">
-              <p>{lines[0] || '请先生成路线'}</p>
-              {lines.length > 1 && (
-                <ol>
-                  {lines.slice(1).map((line, index) => (
-                    <li key={index}>{line}</li>
-                  ))}
-                </ol>
-              )}
-            </article>
+            {!route ? (
+              <MiniMap settings={settings} />
+            ) : (
+              <article aria-live="polite">
+                <p>{lines[0] || '请先生成路线'}</p>
+                {lines.length > 1 && (
+                  <ol>
+                    {lines.slice(1).map((line, index) => (
+                      <li key={index}>{line}</li>
+                    ))}
+                  </ol>
+                )}
+              </article>
+            )}
           </div>,
           guide.body,
         )}

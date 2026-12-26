@@ -23,21 +23,30 @@ try {
   const [popup] = await Promise.all([context.waitForEvent('page'), click('打开攻略浮窗')])
   await click('游戏存档')
   const data = {
+    mapId: 0x3c2a2400,
+    worldData: Buffer.alloc(81),
     stats: [30, 25, 21, 33, 34, 9, 9, 30],
     flags: [1034509421],
     items: [{ id: 9060000, kind: 'weapon', upgrade: 10 }],
   }
+  data.worldData.writeFloatLE(16, 20)
+  data.worldData.writeUInt32LE(data.mapId, 32)
   await upload([data])
   await click('查漏补缺')
-  await click('地区地图')
-  const map = page.getByLabel('收集地区示意图')
-  await map.locator('[data-region="caria"]').click()
+  await click('查看地图')
+  const map = page.getByLabel('地图视野')
+  assert.equal(await map.getAttribute('data-x'), '3728')
+  assert.equal(await map.locator('img').count(), 0)
+  await click('地下')
+  assert.equal(await map.getAttribute('data-layer'), 'M01')
+  await click('幽影之地')
+  assert.equal(await map.getAttribute('data-layer'), 'M10')
+  await click('关闭世界地图')
+  await page.getByLabel('收集地区', { exact: true }).selectOption('caria')
   assert.equal(await page.getByLabel('收集地区', { exact: true }).inputValue(), 'caria')
-  await click('地下通路')
-  await map.locator('[data-region="root"]').press('Enter')
+  await page.getByLabel('收集地区', { exact: true }).selectOption('root')
   assert.equal(await page.getByLabel('收集地区', { exact: true }).inputValue(), 'root')
   await click('重置')
-  await click('收起地图')
   await page.getByLabel('收集类别').selectOption('battle')
   await page.locator('.collectEntry summary').first().click()
   assert.equal(await button('手动确认已收集').count(), 0)
@@ -57,7 +66,23 @@ try {
   const route = page.locator('[data-action="gear-0020A760/0"]')
   await route.getByText(/城寨下部/).waitFor()
   assert.equal(await page.locator('.saveList li').count(), 1)
-  await popup.locator('.miniRegions [data-region="caria"].destination').waitFor()
+  await popup.getByRole('button', { name: '加载在线底图' }).click()
+  await popup.locator('.miniFrame[data-x="3728"] .mapCenter.save').waitFor()
+  await popup.getByText('部分底图未加载').waitFor()
+  const urls = await popup
+    .locator('.miniFrame img')
+    .evaluateAll((xs) => xs.map((x) => [x.src, x.referrerPolicy, x.crossOrigin]))
+  assert.ok(
+    urls.length > 0 &&
+      urls.every(
+        ([url, referrer, mode]) =>
+          referrer === 'no-referrer' &&
+          mode === 'anonymous' &&
+          /^https:\/\/raw\.githubusercontent\.com\/EthanShoeDev\/elden-ring-compass\/[a-f0-9]+\/packages\/data\/images\/map-tiles\/M00\/base\/6\/\d+\/\d+\.webp$/.test(
+            url,
+          ),
+      ),
+  )
   await click('已收集')
   await route.waitFor({ state: 'detached' })
   await page

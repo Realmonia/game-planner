@@ -75,6 +75,8 @@ function character(
     cycle = 1,
     deaths = 7,
     lastGrace = 0,
+    mapId = 0,
+    worldData,
     items = [],
     flags = [],
     stats = [12, 12, 12, 11, 11, 11, 11, 10],
@@ -83,6 +85,7 @@ function character(
 ) {
   const put = (offset, value) => body.writeUInt32LE(value, offset)
   put(0, version)
+  put(4, mapId)
   body.writeBigUInt64LE(BigInt(seconds) * 1000n, 8)
   let index = 32,
     extra = 0
@@ -125,6 +128,7 @@ function character(
   put(player + 180763, deaths)
   put(player + 180772, 8)
   put(player + 180776, lastGrace)
+  worldData?.copy(body, player + 180789 + 0x1bf99f + 1)
   for (const id of flags) {
     const group = Math.floor(id / 1000)
     const block =

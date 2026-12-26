@@ -19,6 +19,9 @@ try {
   }
   await page.goto(new URL('../dist/index.html', import.meta.url).href)
   const guide = await show()
+  await guide.getByText('周边小地图').waitFor()
+  await guide.getByText(/请先读取可定位的角色/).waitFor()
+  await btn('路线', guide).click()
   await guide.getByText('请先生成路线', { exact: false }).first().waitFor()
   await btn('打开完整示例').click()
   await guide.locator('li').first().waitFor()

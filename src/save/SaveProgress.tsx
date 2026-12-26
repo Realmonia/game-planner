@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Database, X, ArrowRight, Check, AlertTriangle, RefreshCw } from 'lucide-react'
+import { Database, X, ArrowRight, Check, AlertTriangle, RefreshCw, Map as MapIcon } from 'lucide-react'
 import { isBattle, keys, rules, steps, type Key } from '../games/elden-ring/progress'
 import { questOutcomes } from '../games/elden-ring/objectives'
 import { by, blank, type Journey, type Plan } from '../journey/model'
@@ -10,10 +10,14 @@ import { readSave, type SaveSlot } from './reader'
 import { readEvents } from './events'
 import { continueRoute, sameCharacter } from './continue'
 import { inventoryFor } from './inventory'
-import { atlas, ids } from '../games/elden-ring/world'
+import { projectPosition, type MapPosition } from './projectPosition'
+import { mapPoints, type MapPoint } from './mapPoints'
+import type { MapSettings, MapCenter } from './MapView'
+import type { MapSource } from './mapTiles'
+import { WorldMap } from './WorldMap'
 import { CollectionPanel } from './CollectionPanel'
-import { collectionFor, countRegions } from './collection'
-import { collectionRoute, outstanding } from './collectionRoute'
+import { collectionFor } from './collection'
+import { collectionRoute } from './collectionRoute'
 import { BuildSuggestions } from './BuildSuggestions.tsx'
 import { Scaling } from './Scaling.tsx'
 import styles from './progress.css?inline'
@@ -44,6 +48,10 @@ export function SaveProgress({
   const [slots, setSlots] = useState<SaveSlot[]>([])
   const [selected, select] = useState<number>()
   const [sync, setSync] = useState(false)
+  const [readAt, setReadAt] = useState('')
+  const [source, setSource] = useState<MapSource>()
+  const [map, showMap] = useState<{ initial?: MapPoint }>()
+  const [manualCenter, setManual] = useState<MapPosition>()
   const [error, setError] = useState('')
   const [note, setNote] = useState('')
   const [tab, setTab] = useState<(typeof pages)[number]>(pages[0])
@@ -100,6 +108,8 @@ export function SaveProgress({
   }, [focused, data, manual, collectionPlan])
   const reset = (id?: number) => {
     select(id)
+    setManual(undefined)
+    showMap(undefined)
     pick(undefined)
     mark([])
     setMarked(new Set())
@@ -148,20 +158,46 @@ export function SaveProgress({
       }
     }
     setSlots(list)
+    setReadAt(new Date().toLocaleTimeString('zh-CN', { hour12: false }))
   }
   const hasPlan = !!scope || !!target || !!journey.items.length || !!journey.seq.length
   const title = scope?.title ?? (target ? targetName(target) : plan.name)
   const remaining = journey.items.filter((v) => !plan.checked.includes(v.id))
-  const next = active
-    ? ids.find((id) => atlas[id].name === report?.actions[0]?.place)
-    : remaining[0]?.place
-  const counts = useMemo(() => {
-    if (!catalog) return
-    const wanted = scope && new Set(scope.ids)
-    return countRegions(
-      catalog.rows.filter((r) => (!wanted || wanted.has(r.id)) && outstanding(r, marked)),
-    )
-  }, [catalog, scope, marked])
+  const saved = useMemo<MapCenter | undefined>(() => {
+    if (!active) return
+    const pos = projectPosition(active.position)
+    if (pos)
+      return {
+        ...pos,
+        kind: 'save',
+        label: active.position?.mapId.startsWith('m6') ? '上次保存位置' : '保存位置 · 场景投影',
+      }
+    const grace = mapPoints.find((p) => p.kind === 'grace' && p.graceId === active.lastGrace)
+    if (grace)
+      return {
+        layer: grace.layer,
+        x: grace.x,
+        y: grace.y,
+        kind: 'grace',
+        label: '上次赐福 · ' + grace.name,
+      }
+  }, [active])
+  const completed = useMemo(
+    () =>
+      new Set([...marked, ...(catalog?.rows.filter((r) => r.status === 'done').map((r) => r.id) ?? [])]),
+    [marked, catalog],
+  )
+  const settings: MapSettings = {
+    source,
+    setSource,
+    saved,
+    center: manualCenter ? { ...manualCenter, kind: 'manual', label: '手动选点' } : saved,
+    setManual,
+    sync,
+    error: !!error,
+    readAt: active ? readAt : '',
+    completed,
+  }
   const lines = active
     ? [
         error
@@ -214,7 +250,20 @@ export function SaveProgress({
         {error ? <AlertTriangle /> : sync ? <RefreshCw /> : <Database />}
         <span>{sync ? '同步中' : active ? '剩余路线' : '游戏存档'}</span>
       </button>
-      <FloatingGuide title={title} lines={lines} next={next} counts={counts} />
+      <FloatingGuide title={title} lines={lines} settings={settings} />
+      {map &&
+        createPortal(
+          <WorldMap
+            settings={settings}
+            initial={map.initial}
+            close={() => showMap(undefined)}
+            catalog={catalog}
+            marked={marked}
+            canPlan={active?.cycle === 1}
+            generate={generate}
+          />,
+          document.body,
+        )}
       {createPortal(
         <dialog ref={ref} className="saveProgress" aria-label="游戏存档与剩余路线">
           <div className="saveTitle">
@@ -222,6 +271,10 @@ export function SaveProgress({
               <small>艾尔登法环 · 电脑原版</small>
               <h2>从游戏存档继续</h2>
             </div>
+            <button className="openWorldMap" onClick={() => showMap({})}>
+              <MapIcon size={17} />
+              世界地图
+            </button>
             <button aria-label="关闭存档面板" onClick={() => ref.current?.close()}>
               <X />
             </button>
@@ -250,7 +303,7 @@ export function SaveProgress({
                   选择角色后，这里会按当前方案重算剩余行动。原方案与清单勾选保持不变。没有方案也可以临时选一个目标。
                 </p>
                 <p>
-                  进度只在本页使用。刷新即清除，也不会写进导出的方案。可关闭面板，用顶栏的浮窗看下一步。
+                  进度只在本页使用。刷新即清除，也不会写进导出的方案。顶栏浮窗可看上次保存位置周边，或切换到路线。
                 </p>
               </section>
             )}
@@ -489,7 +542,7 @@ export function SaveProgress({
                     marked={marked}
                     toggle={toggle}
                     onCollect={generate}
-                    next={next}
+                    openMap={(initial) => showMap({ initial })}
                     canPlan={data.slot.cycle === 1}
                   />
                 )}

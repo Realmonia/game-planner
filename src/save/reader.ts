@@ -1,5 +1,6 @@
 import { md5 } from '@noble/hashes/legacy.js'
 import { readFlag } from './binaryFlags.ts'
+import { readSavePosition, type SavePosition } from './savePosition.ts'
 
 export type SaveItem = {
   id: number
@@ -19,6 +20,7 @@ export type SaveSlot = {
   stats: number[]
   deaths: number
   lastGrace: number
+  position?: SavePosition
   items: SaveItem[]
   flag: (id: number) => boolean | null
 }
@@ -166,6 +168,7 @@ function readSlot(
     stats,
     deaths,
     lastGrace,
+    position: readSavePosition(data, pos),
     items,
     flag: readFlag.bind(null, flags),
   }
