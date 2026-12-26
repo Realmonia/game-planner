@@ -6,17 +6,19 @@ import type { MapPoint } from './mapPoints'
 import type { ScreenMap } from './useScreenMap'
 
 export type MapCenter = MapPosition & { kind: 'save' | 'grace' | 'manual' | 'screen'; label: string }
-export type MapSettings = {
-  screen: ScreenMap
+export type MapDisplay = {
   source?: MapSource
   setSource: (source?: MapSource) => void
   center?: MapCenter
+  completed: ReadonlySet<string>
+}
+export type MapSettings = MapDisplay & {
+  screen: ScreenMap
   saved?: MapCenter
   setManual: (point?: MapPosition) => void
   sync: boolean
   error: boolean
   readAt: string
-  completed: ReadonlySet<string>
 }
 
 export function useSize(ref: RefObject<HTMLElement | null>, visible = true) {
@@ -37,11 +39,9 @@ export function MapSourcePicker({
   setSource,
   compact,
 }: {
-  setSource: MapSettings['setSource']
+  setSource: MapDisplay['setSource']
   compact?: boolean
 }) {
-  const input = useRef<HTMLInputElement>(null)
-  const [error, warn] = useState('')
   return (
     <div className="mapSource">
       {!compact && (
@@ -54,6 +54,16 @@ export function MapSourcePicker({
       <button className="mapPrimary" onClick={() => setSource('online')}>
         加载在线底图
       </button>
+      <LocalMapPicker setSource={setSource} />
+    </div>
+  )
+}
+
+export function LocalMapPicker({ setSource }: { setSource: MapDisplay['setSource'] }) {
+  const input = useRef<HTMLInputElement>(null)
+  const [error, warn] = useState('')
+  return (
+    <>
       <button onClick={() => input.current?.click()}>选择本地地图目录</button>
       <input
         hidden
@@ -72,7 +82,7 @@ export function MapSourcePicker({
         }}
       />
       {error && <p role="alert">{error}</p>}
-    </div>
+    </>
   )
 }
 
@@ -161,7 +171,7 @@ export function MapView({
   choose,
   mini,
 }: {
-  settings: MapSettings
+  settings: MapDisplay
   focus: MapPosition
   scale: number
   points: readonly MapPoint[]
@@ -173,8 +183,7 @@ export function MapView({
 }) {
   const { source, center, completed } = settings
   const [attempt, retry] = useState(0)
-  if (!source) return <MapSourcePicker setSource={settings.setSource} compact={mini} />
-  if (!width || !height || !scale) return null
+  if (!source || !width || !height || !scale) return null
   const tiles = visibleTiles(focus, scale, width, height)
   const relative = (p: MapPosition) => ({
     left: width / 2 + (p.x - focus.x) * scale,

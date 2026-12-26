@@ -1,8 +1,18 @@
-import { useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
-import { Crosshair, MapPin, Search, X } from 'lucide-react'
+import { useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
+import { Crosshair, Map as MapIcon, MapPin, Search, X } from 'lucide-react'
 import { mapPoints, type MapPoint } from './mapPoints'
-import { layers, overview } from './mapTiles'
-import { kinds, MapView, SymbolIcon, useSize, Zoom, type MapSettings } from './MapView'
+import { layers, overview, type MapSource } from './mapTiles'
+import {
+  kinds,
+  LocalMapPicker,
+  MapSourcePicker,
+  MapView,
+  SymbolIcon,
+  useSize,
+  Zoom,
+  type MapDisplay,
+  type MapSettings,
+} from './MapView'
 import { MAP_SIZE, type MapPosition } from './projectPosition'
 import { pickupHint, type Collection } from './collection'
 import { outstanding } from './collectionRoute'
@@ -13,6 +23,36 @@ const layerName = (p: MapPosition) => layers[p.layer]
 const fallback = { layer: 'M00', x: 4864, y: 4608 } as const
 const clamp = (n: number) => Math.max(0, Math.min(MAP_SIZE, n))
 
+export function OfflineMap({
+  initial,
+  marked,
+  source,
+  setSource,
+}: {
+  initial?: MapPoint
+  marked: ReadonlySet<string>
+  source?: MapSource
+  setSource: MapDisplay['setSource']
+}) {
+  return (
+    <MapArea
+      key={initial?.id}
+      initial={initial}
+      settings={{ source: source === 'online' ? undefined : source, setSource, completed: marked }}
+      picker={
+        <div className="mapSource localSource">
+          <MapIcon size={32} />
+          <h3>载入本地地图</h3>
+          <p>
+            可直接搜索地点和查看获取提示。要显示游戏原图，请选择含 M00、M01 或 M10 子目录的地图文件夹。
+          </p>
+          <LocalMapPicker setSource={setSource} />
+        </div>
+      }
+    />
+  )
+}
+
 export function WorldMap({
   settings,
   initial,
@@ -21,6 +61,7 @@ export function WorldMap({
   marked,
   canPlan,
   generate,
+  embedded,
 }: {
   settings: MapSettings
   initial?: MapPoint
@@ -29,6 +70,99 @@ export function WorldMap({
   marked: ReadonlySet<string>
   canPlan: boolean
   generate: (ids: string[], title: string) => void
+  embedded?: boolean
+}) {
+  const [panel, openPanel] = useState(false)
+  return (
+    <MapArea
+      key={initial?.id}
+      initial={initial}
+      settings={settings}
+      close={embedded ? undefined : close}
+      picker={<MapSourcePicker setSource={settings.setSource} />}
+      live={{
+        catalog,
+        plan: (entry) => {
+          if (!canPlan || !outstanding(entry, marked)) return null
+          return (
+            <button
+              className="mapPrimary"
+              onClick={() => {
+                generate([entry.id], entry.name)
+                if (!embedded) close()
+              }}
+            >
+              为此目标生成路线
+            </button>
+          )
+        },
+        controls: (focus, follow) => (
+          <>
+            <button
+              onClick={() => {
+                settings.setManual(focus)
+                follow(false)
+              }}
+            >
+              <MapPin size={15} />
+              浮窗看这里
+            </button>
+            {(settings.saved || settings.screen.fix) && (
+              <button
+                onClick={() => {
+                  settings.setManual(undefined)
+                  follow(true)
+                }}
+              >
+                <Crosshair size={16} />
+                {settings.screen.fix ? '跟随定位' : '跟随存档'}
+              </button>
+            )}
+          </>
+        ),
+        screen: (
+          <button
+            className="openScreen"
+            aria-haspopup="dialog"
+            aria-label="画面识别"
+            onClick={() => openPanel(true)}
+          >
+            {settings.screen.phase === 'off' ? '画面识别' : '识别中 · 设置'}
+          </button>
+        ),
+        status: (
+          <span>
+            {settings.error ? '读取异常 · ' : ''}
+            {settings.center?.label ?? '未定位 · 拖动地图后可手动指定浮窗中心'}
+            {settings.center?.kind !== 'manual' && settings.readAt ? ' · ' + settings.readAt : ''}
+          </span>
+        ),
+        panel: ({ layer }) =>
+          panel && <ScreenPanel initial={layer} settings={settings} close={() => openPanel(false)} />,
+      }}
+    />
+  )
+}
+
+function MapArea({
+  settings,
+  picker,
+  initial,
+  close,
+  live,
+}: {
+  settings: MapDisplay
+  picker: ReactNode
+  initial?: MapPoint
+  close?: () => void
+  live?: {
+    catalog?: Collection
+    plan: (entry: Collection['rows'][number]) => ReactNode
+    controls: (focus: MapPosition, follow: (reset: boolean) => void) => ReactNode
+    screen: ReactNode
+    status: ReactNode
+    panel: (focus: MapPosition) => ReactNode
+  }
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const frame = useRef<HTMLDivElement>(null)
@@ -41,10 +175,9 @@ export function WorldMap({
   const [query, search] = useState('')
   const [hidden, hide] = useState(new Set<MapPoint['kind']>())
   const [remaining, showRemaining] = useState(false)
-  const [panel, openPanel] = useState(false)
   const focus = view ?? settings.center ?? fallback
   const scale = ratio ?? overview(focus.layer, width, height).scale
-  const active = catalog?.rows.find((r) => r.id === selected?.collectionId)
+  const active = live?.catalog?.rows.find((r) => r.id === selected?.collectionId)
   const hint =
     active?.detail ??
     (selected?.kind === 'item' && selected.collectionId ? pickupHint(selected.collectionId) : undefined)
@@ -60,15 +193,17 @@ export function WorldMap({
     (p) =>
       term ||
       (p.layer === focus.layer &&
-        Math.abs(p.x - focus.x) * scale <= width / 2 &&
-        Math.abs(p.y - focus.y) * scale <= height / 2),
+        (!settings.source ||
+          (Math.abs(p.x - focus.x) * scale <= width / 2 &&
+            Math.abs(p.y - focus.y) * scale <= height / 2))),
   )
   const list = group.length ? group : nearby
   useLayoutEffect(() => {
-    const d = dialog.current!
+    const d = dialog.current
+    if (!d) return
     d.showModal()
     return () => d.close()
-  }, [])
+  }, [!!close])
   function clear() {
     select(undefined)
     setGroup([])
@@ -110,10 +245,10 @@ export function WorldMap({
     node.addEventListener('wheel', scroll, { passive: false })
     return () => node.removeEventListener('wheel', scroll)
   }, [settings.source, scale, focus, width, height])
-  return (
-    <dialog ref={dialog} className="worldMap" aria-label="世界地图" onCancel={close}>
+  const content = (
+    <>
       <style>{styles}</style>
-      <header>
+      <div className="mapToolbar">
         <h2>世界地图</h2>
         {Object.entries(layers).map(([id, label]) => (
           <button
@@ -125,23 +260,18 @@ export function WorldMap({
           </button>
         ))}
         <span className="mapSpacer" />
-        <button
-          className="openScreen"
-          aria-haspopup="dialog"
-          aria-label="画面识别"
-          onClick={() => openPanel(true)}
-        >
-          {settings.screen.phase === 'off' ? '画面识别' : '识别中 · 设置'}
-        </button>
+        {live?.screen}
         {settings.source && (
           <button onClick={() => settings.setSource(undefined)}>
             {settings.source === 'online' ? '关闭在线底图' : '移除本地底图'}
           </button>
         )}
-        <button aria-label="关闭世界地图" onClick={close}>
-          <X size={19} />
-        </button>
-      </header>
+        {close && (
+          <button aria-label="关闭世界地图" onClick={close}>
+            <X size={19} />
+          </button>
+        )}
+      </div>
       <div className="mapLayout">
         <div
           className="mapFrame"
@@ -171,46 +301,35 @@ export function WorldMap({
             }
           }}
         >
-          <MapView
-            {...{ width, height, settings, focus, scale, points, selected }}
-            choose={(pins) => {
-              setGroup(pins.length > 1 ? pins : [])
-              if (scale < 0.25 && pins.length > 1) {
-                select(undefined)
-                setView(pins[0])
-                zoom(Math.min(1, scale * 4))
-              } else select(pins[0])
-            }}
-          />
+          {settings.source ? (
+            <MapView
+              {...{ width, height, settings, focus, scale, points, selected }}
+              choose={(pins) => {
+                setGroup(pins.length > 1 ? pins : [])
+                if (scale < 0.25 && pins.length > 1) {
+                  select(undefined)
+                  setView(pins[0])
+                  zoom(Math.min(1, scale * 4))
+                } else select(pins[0])
+              }}
+            />
+          ) : (
+            picker
+          )}
           {settings.source && (
             <>
               <Zoom scale={scale} zoom={zoom} />
               <span className="mapCross" aria-hidden="true" />
               <div className="mapActions">
                 <button onClick={() => changeLayer(focus.layer)}>全图</button>
-                <button
-                  onClick={() => {
-                    settings.setManual(focus)
-                    setView(undefined)
-                  }}
-                >
-                  <MapPin size={15} />
-                  浮窗看这里
-                </button>
-                {(settings.saved || settings.screen.fix) && (
-                  <button
-                    onClick={() => {
-                      clear()
-                      search('')
-                      settings.setManual(undefined)
-                      setView(undefined)
-                      zoom(1)
-                    }}
-                  >
-                    <Crosshair size={16} />
-                    {settings.screen.fix ? '跟随定位' : '跟随存档'}
-                  </button>
-                )}
+                {live?.controls(focus, (reset) => {
+                  setView(undefined)
+                  if (reset) {
+                    clear()
+                    search('')
+                    zoom(1)
+                  }
+                })}
               </div>
             </>
           )}
@@ -249,7 +368,7 @@ export function WorldMap({
               )
             })}
           </div>
-          {catalog && (
+          {(!live || live.catalog) && (
             <label>
               <input
                 type="checkbox"
@@ -276,21 +395,18 @@ export function WorldMap({
               {selected.hint && <p>{selected.hint}</p>}
               {hint && <p>{hint}</p>}
               {active && !entryDone && <p>{active.reason}</p>}
-              {canPlan && active && outstanding(active, marked) && (
-                <button
-                  className="mapPrimary"
-                  onClick={() => {
-                    generate([active.id], active.name)
-                    close()
-                  }}
-                >
-                  为此目标生成路线
-                </button>
-              )}
+              {active && live?.plan(active)}
             </section>
           )}
           <div className="mapListTitle">
-            {group.length ? '此处标记' : term ? '全部地图的结果' : '视野内标记'} · {list.length}
+            {group.length
+              ? '此处标记'
+              : term
+                ? '全部地图的结果'
+                : settings.source
+                  ? '视野内标记'
+                  : layers[focus.layer]}{' '}
+            · {list.length}
             {group.length > 0 && <button onClick={clear}>返回列表</button>}
           </div>
           <div className="mapList">
@@ -298,7 +414,10 @@ export function WorldMap({
               <button key={p.id} aria-pressed={selected?.id === p.id} onClick={() => visit(p)}>
                 <SymbolIcon kind={p.kind} />
                 <span>{p.name}</span>
-                <small>{layerName(p)}</small>
+                <small>
+                  {p.collectionId && settings.completed.has(p.collectionId) ? '已确认 · ' : ''}
+                  {layerName(p)}
+                </small>
               </button>
             ))}
             {!list.length && <p>没有匹配的标记。可缩小地图或更换筛选条件。</p>}
@@ -306,11 +425,7 @@ export function WorldMap({
         </aside>
       </div>
       <footer>
-        <span>
-          {settings.error ? '读取异常 · ' : ''}
-          {settings.center?.label ?? '未定位 · 拖动地图后可手动指定浮窗中心'}
-          {settings.center?.kind !== 'manual' && settings.readAt ? ' · ' + settings.readAt : ''}
-        </span>
+        {live?.status}
         <span>地图仅标部分地点 · 室内不分楼层</span>
         {settings.source && (
           <span>
@@ -319,7 +434,16 @@ export function WorldMap({
           </span>
         )}
       </footer>
-      {panel && <ScreenPanel initial={focus.layer} settings={settings} close={() => openPanel(false)} />}
+      {live?.panel(focus)}
+    </>
+  )
+  return close ? (
+    <dialog ref={dialog} className="worldMap" aria-label="世界地图" onCancel={close}>
+      {content}
     </dialog>
+  ) : (
+    <section className="worldMap embedded" aria-label="世界地图">
+      {content}
+    </section>
   )
 }
