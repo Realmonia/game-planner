@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import { ArrowLeft, Check, ChevronRight, MapPin, Search } from 'lucide-react'
 import { weaponStats } from '../games/elden-ring/equipment'
+import { HowToGet, useWalk } from '../save/WalkGuide'
 import { CollectionPanel } from '../save/CollectionPanel'
 import { Scaling } from '../save/Scaling.tsx'
 import { bossFlags } from '../save/flagMilestones'
@@ -57,6 +58,7 @@ function Instructions({
                     {warning}
                   </p>
                 ))}
+                <HowToGet id={id} openMap={openMap} />
                 {point && (
                   <button onClick={() => openMap(point)}>
                     <MapPin /> 在地图上查看
@@ -179,6 +181,7 @@ function Guide({ openMap }: MapAccess) {
 }
 
 function Checklist({ openMap }: MapAccess) {
+  const { keepIfIncluded } = useWalk()
   const [marked, setMarked] = useState(readOfflineMarks)
   const [scope, setScope] = useState<{ ids: string[]; title: string }>()
   const { catalog, route } = useMemo(() => offlineCollection(marked), [marked])
@@ -212,6 +215,7 @@ function Checklist({ openMap }: MapAccess) {
           onCollect={(ids, title) => {
             position.current = wrapper.current!.scrollTop
             wrapper.current!.scrollTop = 0
+            keepIfIncluded(ids)
             setScope({ ids, title })
           }}
         />

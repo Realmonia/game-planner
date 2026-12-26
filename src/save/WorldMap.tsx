@@ -17,6 +17,10 @@ import { MAP_SIZE, type MapPosition } from './projectPosition'
 import { pickupHint, type Collection } from './collection'
 import { outstanding } from './collectionRoute'
 import styles from './worldMap.css?inline'
+import { endpointView } from './endpointView'
+import { RouteEndpoints } from './RouteEndpoints'
+import { useWalk, WalkSteps } from './WalkGuide'
+import { walkthroughFor, walkthroughs, type Walkthrough } from './walkthroughs'
 import { ScreenPanel } from './ScreenPanel'
 
 const layerName = (p: MapPosition) => layers[p.layer]
@@ -168,15 +172,22 @@ function MapArea({
   const frame = useRef<HTMLDivElement>(null)
   const drag = useRef<{ id: number; x: number; y: number; start: MapPosition } | undefined>(undefined)
   const { width, height } = useSize(frame)
-  const [view, setView] = useState<MapPosition | undefined>(initial)
-  const [ratio, zoom] = useState<number | undefined>(initial ? 1 : settings.center ? 0.5 : undefined)
-  const [selected, select] = useState<MapPoint | undefined>(initial)
+  const { walk, start, stop } = useWalk()
+  const [selected, select] = useState<MapPoint | undefined>(initial ?? walk?.route.end)
+  const [guiding, showGuide] = useState(!!walk && walk.route.end.id === selected?.id)
+  const route = guiding ? walk?.route : undefined
+  const [view, setView] = useState<MapPosition | undefined>(route ? undefined : initial)
+  const [ratio, zoom] = useState<number | undefined>(
+    route ? undefined : initial ? 1 : settings.center ? 0.5 : undefined,
+  )
   const [group, setGroup] = useState<MapPoint[]>([])
   const [query, search] = useState('')
   const [hidden, hide] = useState(new Set<MapPoint['kind']>())
   const [remaining, showRemaining] = useState(false)
-  const focus = view ?? settings.center ?? fallback
-  const scale = ratio ?? overview(focus.layer, width, height).scale
+  const fit = route && endpointView(route, width, height)
+  const focus = view ?? fit?.focus ?? settings.center ?? fallback
+  const scale = ratio ?? fit?.scale ?? overview(focus.layer, width, height).scale
+  const directions = walkthroughFor(selected?.collectionId)
   const active = live?.catalog?.rows.find((r) => r.id === selected?.collectionId)
   const hint =
     active?.detail ??
@@ -204,7 +215,19 @@ function MapArea({
     d.showModal()
     return () => d.close()
   }, [!!close])
+  function guide(to: Walkthrough) {
+    start(to)
+    showGuide(true)
+    select(to.end)
+    setView(undefined)
+    zoom(undefined)
+    setGroup([])
+  }
   function clear() {
+    if (route) {
+      showGuide(false)
+      stop()
+    }
     select(undefined)
     setGroup([])
   }
@@ -219,6 +242,12 @@ function MapArea({
     setView(point)
     zoom(1)
   }
+  // 主窗口和浮窗都能退出指引。退出时留在目标详情，避免地图跳回远处的角色位置。
+  useLayoutEffect(() => {
+    if (!guiding || route) return
+    showGuide(false)
+    if (selected) visit(selected)
+  }, [guiding, route, selected])
   function pan(start: MapPosition, dx: number, dy: number) {
     setView({ layer: start.layer, x: clamp(start.x + dx), y: clamp(start.y + dy) })
   }
@@ -303,7 +332,8 @@ function MapArea({
         >
           {settings.source ? (
             <MapView
-              {...{ width, height, settings, focus, scale, points, selected }}
+              {...{ width, height, settings, focus, scale, selected }}
+              points={route ? [] : points}
               choose={(pins) => {
                 setGroup(pins.length > 1 ? pins : [])
                 if (scale < 0.25 && pins.length > 1) {
@@ -318,11 +348,17 @@ function MapArea({
           )}
           {settings.source && (
             <>
+              {route && <RouteEndpoints {...{ route, focus, scale, width, height }} />}
               <Zoom scale={scale} zoom={zoom} />
               <span className="mapCross" aria-hidden="true" />
               <div className="mapActions">
-                <button onClick={() => changeLayer(focus.layer)}>全图</button>
+                {route ? (
+                  <button onClick={() => guide(route)}>查看起终点</button>
+                ) : (
+                  <button onClick={() => changeLayer(focus.layer)}>全图</button>
+                )}
                 {live?.controls(focus, (reset) => {
+                  if (route && !reset) return
                   setView(undefined)
                   if (reset) {
                     clear()
@@ -334,95 +370,127 @@ function MapArea({
             </>
           )}
         </div>
-        <aside>
-          <label className="mapSearch">
-            <Search size={17} />
-            <input
-              type="search"
-              value={query}
-              aria-label="查找地图标记"
-              placeholder="搜人物、物品或赐福"
-              onChange={(e) => {
-                search(e.target.value)
-                clear()
-              }}
-            />
-          </label>
-          <div className="mapKinds">
-            {Object.entries(kinds).map(([k, label]) => {
-              const kind = k as MapPoint['kind']
-              return (
-                <button
-                  key={k}
-                  aria-pressed={!hidden.has(kind)}
-                  onClick={() => {
-                    const next = new Set(hidden)
-                    if (!next.delete(kind)) next.add(kind)
-                    hide(next)
-                    clear()
-                  }}
-                >
-                  <SymbolIcon kind={kind} />
-                  {label}
-                </button>
-              )
-            })}
-          </div>
-          {(!live || live.catalog) && (
-            <label>
+        {route ? (
+          <aside className="mapWalk">
+            <div className="walkHeading">
+              <span>分步指引</span>
+              <button onClick={stop}>退出指引</button>
+            </div>
+            <h3>{route.end.name}</h3>
+            <WalkSteps done={entryDone} />
+            <small>按眼前的地标手动切步。切到最后一步不会标记为已收集。</small>
+            {active && live?.plan(active)}
+          </aside>
+        ) : (
+          <aside>
+            <label className="mapSearch">
+              <Search size={17} />
               <input
-                type="checkbox"
-                checked={remaining}
+                type="search"
+                value={query}
+                aria-label="查找地图标记"
+                placeholder="搜人物、物品或赐福"
                 onChange={(e) => {
-                  showRemaining(e.target.checked)
+                  search(e.target.value)
                   clear()
                 }}
               />
-              隐藏已收集和已激活的标记
             </label>
-          )}
-          {selected && (
-            <section className="mapDetail">
-              <button onClick={clear} aria-label="关闭标记详情">
-                <X size={16} />
-              </button>
-              <h3>{selected.name}</h3>
-              <small>
-                {layerName(selected)} · {kinds[selected.kind]}
-                {entryDone ? ' · 已确认' : ''}
-              </small>
-              {selected.kind === 'npc' && <p>这是可能出现的地点，人物会随任务进度移动。</p>}
-              {selected.hint && <p>{selected.hint}</p>}
-              {hint && <p>{hint}</p>}
-              {active && !entryDone && <p>{active.reason}</p>}
-              {active && live?.plan(active)}
-            </section>
-          )}
-          <div className="mapListTitle">
-            {group.length
-              ? '此处标记'
-              : term
-                ? '全部地图的结果'
-                : settings.source
-                  ? '视野内标记'
-                  : layers[focus.layer]}{' '}
-            · {list.length}
-            {group.length > 0 && <button onClick={clear}>返回列表</button>}
-          </div>
-          <div className="mapList">
-            {list.map((p) => (
-              <button key={p.id} aria-pressed={selected?.id === p.id} onClick={() => visit(p)}>
-                <SymbolIcon kind={p.kind} />
-                <span>{p.name}</span>
+            <div className="mapKinds">
+              {Object.entries(kinds).map(([k, label]) => {
+                const kind = k as MapPoint['kind']
+                return (
+                  <button
+                    key={k}
+                    aria-pressed={!hidden.has(kind)}
+                    onClick={() => {
+                      const next = new Set(hidden)
+                      if (!next.delete(kind)) next.add(kind)
+                      hide(next)
+                      clear()
+                    }}
+                  >
+                    <SymbolIcon kind={kind} />
+                    {label}
+                  </button>
+                )
+              })}
+            </div>
+            {(!live || live.catalog) && (
+              <label>
+                <input
+                  type="checkbox"
+                  checked={remaining}
+                  onChange={(e) => {
+                    showRemaining(e.target.checked)
+                    clear()
+                  }}
+                />
+                隐藏已收集和已激活的标记
+              </label>
+            )}
+            {!selected && !term && !group.length && (
+              <div className="walkChoices">
+                <span>分步指引</span>
+                {walkthroughs.map((item) => (
+                  <button
+                    key={item.end.id}
+                    aria-label={'查看' + item.end.name + '指引'}
+                    onClick={() => guide(item)}
+                  >
+                    {item.end.name}
+                  </button>
+                ))}
+              </div>
+            )}
+            {selected && (
+              <section className="mapDetail">
+                <button onClick={clear} aria-label="关闭标记详情">
+                  <X size={16} />
+                </button>
+                <h3>{selected.name}</h3>
                 <small>
-                  {p.collectionId && settings.completed.has(p.collectionId) ? '已确认 · ' : ''}
-                  {layerName(p)}
+                  {layerName(selected)} · {kinds[selected.kind]}
+                  {entryDone ? ' · 已确认' : ''}
                 </small>
-              </button>
-            ))}
-            {!list.length && <p>没有匹配的标记。可缩小地图或更换筛选条件。</p>}
-          </div>
-        </aside>
+                {directions && (
+                  <button className="mapHow" onClick={() => guide(directions)}>
+                    怎么去
+                  </button>
+                )}
+                {selected.kind === 'npc' && <p>这是可能出现的地点，人物会随任务进度移动。</p>}
+                {selected.hint && <p>{selected.hint}</p>}
+                {hint && <p>{hint}</p>}
+                {active && !entryDone && <p>{active.reason}</p>}
+                {active && live?.plan(active)}
+              </section>
+            )}
+            <div className="mapListTitle">
+              {group.length
+                ? '此处标记'
+                : term
+                  ? '全部地图的结果'
+                  : settings.source
+                    ? '视野内标记'
+                    : layers[focus.layer]}{' '}
+              · {list.length}
+              {group.length > 0 && <button onClick={clear}>返回列表</button>}
+            </div>
+            <div className="mapList">
+              {list.map((p) => (
+                <button key={p.id} aria-pressed={selected?.id === p.id} onClick={() => visit(p)}>
+                  <SymbolIcon kind={p.kind} />
+                  <span>{p.name}</span>
+                  <small>
+                    {p.collectionId && settings.completed.has(p.collectionId) ? '已确认 · ' : ''}
+                    {layerName(p)}
+                  </small>
+                </button>
+              ))}
+              {!list.length && <p>没有匹配的标记。可缩小地图或更换筛选条件。</p>}
+            </div>
+          </aside>
+        )}
       </div>
       <footer>
         {live?.status}

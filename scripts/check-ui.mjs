@@ -8,12 +8,15 @@ const checks = [
   ['tests/journey-browser.mjs'],
   ['tests/saving-browser.mjs'],
   ['tests/offline-browser.mjs'],
+  ['tests/walkthrough-browser.mjs'],
   ['tests/equipment-browser.mjs'],
   ['tests/route-readiness-browser.mjs'],
   ['tests/trial-browser.mjs'],
   ['tests/encounters-browser.mjs'],
 ]
-console.log(mobile ? 'Optional mobile checks · desktop + narrow layouts and touch' : 'Desktop Web UI checks')
+console.log(
+  mobile ? 'Optional mobile checks · desktop + narrow layouts and touch' : 'Desktop Web UI checks',
+)
 for (const args of checks) {
   const result = spawnSync(process.execPath, mobile ? [...args, '--with-mobile'] : args, {
     stdio: 'inherit',
