@@ -29,6 +29,7 @@ import { projectPosition, type MapPosition } from './projectPosition'
 import { mapPoints, type MapPoint } from './mapPoints'
 import type { MapSettings, MapCenter } from './MapView'
 import type { MapSource } from './mapTiles'
+import { HowToGet, useWalk } from './WalkGuide'
 import { WorldMap } from './WorldMap'
 import { useScreenMap } from './useScreenMap'
 import { CollectionPanel } from './CollectionPanel'
@@ -75,6 +76,7 @@ export function SaveProgress({
   journey: Journey
   editing: boolean
 }) {
+  const { stop: stopWalk, keepIfIncluded } = useWalk()
   const [slots, setSlots] = useState<SaveSlot[]>([])
   const [selected, select] = useState<number>()
   const [sync, setSync] = useState(false)
@@ -111,6 +113,7 @@ export function SaveProgress({
       ids.forEach((id) => updated.delete(id))
       setMarked(updated)
     }
+    keepIfIncluded(ids)
     collect({ ids, title })
     pick(undefined)
     showMore(40)
@@ -140,6 +143,7 @@ export function SaveProgress({
   }, [focused, data, manual, collectionPlan])
   const reset = (id?: number) => {
     screen.stop()
+    stopWalk()
     select(id)
     setManual(undefined)
     showMap(undefined)
@@ -481,6 +485,7 @@ export function SaveProgress({
                           <button onClick={() => go('查漏补缺')}>查看收集清单</button>
                           <button
                             onClick={() => {
+                              stopWalk()
                               collect(undefined)
                               showMore(40)
                             }}
@@ -495,7 +500,10 @@ export function SaveProgress({
                             <select
                               aria-label="按什么目标继续"
                               value={target ?? ''}
-                              onChange={(e) => pick((e.target.value || undefined) as Key | undefined)}
+                              onChange={(e) => {
+                                stopWalk()
+                                pick((e.target.value || undefined) as Key | undefined)
+                              }}
                             >
                               <option value="">当前方案 · {plan.name}</option>
                               <optgroup label="临时目标 · 首领、支线或结局">
@@ -614,6 +622,10 @@ export function SaveProgress({
                                   </small>
                                   <h3>{a.name}</h3>
                                   <p>{a.detail}</p>
+                                  <HowToGet
+                                    id={a.collectionId ?? a.itemId}
+                                    openMap={(initial) => showMap({ initial })}
+                                  />
                                   {a.warnings.map((w) => (
                                     <p key={w} className="warn">
                                       {w}

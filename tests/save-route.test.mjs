@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { walkthroughFor } from '../src/save/walkthroughs.ts'
 import { blank } from '../src/journey/model.ts'
 import { derive, readIdea } from '../src/journey/goals.ts'
 import { engine, snapshot } from '../src/games/elden-ring/progress.ts'
@@ -103,6 +104,18 @@ test('交付任务道具前保留不可逆提醒，不把已经领取的奖励�
   assert.match(first.actions[0].warnings.join(''), /魔力对蝎/)
   const after = continueRoute(p, { done: ['joined', 'knife', 'charm'], pending: [] }, inventory(), stats)
   assert.doesNotMatch(after.actions[0].warnings.join(''), /魔力对蝎/)
+})
+test('周目方案里的取装备行动可以查走法，保留原来的收集确认方式', () => {
+  for (const name of ['夜与火之剑', '拉达冈的糜烂烙印', '陨石杖']) {
+    const p = blank()
+    const { intent } = readIdea('取得' + name, p.intent)
+    const source = derive(p, intent, []).plan
+    const action = continueRoute(source, { done: [], pending: [] }, inventory(), stats).actions.find(
+      (a) => a.name === '取得' + name,
+    )
+    assert.equal(walkthroughFor(action?.itemId)?.end.name, name)
+    assert.equal(action.collectionId, undefined)
+  }
 })
 test('背包有目标装备时跳过重复获取，不推断该角色的首领击杀记录', () => {
   const p = blank()

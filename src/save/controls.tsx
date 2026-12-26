@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { FileInput, PictureInPicture2, X } from 'lucide-react'
 import { localHandle, openSave, readOnce, watchSave, type Selection } from './watch.ts'
 import styles from './controls.css?inline'
+import { useWalk, WalkSteps } from './WalkGuide'
 import { MiniMap } from './MiniMap'
 import type { MapSettings } from './MapView'
 
@@ -223,6 +224,7 @@ export function FloatingGuide({
   settings: MapSettings
 }) {
   const [guide, setGuide] = useState<Guide>()
+  const { walk } = useWalk()
   const [route, showRoute] = useState(false)
   const [opening, setOpening] = useState(false)
   const [blocked, setBlocked] = useState(false)
@@ -308,7 +310,7 @@ export function FloatingGuide({
           <div className="guideSheet">
             <style>{styles}</style>
             <div>
-              <strong>{route ? title || '路线提示' : '周边小地图'}</strong>
+              <strong>{route ? walk?.route.end.name || title || '路线提示' : '周边小地图'}</strong>
               <small>{guide.pinned ? '置顶' : '普通窗口 · 不置顶'}</small>
               {!route && settings.source === 'online' && (
                 <button
@@ -329,6 +331,8 @@ export function FloatingGuide({
             </div>
             {!route ? (
               <MiniMap settings={settings} />
+            ) : walk ? (
+              <WalkSteps compact done={settings.completed.has(walk.route.end.collectionId!)} />
             ) : (
               <article aria-live="polite">
                 <p>{lines[0] || '请先生成路线'}</p>

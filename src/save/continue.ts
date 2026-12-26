@@ -26,6 +26,7 @@ export type Action = {
   detail: string
   confirm?: Key
   collectionId?: string
+  itemId?: string
   warnings: string[]
 }
 export function sameCharacter(prev: SaveSlot, next?: SaveSlot) {
@@ -223,6 +224,7 @@ export function continueRoute(
     }
     rows.push({
       id: 'gear-' + source.id,
+      itemId: item.id,
       name: '取得' + item.name,
       place: atlas[source.place].name,
       detail: source.note,

@@ -5,6 +5,7 @@ import { steps, engine } from '../games/elden-ring/progress'
 import { categories, countRegions, legendary, type Collection, type Entry } from './collection'
 import { outstanding } from './collectionRoute'
 import { mapPoints, type MapPoint } from './mapPoints'
+import { HowToGet } from './WalkGuide'
 import styles from './collection.css?inline'
 
 const groups: Record<string, string> = { items: '装备、法术和战灰', battle: '首领', grace: '赐福' }
@@ -242,6 +243,7 @@ export function CollectionPanel({
               <p>{row.detail}</p>
               {needs.length > 0 && <p>相关前置　{needs.map((k) => steps[k].name).join('、')}</p>}
               <p className="collectHelp">{row.reason}</p>
+              <HowToGet id={row.id} openMap={openMap} />
               {point && (
                 <button onClick={() => openMap(point)}>
                   <Map size={15} />

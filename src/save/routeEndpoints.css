@@ -1,0 +1,79 @@
+.routeEndpoint {
+  --accent: #82efdc;
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+  width: 31px;
+  height: 31px;
+  box-sizing: border-box;
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  box-shadow:
+    inset 0 0 0 2px #14201d,
+    0 0 0 2px #14201d,
+    0 2px 9px #0009;
+}
+.routeEndpoint[data-endpoint='B'] {
+  --accent: #ffcf80;
+}
+.routeEndpoint::after {
+  content: '';
+  position: absolute;
+  inset: 10px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px #14201d;
+}
+.routeEndpointLabel {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+  gap: 6px;
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  color: #fff9e9;
+  background: #0f1e1df7;
+  box-shadow: 0 2px 7px #0008;
+  padding: 3px;
+  font:
+    600 13px/1.4 system-ui,
+    sans-serif;
+}
+.routeEndpointLabel b {
+  text-align: center;
+  color: #10221c;
+  background: var(--accent);
+  border-radius: 3px;
+  width: 20px;
+  line-height: 20px;
+}
+.routeEndpointLabel span:first-of-type {
+  color: var(--accent);
+}
+.routeEndpointLabel span:last-child {
+  margin-right: 4px;
+}
+.routeEndpoint.above .routeEndpointLabel,
+.routeEndpoint.below .routeEndpointLabel {
+  left: 50%;
+  transform: translateX(-50%);
+}
+.routeEndpoint.above .routeEndpointLabel {
+  bottom: calc(100% + 7px);
+}
+.routeEndpoint.below .routeEndpointLabel {
+  top: calc(100% + 7px);
+}
+.routeEndpoint.left .routeEndpointLabel,
+.routeEndpoint.right .routeEndpointLabel {
+  top: 50%;
+  transform: translateY(-50%);
+}
+.routeEndpoint.left .routeEndpointLabel {
+  right: calc(100% + 7px);
+}
+.routeEndpoint.right .routeEndpointLabel {
+  left: calc(100% + 7px);
+}

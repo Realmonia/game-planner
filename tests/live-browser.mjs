@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
 import { readFile, mkdir } from 'node:fs/promises'
+import { walkthroughFor } from '../src/save/walkthroughs.ts'
 import { saveFixture } from './fixtures/save.mjs'
 const browser = await chromium.launch({ headless: true, channel: process.env.TEST_CHANNEL || 'chrome' })
 try {
@@ -52,6 +53,52 @@ try {
   await page.locator('.mapList button').first().click()
   await click('为此目标生成路线')
   await page.locator('[data-action="gear-0020A760/0"]').waitFor()
+  const [popup] = await Promise.all([page.context().waitForEvent('page'), click('打开攻略浮窗')])
+  const inPopup = (name) => popup.getByRole('button', { name, exact: true }).click()
+  await inPopup('路线')
+  await click('怎么去')
+  await click('下一步')
+  await popup
+    .locator('.walkInstruction')
+    .getByText(/第 2 \/ 4 步/)
+    .waitFor()
+  await inPopup('下一步')
+  await page
+    .locator('.walkInstruction')
+    .getByText(/第 3 \/ 4 步/)
+    .waitFor()
+  await click('关闭世界地图')
+  await inPopup('下一步')
+  await page.locator('[data-action="gear-0020A760/0"]').waitFor()
+  await click('怎么去')
+  await page
+    .locator('.walkInstruction')
+    .getByText(/第 4 \/ 4 步/)
+    .waitFor()
+  await click('为此目标生成路线')
+  await popup
+    .locator('.walkInstruction')
+    .getByText(/第 4 \/ 4 步/)
+    .waitFor()
+  await click('查漏补缺')
+  await page.getByLabel('查找收集目标').fill('陨石杖')
+  await click('为陨石杖生成路线')
+  await popup.locator('.walkInstruction').waitFor({ state: 'detached' })
+  await popup
+    .locator('article')
+    .getByText(/陨石杖/)
+    .first()
+    .waitFor()
+  await click('实时地图')
+  assert.equal(await page.locator('.walkSteps').count(), 0)
+  await click('查看陨石杖指引')
+  await inPopup('退出指引')
+  await page.locator('.mapDetail h3').getByText('陨石杖').waitFor()
+  assert.equal(await frame.getAttribute('data-scale'), '1')
+  const staff = walkthroughFor('01FB5AD0').end
+  assert.equal(+(await frame.getAttribute('data-x')), staff.x)
+  assert.equal(+(await frame.getAttribute('data-y')), staff.y)
+  await click('当前路线')
   await input.setInputFiles(sample(0x3c243300, 40))
   await page.waitForFunction(
     (old) =>
@@ -77,7 +124,13 @@ try {
   const sword = page.getByLabel('选择夜与火之剑')
   await query.fill('夜与火之剑')
   await sword.check()
+  await page.locator('.collectEntry summary').first().click()
+  await click('怎么去')
+  await inPopup('下一步')
+  await click('关闭世界地图')
   await character.selectOption('1')
+  await popup.locator('.walkInstruction').waitFor({ state: 'detached' })
+  await inPopup('关闭攻略浮窗')
   await page.locator('.livePage h2').getByText('当前路线').waitFor()
   await click('查漏补缺')
   assert.equal(await query.inputValue(), '')
@@ -87,7 +140,7 @@ try {
   await click('当前路线')
   assert.equal(await cards.count(), 0)
   assert.deepEqual(errors, [])
-  console.log('实时入口、完整备份比对、地图直达改线、切换位置、角色隔离和清除状态检查通过')
+  console.log('实时入口、完整备份比对、地图直达改线、浮窗切步、切换位置、角色隔离和清除状态检查通过')
 } finally {
   await browser.close()
 }

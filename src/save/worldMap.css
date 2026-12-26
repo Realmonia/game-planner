@@ -116,6 +116,45 @@
 .mapKinds button[aria-pressed='false'] {
   opacity: 0.6;
 }
+.walkChoices {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 8px;
+  font-size: 13px;
+}
+.walkChoices span,
+.walkHeading {
+  color: #f0d398;
+}
+.walkChoices button,
+.mapDetail button.mapHow {
+  background: #233b34;
+  color: #a2dfc0;
+  border: 1px solid #436455;
+  padding: 3px 9px;
+  min-height: 28px;
+}
+.mapDetail button.mapHow {
+  display: flex;
+  margin-top: 6px;
+}
+.walkHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  border-bottom: 1px solid #384e46;
+  padding-bottom: 6px;
+}
+.walkHeading button {
+  color: var(--dim);
+}
+.mapWalk h3 {
+  color: #ffebc4;
+  font: 600 21px var(--serif);
+  margin: 6px 0;
+}
 .mapListTitle {
   justify-content: space-between;
   color: #e7d7ab;
