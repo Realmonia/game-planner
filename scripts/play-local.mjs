@@ -29,7 +29,7 @@ export async function playLocal(path, html) {
     if (method === 'GET' && url === entry && (site === 'none' || site === 'same-origin')) {
       res.setHeader(
         'Content-Security-Policy',
-        "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+        "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob: https://raw.githubusercontent.com/EthanShoeDev/elden-ring-compass/43ea2265e0fc4afdbba4443eb3c21d2eec8c0556/packages/data/images/map-tiles/; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
       )
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(page)
       return

@@ -89,6 +89,12 @@ header:has(.saveOpen) {
   width: 38px;
   border: 1px solid var(--line);
 }
+.saveTitle .openWorldMap {
+  width: auto;
+  padding-inline: 12px;
+  margin-left: auto;
+  color: var(--gold);
+}
 .saveBody {
   padding: 20px 24px 28px;
   overflow: auto;

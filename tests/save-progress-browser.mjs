@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
-import { readFile, mkdtemp, writeFile, unlink, rmdir } from 'node:fs/promises'
+import { readFile, mkdtemp, writeFile, unlink, rmdir, rm } from 'node:fs/promises'
+import { localMap } from './fixtures/map.mjs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { chromium } from 'playwright-core'
@@ -9,11 +10,13 @@ import { saveFixture } from './fixtures/save.mjs'
 const browser = await chromium.launch({ headless: true, channel: process.env.TEST_CHANNEL || 'chrome' })
 const dir = await mkdtemp(join(tmpdir(), 'planner-check-'))
 const file = join(dir, 'ER0000.sl2')
+const maps = join(dir, 'map-tiles')
 const html = new URL('../dist/index.html', import.meta.url)
 const demo = (seconds, flags) =>
   saveFixture([
     {
       name: '选定角色',
+      ...locationData(seconds),
       seconds,
       flags,
       items: [
@@ -22,9 +25,20 @@ const demo = (seconds, flags) =>
       ],
     },
   ])
+function locationData(x) {
+  const mapId = 0x3c2a2400
+  const worldData = Buffer.alloc(81)
+  worldData.writeFloatLE(x - 390, 20)
+  worldData.writeUInt32LE(mapId, 32)
+  return { mapId, worldData }
+}
 let local
 try {
   const context = await browser.newContext({ viewport: { width: 1366, height: 780 } })
+  const requests = []
+  context.on('request', (request) => {
+    if (request.url().startsWith('https:')) requests.push(request.url())
+  })
   const page = await context.newPage()
   page.setDefaultTimeout(9000)
   const errors = []
@@ -74,6 +88,16 @@ try {
   const [popup] = await Promise.all([context.waitForEvent('page'), btn('打开攻略浮窗').click()])
   await open()
   await read()
+  assert.equal(requests.length, 0)
+  await btn('世界地图').click()
+  await localMap(page, maps)
+  await btn('关闭世界地图').click()
+  await popup.locator('.miniFrame[data-x="3652"] .mapCenter.save').waitFor()
+  await popup.waitForFunction(
+    () => document.querySelector('img[data-tile="M00/base/6/28/14.webp"]')?.naturalWidth === 256,
+    undefined,
+    { timeout: 5500 },
+  )
   await picker.selectOption('godrick')
   await action('godrick').waitFor()
   assert.equal(await action('iron').count(), 0)
@@ -84,6 +108,8 @@ try {
   await writeFile(file, demo(430, [10000850, 10000800]))
   await sync.check()
   await action('godrick').waitFor({ state: 'detached' })
+  await popup.locator('.miniFrame[data-x="3752"] .mapCenter.save').waitFor()
+  await popup.getByRole('button', { name: '路线', exact: true }).click()
   await popup.getByText(/当前没有待办行动/).waitFor()
   assert.equal(await picker.inputValue(), 'godrick')
   await sync.uncheck()
@@ -99,6 +125,7 @@ try {
   await btn('清除存档进度').click()
   assert.equal(await character.count(), 0)
   assert.equal(await sync.isEnabled(), false)
+  assert.deepEqual(requests, [])
   assert.deepEqual(errors, [])
   console.log('桌面存档检查通过，覆盖多角色、临时目标、持有物品、同步改线、浮窗、回退保护和清除。')
 } finally {
@@ -108,5 +135,6 @@ try {
   await unlink(file).catch((e) => {
     if (e.code !== 'ENOENT') throw e
   })
+  await rm(maps, { recursive: true, force: true })
   await rmdir(dir)
 }

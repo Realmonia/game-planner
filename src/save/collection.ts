@@ -68,6 +68,10 @@ export type Entry = {
 }
 type Events = ReturnType<typeof readEvents>
 const kinds = new Map(equipment.map((item) => [item, choices(item).filter((p) => p.local !== 'start')]))
+export function pickupHint(id: string) {
+  const item = equipment.find((item) => item.id === id)
+  return hints[id] ?? (item && kinds.get(item)?.[0]?.note)
+}
 const bossKeys = Object.keys(bossFlags) as Key[]
 const locations = Object.entries(graceFlags).map(([id, name]) => ({
   id: +id,

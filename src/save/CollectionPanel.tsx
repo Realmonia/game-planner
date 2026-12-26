@@ -4,7 +4,7 @@ import { atlas, ids, type Id } from '../games/elden-ring/world'
 import { steps, engine } from '../games/elden-ring/progress'
 import { categories, countRegions, legendary, type Collection, type Entry } from './collection'
 import { outstanding } from './collectionRoute'
-import { RegionMap } from './RegionMap'
+import { mapPoints, type MapPoint } from './mapPoints'
 import styles from './collection.css?inline'
 
 const groups: Record<string, string> = { items: '装备、法术和战灰', battle: '首领', grace: '赐福' }
@@ -20,21 +20,20 @@ export function CollectionPanel({
   marked,
   toggle,
   onCollect,
-  next,
+  openMap,
   canPlan,
 }: {
   catalog: Collection
   marked: ReadonlySet<string>
   toggle: (id: string) => void
   onCollect: (ids: string[], title: string) => void
-  next?: Id
+  openMap: (point?: MapPoint) => void
   canPlan: boolean
 }) {
   const [kind, category] = useState('')
   const [region, setRegion] = useState<Id>()
   const [query, search] = useState('')
   const [state, show] = useState('remaining')
-  const [map, openMap] = useState(false)
   const [limit, more] = useState(24)
   const [selection, select] = useState<string[]>([])
   const groupsFor = (entry: Entry, k: string) => {
@@ -104,9 +103,9 @@ export function CollectionPanel({
         数字按当前库存和存档记录统计。未找到的物品可能已卖出或转交。手动确认仅用于这次规划。
       </p>
       <div className="collectFilter">
-        <button className="collectMapToggle" aria-expanded={map} onClick={() => openMap(!map)}>
+        <button className="collectMapToggle" onClick={() => openMap()}>
           <Map size={16} />
-          {map ? '收起地图' : '地区地图'}
+          查看地图
         </button>
         <select
           aria-label="收集地区"
@@ -156,7 +155,6 @@ export function CollectionPanel({
         </label>
         <button onClick={reset}>重置</button>
       </div>
-      {map && <RegionMap counts={counts} selected={region} onSelect={changeRegion} next={next} />}
       {region && (
         <p className="collectArea">
           <b>{atlas[region].name}</b>　{atlas[region].summary}
@@ -217,6 +215,7 @@ export function CollectionPanel({
           (k) => engine.value(catalog.base, k) !== true && row.kind !== 'battle',
         )
         const isMarked = status(row) === 'marked'
+        const point = mapPoints.find((p) => p.collectionId === row.id)
         return (
           <div className="collectEntry" key={row.id} data-entry={row.id}>
             {canPlan && eligible(row) ? (
@@ -243,6 +242,12 @@ export function CollectionPanel({
               <p>{row.detail}</p>
               {needs.length > 0 && <p>相关前置　{needs.map((k) => steps[k].name).join('、')}</p>}
               <p className="collectHelp">{row.reason}</p>
+              {point && (
+                <button onClick={() => openMap(point)}>
+                  <Map size={15} />
+                  在地图上查看
+                </button>
+              )}
               {canPlan && row.kind !== 'battle' && row.status !== 'done' && (
                 <button onClick={() => toggle(row.id)}>
                   {isMarked ? '撤销手动确认' : '手动确认已收集'}
