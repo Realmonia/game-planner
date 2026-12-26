@@ -11,6 +11,7 @@ const checks = [
   ['tests/save-progress-browser.mjs'],
   ['tests/collection-browser.mjs'],
   ['tests/world-map-browser.mjs'],
+  ['tests/screen-browser.mjs'],
   ['tests/equipment-browser.mjs'],
   ['tests/route-readiness-browser.mjs'],
   ['tests/trial-browser.mjs'],
