@@ -11,11 +11,12 @@ const effects = (stats: number[]) =>
 const list = (stats: number[]) =>
   stats.flatMap((n, i) => (n ? [weaponStats[i] + ' ' + n] : [])).join('、')
 
-export function Scaling({ inventory, stats }: { inventory: Inventory; stats: number[] }) {
-  const held = inventory.gear
+const emptyGear: Inventory['gear'] = new Map()
+export function Scaling({ inventory, stats }: { inventory?: Inventory; stats: number[] }) {
+  const held = inventory?.gear ?? emptyGear
   const mine = scalingWeapons.filter((x) => held.has(x.id))
   const others = scalingWeapons.filter((x) => !held.has(x.id))
-  const start = stats.slice(3, 8)
+  const start = stats.slice(-5)
   const [id, pick] = useState(() => {
     const usable = mine.filter((x) => x.req?.every((n, i) => start[i] >= n))
     const best = usable.sort((a, b) => held.get(b.id)!.carriedLevel - held.get(a.id)!.carriedLevel)[0]
@@ -57,7 +58,7 @@ export function Scaling({ inventory, stats }: { inventory: Inventory; stats: num
               ))}
             </optgroup>
           )}
-          <optgroup label="其他可试算装备">
+          <optgroup label={inventory ? '其他可试算装备' : '可试算装备'}>
             {others.map((x) => (
               <option value={x.id} key={x.id}>
                 {x.name}
@@ -112,7 +113,7 @@ export function Scaling({ inventory, stats }: { inventory: Inventory; stats: num
       <section className="powerTest">
         <style>{styles}</style>
         {fields}
-        <p>数据超出可用范围，无法试算。</p>
+        <p>请将五项基础属性都设为 1 到 99 之间的整数。</p>
       </section>
     )
 
@@ -317,7 +318,8 @@ export function Scaling({ inventory, stats }: { inventory: Inventory; stats: num
       )}
       <p className="powerCaption">
         按 1.17
-        参数估算，合计后向下取整。只比较面板，未计算战技动作、出血、增伤效果或敌人防御，不能直接推算实际伤害。试算不会修改游戏存档。
+        参数估算，合计后向下取整。只比较面板，未计算战技动作、出血、增伤效果或敌人防御，不能直接推算实际伤害。
+        {inventory && '试算不会修改游戏存档。'}
       </p>
     </section>
   )

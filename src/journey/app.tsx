@@ -1,5 +1,11 @@
 import { RegressionCheck } from './RegressionCheck'
-import { SaveProgress } from '../save/SaveProgress'
+import { SectionMenu } from './SectionMenu'
+import { OfflineTools } from './OfflineTools'
+import { readOfflineMarks } from './offlineCollection'
+import { OfflineMap } from '../save/WorldMap'
+import type { MapSource } from '../save/mapTiles'
+import type { MapPoint } from '../save/mapPoints'
+import { Map as MapIcon, BookOpenText, Shield, Calculator } from 'lucide-react'
 import { ReleaseNotes } from './ReleaseNotes'
 import { travelGate, travelOptions } from '../games/elden-ring/itinerary'
 import { rules } from '../games/elden-ring/progress'
@@ -59,6 +65,8 @@ import {
 } from './model'
 import Atlas from './Atlas'
 import GoalEditor from './GoalEditor'
+import { OutfitEditor } from './OutfitEditor'
+import { editorFor } from './goals'
 import { derive, requestOf, listFor, validIntent, type Editor } from './goals'
 import { label } from '../planning/model'
 import { book } from '../planning/ledger'
@@ -83,6 +91,15 @@ const tabs = [
   ['plan', '路线规划', '规划', Network],
   ['run', '执行清单', '清单', ListChecks],
 ] as const
+const sections = [
+  ['map', '世界地图', MapIcon],
+  ['guide', '攻略查询', BookOpenText],
+  ['planner', '目标与路线', Network],
+  ['outfit', '装备配装', Shield],
+  ['stats', '属性计算', Calculator],
+  ['collection', '收集清单', ListChecks],
+] as const
+type Section = (typeof sections)[number][0]
 const origin = nodes[0].id
 // Navigation restores a location, never the plan or a pending edit.
 function navigate(from: Session, to: Session): Session {
@@ -168,6 +185,17 @@ type Desk = {
 export default function JourneyApp() {
   const [library, showLibrary] = useState<{ error?: string }>()
   const [start] = useState(initialState)
+  const [section, openSection] = useState<Section>('planner')
+  const [point, focusPoint] = useState<MapPoint>()
+  const [mapReturn, setMapReturn] = useState<'guide' | 'collection'>()
+  const tool = section === 'map' ? mapReturn : section
+  const [source, setSource] = useState<MapSource>()
+  const planner = section === 'planner'
+  const openMap = (initial?: MapPoint) => {
+    setMapReturn(section === 'guide' || section === 'collection' ? section : undefined)
+    focusPoint(initial)
+    openSection('map')
+  }
   const [s, set] = useState(start.state),
     [undo, stack] = useState<Session[]>([])
   const storage = useJourneyStorage(start, s)
@@ -180,6 +208,8 @@ export default function JourneyApp() {
     j.items.find((v) => v.id === s.anchor) ?? j.items.find((v) => v.id === s.selected) ?? j.items[0]
   const previous = s.trail?.at(-1)
   const goBack = () => {
+    if (section === 'map' && mapReturn) return openSection(mapReturn)
+    if (!planner) return openSection('planner')
     if (!previous) return
     set((v) => ({
       ...v,
@@ -192,6 +222,7 @@ export default function JourneyApp() {
     }))
   }
   const setPage = (page: Page) => {
+    openSection('planner')
     if (page === s.page) return
     // A removed visit may have been restored by undo or re-selection during editing.
     set((v) => {
@@ -270,7 +301,10 @@ export default function JourneyApp() {
     else modal.current?.close()
   }, [change])
   useEffect(() => {
-    const go = () => set((v) => destination(v))
+    const go = () => {
+      openSection('planner')
+      set((v) => destination(v))
+    }
     window.addEventListener('hashchange', go)
     return () => window.removeEventListener('hashchange', go)
   }, [])
@@ -286,6 +320,7 @@ export default function JourneyApp() {
       confirm('载入「' + showcase.name + '」？会替换本机当前周目，刷新前可以撤销。')
     ) {
       stack([...undo.slice(-49), s])
+      openSection('planner')
       set(session(openJourney(readPlan(JSON.stringify(showcase))), s.page))
     }
   }
@@ -350,8 +385,16 @@ export default function JourneyApp() {
           <button
             className="pageBack"
             aria-label="返回上一页"
-            title={previous ? '返回' + tabs.find(([id]) => id === previous.page)![1] : '没有上一页'}
-            disabled={!previous}
+            title={
+              section === 'map' && mapReturn
+                ? '返回查看地图前的页面'
+                : !planner
+                  ? '返回规划'
+                  : previous
+                    ? '返回' + tabs.find(([id]) => id === previous.page)![1]
+                    : '没有上一页'
+            }
+            disabled={planner && !previous}
             onClick={goBack}
           >
             <ArrowLeft />
@@ -396,7 +439,7 @@ export default function JourneyApp() {
             <button
               key={id}
               aria-label={label}
-              aria-current={s.page === id ? 'page' : undefined}
+              aria-current={planner && s.page === id ? 'page' : undefined}
               onClick={() => setPage(id)}
             >
               <Icon />
@@ -406,7 +449,6 @@ export default function JourneyApp() {
           ))}
         </nav>
         <div className="actions">
-          <SaveProgress plan={p} journey={j} editing={!!s.draft} />
           {canSave ? (
             <span role="status">
               <button className="savePlan" onClick={save} title={hint} aria-label="保存方案">
@@ -496,6 +538,7 @@ export default function JourneyApp() {
           }}
           close={() => showLibrary(undefined)}
           load={(file) => {
+            openSection('planner')
             const plan = openJourney(file)
             stack([...undo.slice(-49), s])
             const loaded = { ...session(plan, 'plan'), fileId: file.id }
@@ -503,41 +546,92 @@ export default function JourneyApp() {
           }}
         />
       )}
-      {s.page === 'goals' ? (
-        <GoalEditor
-          p={p}
-          j={j}
-          draft={s.draft}
-          update={(draft) => set((v) => ({ ...v, draft }))}
-          sample={sample}
-          open={() => setPage('plan')}
-          submit={(next) => (j.items.length ? preview(next) : apply(next, true))}
-        />
-      ) : !j.items.length ? (
-        <main className="emptyJourney">
-          <h2>还没有路线</h2>
-          <p>先选一个想完成的目标，再生成本次行程。</p>
-          <button className="primary" onClick={() => setPage('goals')}>
-            选择周目目标
-            <ArrowRight />
-          </button>
-        </main>
-      ) : s.page === 'plan' ? (
-        j.seq.length ? (
-          <Planner {...desk} />
-        ) : (
-          <main className="emptyJourney">
-            <h2>{j.phases[0] ?? '开局配装'}</h2>
-            <p>没有需要推进的主线步骤。按地点查看获取方式。</p>
-            <button className="primary" onClick={() => setPage('run')}>
-              查看执行清单
-              <ArrowRight />
-            </button>
-          </main>
-        )
-      ) : (
-        <Run {...desk} />
-      )}
+      <div className="editionBody">
+        <SectionMenu
+          edition="离线攻略"
+          items={sections}
+          current={section}
+          compact={planner && s.page !== 'goals'}
+          choose={(next) => {
+            if (next === 'map') return openMap()
+            openSection(next)
+          }}
+        >
+          <small>本地使用 · 手动记录</small>
+        </SectionMenu>
+        <div className="editionContent">
+          {(tool === 'guide' || tool === 'stats' || tool === 'collection') && (
+            <div className="editionContent" hidden={section === 'map'}>
+              <OfflineTools key={tool} page={tool} openMap={openMap} />
+            </div>
+          )}
+          {section === 'map' ? (
+            <OfflineMap
+              initial={point}
+              source={source}
+              setSource={setSource}
+              marked={readOfflineMarks()}
+            />
+          ) : section === 'outfit' ? (
+            <main className="goals scroll">
+              <div className="goalsBody">
+                <section className="hero">
+                  <h1>装备配装</h1>
+                  <p>和当前方案共用一套装备。选好后回到目标页，核对获取方式与路线变化。</p>
+                </section>
+                <OutfitEditor
+                  value={(s.draft ?? editorFor(p)).intent.outfit}
+                  onChange={(outfit) =>
+                    set((v) => {
+                      const draft = v.draft ?? editorFor(v.plan)
+                      return { ...v, draft: { ...draft, intent: { ...draft.intent, outfit } } }
+                    })
+                  }
+                />
+                <div>
+                  <button className="primary" onClick={() => setPage('goals')}>
+                    核对目标与路线 <ArrowRight />
+                  </button>
+                </div>
+              </div>
+            </main>
+          ) : !planner ? null : s.page === 'goals' ? (
+            <GoalEditor
+              p={p}
+              j={j}
+              draft={s.draft}
+              update={(draft) => set((v) => ({ ...v, draft }))}
+              sample={sample}
+              open={() => setPage('plan')}
+              submit={(next) => (j.items.length ? preview(next) : apply(next, true))}
+            />
+          ) : !j.items.length ? (
+            <main className="emptyJourney">
+              <h2>还没有路线</h2>
+              <p>先选一个想完成的目标，再生成本次行程。</p>
+              <button className="primary" onClick={() => setPage('goals')}>
+                选择周目目标
+                <ArrowRight />
+              </button>
+            </main>
+          ) : s.page === 'plan' ? (
+            j.seq.length ? (
+              <Planner {...desk} />
+            ) : (
+              <main className="emptyJourney">
+                <h2>{j.phases[0] ?? '开局配装'}</h2>
+                <p>没有需要推进的主线步骤。按地点查看获取方式。</p>
+                <button className="primary" onClick={() => setPage('run')}>
+                  查看执行清单
+                  <ArrowRight />
+                </button>
+              </main>
+            )
+          ) : (
+            <Run {...desk} />
+          )}
+        </div>
+      </div>
       <dialog ref={modal} className="dialog" aria-label="预览改线" onCancel={() => preview(undefined)}>
         {change && diff && (
           <>

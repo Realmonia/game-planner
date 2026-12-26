@@ -22,6 +22,7 @@ export function CollectionPanel({
   onCollect,
   openMap,
   canPlan,
+  offline = false,
 }: {
   catalog: Collection
   marked: ReadonlySet<string>
@@ -29,6 +30,7 @@ export function CollectionPanel({
   onCollect: (ids: string[], title: string) => void
   openMap: (point?: MapPoint) => void
   canPlan: boolean
+  offline?: boolean
 }) {
   const [kind, category] = useState('')
   const [region, setRegion] = useState<Id>()
@@ -100,7 +102,9 @@ export function CollectionPanel({
       <div className="collectTotals">{Object.entries(groups).map(([k, label]) => stat(k, label))}</div>
       <div className="collectSeries">{Object.keys(legendary).map((k) => stat(k, k))}</div>
       <p className="collectHelp">
-        数字按当前库存和存档记录统计。未找到的物品可能已卖出或转交。手动确认仅用于这次规划。
+        {offline
+          ? '勾选左侧方框可指定路线目标。点右侧按钮记录已完成的收集，点「已确认」可查看和撤销。'
+          : '数字按当前库存和存档记录统计。未找到的物品可能已卖出或转交。手动确认仅用于这次规划。'}
       </p>
       <div className="collectFilter">
         <button className="collectMapToggle" onClick={() => openMap()}>
@@ -241,28 +245,48 @@ export function CollectionPanel({
               </summary>
               <p>{row.detail}</p>
               {needs.length > 0 && <p>相关前置　{needs.map((k) => steps[k].name).join('、')}</p>}
-              <p className="collectHelp">{row.reason}</p>
+              {row.reason && <p className="collectHelp">{row.reason}</p>}
               {point && (
                 <button onClick={() => openMap(point)}>
                   <Map size={15} />
                   在地图上查看
                 </button>
               )}
-              {canPlan && row.kind !== 'battle' && row.status !== 'done' && (
+              {!offline && canPlan && row.kind !== 'battle' && row.status !== 'done' && (
                 <button onClick={() => toggle(row.id)}>
                   {isMarked ? '撤销手动确认' : '手动确认已收集'}
                 </button>
               )}
             </details>
-            {canPlan && eligible(row) && (
-              <button
-                className="collectOne"
-                aria-label={'为' + row.name + '生成路线'}
-                onClick={() => onCollect([row.id], row.name)}
-              >
-                单独规划
-              </button>
-            )}
+            <div className="collectActions">
+              {canPlan && eligible(row) && (
+                <button
+                  className="collectOne"
+                  aria-label={'为' + row.name + '生成路线'}
+                  onClick={() => onCollect([row.id], row.name)}
+                >
+                  单独规划
+                </button>
+              )}
+              {offline && (
+                <button
+                  aria-label={'确认完成' + row.name}
+                  aria-pressed={marked.has(row.id)}
+                  onClick={() => {
+                    if (selected) select(selection.filter((x) => x !== row.id))
+                    toggle(row.id)
+                  }}
+                >
+                  {marked.has(row.id)
+                    ? '撤销确认'
+                    : row.kind === 'battle'
+                      ? '已击败'
+                      : row.kind === 'grace'
+                        ? '已点亮'
+                        : '已收集'}
+                </button>
+              )}
+            </div>
           </div>
         )
       })}

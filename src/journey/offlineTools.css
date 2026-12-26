@@ -1,0 +1,233 @@
+.offlineTools {
+  min-width: 0;
+  height: 100%;
+  overflow: hidden;
+  background: linear-gradient(150deg, #182b27, transparent 430px);
+}
+.offlineTools :is(input[type='search'], input[type='number'], select) {
+  border: 1px solid #486056;
+  background: #0f1a19;
+  border-radius: 5px;
+  padding: 7px 10px;
+  min-width: 0;
+  max-width: 100%;
+  color: #f0eddd;
+  font-variant-numeric: tabular-nums;
+}
+.offlineTools details p {
+  margin: 8px 0;
+}
+.offlineTools summary {
+  cursor: pointer;
+  color: var(--gold);
+  padding: 10px 0;
+}
+.offlineContent,
+.offline-guide {
+  padding: clamp(16px, 2vw, 32px) clamp(16px, 3vw, 50px);
+}
+.offlineContent {
+  overflow: auto;
+  height: 100%;
+  padding-inline: max(calc((100% - 1020px) / 2), 20px);
+}
+.offlineTitle,
+.guideTop,
+.guideGroups,
+.guideTop label,
+.offlineTools .collectFilter label,
+.offlineTools .collectActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.offlineTitle,
+.guideTop {
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  margin-bottom: 20px;
+}
+.offlineTitle small {
+  font-size: 13px;
+}
+.offline-guide {
+  display: flex;
+  flex-direction: column;
+}
+.guideTop label {
+  flex: 1;
+  min-width: min(100%, 230px);
+  max-width: 460px;
+  position: relative;
+}
+.guideTop label svg {
+  position: absolute;
+  left: 12px;
+  color: var(--dim);
+}
+.offlineTools .guideTop input[type='search'] {
+  width: 100%;
+  padding-left: 38px;
+}
+.guideGroups {
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+.guideGroups button {
+  border: 1px solid var(--line);
+  padding-inline: 14px;
+}
+.guideGroups button[aria-pressed='true'] {
+  background: #332f22;
+  color: var(--gold);
+  border-color: #a99463;
+}
+.guideGroups small {
+  margin-left: auto;
+}
+.guideColumns {
+  display: grid;
+  grid-template-columns: clamp(238px, 30%, 350px) minmax(0, 1fr);
+  flex: 1;
+  min-height: 0;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  overflow: hidden;
+  background: #111f1e;
+}
+.guideResults,
+.guideColumns article {
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.guideResults {
+  border-right: 1px solid var(--line);
+  background: #101b1b;
+}
+.guideResults button {
+  width: 100%;
+  border-radius: 0;
+  border-bottom: 1px solid #2a3a36;
+  padding: 13px 15px;
+  text-align: left;
+  justify-content: space-between;
+}
+.guideResults button svg {
+  color: var(--dim);
+}
+.guideResults small {
+  display: block;
+  margin-top: 4px;
+}
+.guideResults button[aria-pressed='true'] {
+  color: var(--gold);
+  box-shadow: inset 3px 0 var(--gold);
+  background: #213631;
+}
+.guideColumns article {
+  padding: clamp(18px, 2.2vw, 36px);
+}
+.guideColumns article h2,
+.offlineRoute h2 {
+  color: var(--gold);
+  margin-bottom: 10px;
+}
+.guideColumns article > h3 {
+  color: var(--mint);
+  margin-top: 22px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+.offlineTools .offlineSteps {
+  padding-left: 28px;
+  margin: 0;
+}
+.offlineSteps li {
+  padding: 15px 0 15px 7px;
+  border-bottom: 1px solid var(--line);
+}
+.offlineSteps li::marker {
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+}
+.offlineSteps h3 {
+  margin: 4px 0;
+  color: #f5eddb;
+}
+.offlineSteps button,
+.offlineRoute > button {
+  margin: 8px 10px 0 0;
+  padding-inline: 10px;
+  border: 1px solid var(--line);
+  color: var(--mint);
+}
+.offlineTools .collectPlan {
+  top: 0;
+}
+.offlineTools .collectEntry details[open] button svg {
+  transform: none;
+}
+.offlineTools .collectEntry .done {
+  color: var(--mint);
+}
+.offlineTools .collectActions {
+  margin-block: 6px;
+  justify-content: flex-end;
+  min-width: 142px;
+}
+.offlineTools .collectOne {
+  margin: 0;
+}
+.offlineRoute > button {
+  margin: 0 0 16px;
+}
+.offlineAttributes {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 12px;
+  margin-bottom: 20px;
+}
+.offlineAttributes label {
+  min-width: 0;
+  color: var(--mint);
+}
+.offlineAttributes input {
+  width: 100%;
+  margin-top: 5px;
+}
+.offlineTools .powerFields label {
+  display: grid;
+}
+@media (max-width: 850px) {
+  .guideColumns {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(100px, 32%) minmax(0, 1fr);
+  }
+  .guideResults {
+    border: none;
+    border-bottom: 1px solid var(--line);
+  }
+  .guideGroups {
+    gap: 4px;
+  }
+  .guideGroups button {
+    padding-inline: 8px;
+  }
+  .offlineTools .collectEntry {
+    grid-template-columns: 16px minmax(0, 1fr);
+  }
+  .offlineTools .collectEntry summary {
+    grid-template-columns: auto 1fr auto;
+  }
+  .offlineTools .collectEntry summary span {
+    grid-row: 2;
+    grid-column: 2 / -1;
+  }
+  .offlineTools .collectActions {
+    grid-column: 2;
+    margin-top: 0;
+  }
+  .offlineAttributes {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
