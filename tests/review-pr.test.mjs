@@ -40,6 +40,59 @@ test('a change to the AI guide alone prompts review without blocking the PR', ()
   assert.match(report(result), /评审指令/)
 })
 
+test('branch names are advisory and never decide the release impact or echo input', () => {
+  for (const type of [
+    'feat',
+    'fix',
+    'perf',
+    'chore',
+    'docs',
+    'test',
+    'refactor',
+    'ci',
+    'build',
+    'style',
+  ]) {
+    const options = { title: type + '(planner): change', files: ['README.md'] }
+    assert.deepEqual(check({ ...options, branch: type + '/route-2' }), check(options))
+  }
+  for (const branch of [
+    'feature/demo',
+    'bugfix/a',
+    'chore/',
+    'fix/a/b',
+    'fix/Two',
+    'fix/$(untrusted)',
+  ]) {
+    const result = check({ branch })
+    assert.deepEqual(result.errors, [])
+    assert.match(report(result), /类型\/短主题/)
+    assert.doesNotMatch(report(result), /untrusted/)
+  }
+  const mismatch = check({ branch: 'feat/route' })
+  assert.match(report(mismatch), /分支类型和标题不同/)
+  assert.equal(mismatch.impact, 'patch')
+})
+
+test('scope cues are independent of branch naming and do not turn into approval or failure', () => {
+  for (const options of [
+    { files: ['src/save/reader.ts'], title: 'chore: sync', branch: 'chore/sync' },
+    { files: ['src/map/ScreenCapture.tsx'] },
+    { files: ['src/map/WorldMap.tsx'] },
+    { title: 'fix(storage)!: replace format' },
+  ]) {
+    const result = check(options)
+    assert.equal(result.scopeCheck, true)
+    assert.match(report(result), /优先核对产品边界/)
+    assert.deepEqual(result.errors, [])
+  }
+  assert.equal(
+    check({ files: ['docs/roadmap.md', '.agents/skills/planner-pr/SKILL.md'] }).scopeCheck,
+    false,
+  )
+  assert.equal(check({ title: 'feat: planned change' }).scopeCheck, false)
+})
+
 test('version changes are reserved for isolated release PRs', () => {
   const after = { ...baseline, version: '0.5.0' }
   const files = ['package.json', 'package-lock.json', 'CHANGELOG.md']
@@ -92,10 +145,11 @@ test('CLI uses the common ancestor, ignores PR prose and does not run code from 
   manifest('0.4.1')
   commit('chore(release): v0.4.1')
   const inspect = (...args) => run(cwd, ['--base', 'main', '--head', 'feature', ...args])
-  const first = inspect('--title', 'fix: <img src=untrusted> $(echo x)')
+  const first = inspect('--title', 'fix: <img src=untrusted> $(echo x)', '--branch=feature/untrusted')
   assert.equal(first.status, 0, first.stderr)
   assert.match(first.stdout, /1 个差异文件/)
   assert.match(first.stdout, /v0\.4\.2/)
+  assert.match(first.stdout, /类型\/短主题/)
   assert.doesNotMatch(first.stdout, /untrusted|echo x/)
   assert.equal(readFileSync(summary, 'utf8').trim(), first.stdout.trim())
   git('switch', 'feature')

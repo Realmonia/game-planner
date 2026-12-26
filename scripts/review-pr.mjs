@@ -1,7 +1,7 @@
 import { appendFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 import { isDeepStrictEqual, parseArgs } from 'node:util'
-import { classifyTitle, git, nextVersion, resolveRef } from './release-plan.mjs'
+import { changeTypes, classifyTitle, git, nextVersion, resolveRef, titleType } from './release-plan.mjs'
 
 // These paths identify review topics. They do not authorize changes to a milestone.
 const topics = [
@@ -10,9 +10,13 @@ const topics = [
     '计划与架构有修改。对照目标分支的原决定，单列范围变动。',
   ],
   [/^src\/(storage|planning)\//, '检查旧方案兼容、重排及原方案保留。涉及实玩调整时对照 P5。'],
-  [/^src\/save\//, '分开评估 P5 的进度重算和 P7 的可选读档，验证不提供存档时的基本流程。'],
-  [/^src\/.*(?:screen|overlay|capture|window)/i, '核对外部窗口、授权、停止及离线回退是否受影响。'],
-  [/^src\/.*(?:mapview|worldmap|maptiles)/i, '对照 P7 精细地图范围，检查地图来源与离线体验。'],
+  [/^src\/save\//, '分开评估 P5 的进度重算和 P7 的可选读档，验证不提供存档时的基本流程。', 'scope'],
+  [
+    /^src\/.*(?:screen|overlay|capture|window)/i,
+    '核对外部窗口、授权、停止及离线回退是否受影响。',
+    'scope',
+  ],
+  [/^src\/.*(?:mapview|worldmap|maptiles)/i, '对照 P7 精细地图范围，检查地图来源与离线体验。', 'scope'],
   [/^src\/games\//, '检查游戏专属数据、来源和前置条件，补可达与不可达用例。'],
   [/^src\/journey\//, '检查周目目标、路线与清单是否保持一致，并复核桌面交互。'],
   [
@@ -53,10 +57,21 @@ function readRelease(ref) {
   return { version, pkg, lock }
 }
 
-export function reviewChange({ base, head, title, files, before, after, current }) {
+export function reviewChange({ base, head, title, branch, files, before, after, current }) {
   const release = releaseTitle.exec(title)
   const impact = classifyTitle(title)
-  const notes = topics.filter(([pattern]) => files.some((f) => pattern.test(f))).map(([, text]) => text)
+  const matched = topics.filter(([pattern]) => files.some((f) => pattern.test(f)))
+  const notes = matched.map(([, text]) => text)
+  const scopeCheck = impact === 'breaking' || matched.some(([, , kind]) => kind === 'scope')
+  if (branch !== undefined) {
+    const type = /^([a-z]+)\/[a-z0-9]+(?:-[a-z0-9]+)*$/.exec(branch)?.[1]
+    if (!changeTypes.has(type))
+      notes.push(
+        '新分支请按贡献指南使用 类型/短主题，例如 feat/route-map、fix/reset-filter。已有 PR 可沿用。',
+      )
+    else if (changeTypes.has(titleType(title)) && type !== titleType(title))
+      notes.push('分支类型和标题不同，请核对主要改动。版本影响按最终 Squash 标题判断。')
+  }
   const errors = []
   if (
     !isDeepStrictEqual(before.pkg.dependencies, after.pkg.dependencies) ||
@@ -102,13 +117,14 @@ export function reviewChange({ base, head, title, files, before, after, current 
     current,
     version: after.version,
     release: !!release,
+    scopeCheck,
     impact,
     notes,
     errors,
   }
 }
 
-export function inspect({ base = 'origin/main', head = 'HEAD', title }) {
+export function inspect({ base = 'origin/main', head = 'HEAD', title, branch }) {
   const target = resolveRef(base)
   const tip = resolveRef(head)
   let fork
@@ -124,6 +140,7 @@ export function inspect({ base = 'origin/main', head = 'HEAD', title }) {
   return reviewChange({
     base: target.slice(0, 12),
     head: tip.slice(0, 12),
+    branch,
     files,
     before,
     after: readRelease(tip),
@@ -146,6 +163,7 @@ export function report(r) {
   return [
     '## ' + (r.errors.length ? '请先修正发布文件' : '版本检查通过') + ' · ' + r.files + ' 个差异文件',
     '',
+    ...(r.scopeCheck ? ['**优先核对产品边界** · 对照已确认范围，只有未决取舍才请维护者决定。', ''] : []),
     '目标 ' + r.base + ' · 分支 ' + r.head + ' · 主干 v' + r.current + ' · 分支 v' + r.version,
     '',
     '版本影响 · ' + summary,
@@ -153,14 +171,19 @@ export function report(r) {
     ...r.errors.map((s) => '- **需修正** ' + s),
     ...r.notes.map((s) => '- ' + s),
     '',
-    '以上按标题、版本文件和改动路径初筛。需要产品评审时，在可信主干运行 Codex 技能 `$planner-review`，提供分支和想验证的玩法。',
+    '自动初筛只提供线索。产品预审请对照目标分支和维护者决定，参见 CONTRIBUTING.md。',
   ].join('\n')
 }
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
   try {
     const { values } = parseArgs({
-      options: { base: { type: 'string' }, head: { type: 'string' }, title: { type: 'string' } },
+      options: {
+        base: { type: 'string' },
+        head: { type: 'string' },
+        title: { type: 'string' },
+        branch: { type: 'string' },
+      },
     })
     const result = inspect(values)
     const text = report(result)

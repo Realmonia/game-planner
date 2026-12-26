@@ -24,5 +24,6 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          HEAD_BRANCH: ${{ github.event.pull_request.head.ref }}
           PR_TITLE: ${{ github.event.pull_request.title }}
-        run: node scripts/review-pr.mjs --base "$BASE_SHA" --head "$HEAD_SHA" --title="$PR_TITLE"
+        run: node scripts/review-pr.mjs --base "$BASE_SHA" --head "$HEAD_SHA" --branch="$HEAD_BRANCH" --title="$PR_TITLE"

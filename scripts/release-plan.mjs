@@ -5,16 +5,22 @@ const conventionalTitle = /^([a-z]+)(?:\([^()\r\n]+\))?(!)?: (?=\S)/i
 const versionPattern =
   /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/
 const impacts = ['patch', 'minor', 'breaking']
+export const changeTypes = new Map([
+  ['feat', 'minor'],
+  ['fix', 'patch'],
+  ['perf', 'patch'],
+  ...['docs', 'chore', 'ci', 'test', 'refactor', 'style', 'build'].map((type) => [type, 'none']),
+])
+
+export function titleType(title) {
+  return conventionalTitle.exec(title)?.[1].toLowerCase()
+}
 
 export function classifyTitle(title) {
   const match = conventionalTitle.exec(title)
   if (!match) return 'review'
   if (match[2]) return 'breaking'
-  const type = match[1].toLowerCase()
-  if (type === 'feat') return 'minor'
-  if (type === 'fix' || type === 'perf') return 'patch'
-  if (['docs', 'chore', 'ci', 'test', 'refactor', 'style', 'build'].includes(type)) return 'none'
-  return 'review'
+  return changeTypes.get(match[1].toLowerCase()) ?? 'review'
 }
 
 function parseVersion(version) {
