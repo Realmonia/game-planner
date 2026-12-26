@@ -2,13 +2,35 @@
 
 欢迎提供一条可复现的路线、纠正一处拾取条件，或改进规划器。请先查看[开发计划](docs/roadmap.md)和[本体清单](docs/p3/coverage.md)。玩家可以直接描述“想做什么、按哪几步做、在哪一步与游戏不符”。无需提交代码。
 
-## 从想法到合并
+## 开工前
 
-1. **先对齐目标。** 在 Issues 里选择「路线或数据问题」或「新功能或新游戏」模板。写清要解决的玩家问题、一个验收例子和不包含的范围。小改动可以直接提 PR。
-2. **开独立分支。** 协作者从最新的 `origin/main` 建立 `feat/<主题>` 或 `feature/<主题>` 分支。修复、文档和测试也用这两个前缀，用提交标题区分类型。其他贡献者从自己的 Fork 提交 PR。每个 PR 只处理一件可独立评审和回退的事。
-3. **尽早提交草稿。** 在 GitHub 选择目标分支 `main`，源分支选自己的功能分支。大改动先开 Draft PR，关联 Issue，说明需要讨论的点。后续提交直接推到同一分支。
-4. **验证和评审。** 完成本地验证后将草稿转为 Ready for review。等 `Planner checks / verify` 通过，由仓库所有者评审、处理反馈并合并。遇到冲突，在功能分支合入最新的 `origin/main`，不要覆盖别人的工作。
-5. **压缩合并。** PR 统一用 **Squash and merge**，标题写成能独立读懂的提交摘要。合并前检查作者及共同作者署名。合并后，下一个改动从最新的 `main` 另开分支，避免重复带入已合并的提交。
+**一个 PR 就能完成提案、实现和验收。** 不要求 Issue、指定标签或项目看板。玩家可继续使用 Issues 里的「路线或数据问题」或「新功能或新游戏」模板。维护者自己的改动也走同一流程。
+
+| 情况 | 怎么开始 | 在哪里留下决定 |
+| --- | --- | --- |
+| 小修复、文案或已有验收项 | 直接开分支，提交变化和验证结果 | PR 里说明即可 |
+| 新能力、跨阶段或涉及外部权限 | 先用一句话描述玩法，必要时只提交设计草稿开 Draft PR | 维护者在同一 PR 确认首批范围、反例和暂不做的部分后再开发 |
+| 有价值但暂不开发 | 先保留讨论，不必创建空 PR | 需长期跟踪时在[候选需求](docs/roadmap.md#候选需求)留一行。已有同类项就补充原项 |
+
+确认纳入开发计划时，在同一个 PR 更新对应阶段、接入顺序、验收与延期去向。评审时以目标分支为准。未经确认的阶段调整标为建议，**通过 CI 不代表已经排期**。
+
+### 在 Codex 中评审
+
+在可信的主干工作区用 [`$planner-review`](.agents/skills/planner-review/SKILL.md) 评估想法或现有分支。可以直接向 Codex 提出下面任一请求。
+
+```text
+$planner-review 玩家已手动击败碎星，希望从这里继续规划，原方案不能变。先判断归属和最小验收，不开发。
+$planner-review 对照 origin/main 评估 origin/feat/stone-sources，列出超出计划的改动，起草首个 PR。
+```
+
+未发现技能时让 Codex 直接读取上面的文件。评审在对话中给出依据、拆分、版本建议和草稿。要落实时可以明确要求「只把第二项写成候选，保留原编号，不启动开发」。仓库工作流无需模型密钥，也不会把 PR 内容发给外部模型。
+
+## 从分支到合并
+
+1. **开独立分支。** 协作者从最新的 `origin/main` 建立 `feat/<主题>` 或 `feature/<主题>` 分支。修复、文档和测试也用这两个前缀。其他贡献者从自己的 Fork 提交 PR。
+2. **提 PR。** 目标选 `main`，用[模板](.github/pull_request_template.md)描述一件可评审、可回退的改动。已有讨论可以附链接，后续提交推到同一分支。
+3. **验证和评审。** 完成本地验证后将草稿转为 Ready for review。查看 `PR intake / scope` 的运行摘要和 `Planner checks / verify` 结果，由仓库所有者处理反馈并合并。自己的 PR 可请同伴或独立 Codex 会话复核。
+4. **压缩合并。** PR 统一用 **Squash and merge**。检查最终提交标题和共同作者署名。下一个改动从最新的 `main` 另开分支。
 
 协作者在已有克隆中开始新工作时，可以这样操作。
 
@@ -28,7 +50,19 @@ git push -u origin HEAD
 1. 提交前用 `git config user.name` 和 `git config user.email` 检查本地署名。提交邮箱会随 Git 历史公开，请使用自己 GitHub 账号关联的地址，或使用 GitHub 提供的隐私邮箱。
 2. 使用 Node.js 24，执行 `npm ci`。规则变动至少补一条可达例和一条反例。改数据时记录来源、条件、版本与未知项，运行 `npm run coverage:write`。实机反馈参照[记录说明](docs/p3/verification.md#怎样对照实机)。
 3. 运行 `npm test`、`npm run data:check`、`npm run build`。涉及交互、布局或文件读写时，在装有 Chrome 的环境运行 `npm run check:ui`。主分支、合并请求和所有版本标签均验证桌面 Web 与离线路径。
-4. 使用 `feat(scope)`、`fix(scope)`、`docs(scope)` 或 `test(scope)` 等提交前缀。PR 描述列明兼容性和验证结果。重要变化同步更新版本日志，合并前检查差异和新增依赖的许可。
+4. 普通 PR 不预占版本号。无需提前修改版本日志中的发布标题，重要变化在 PR 写清玩家影响。合并前检查差异和新增依赖的许可。
+
+### 本地预检
+
+在完整的可信克隆里运行。命令只比较已提交内容，默认比较 `origin/main` 和 `HEAD`。可指定其他已取回的引用，不需要切换分支。未传标题时用分支最新的提交标题。Windows PowerShell 下将 `npm` 写成 `npm.cmd`，或直接运行 `node scripts/review-pr.mjs --head <分支>`。
+
+```sh
+git fetch origin
+npm run review:pr -- --title "fix(planner): 恢复装备前置提示"
+npm run review:pr -- --base origin/main --head origin/feat/stone-sources
+```
+
+PR 打开、修改标题、推送提交或转为待评审时，Actions 按标题、文件路径和清单生成摘要。跨阶段、权限、依赖和未知标题提示人工复核。版本文件不一致、普通 PR 升版或发布 PR 混入实现时，初筛失败。初筛不执行产品评审，也不负责修改 GitHub 合并权限。
 
 ### 桌面发布与可选手机端检查
 
@@ -43,5 +77,8 @@ git push -u origin HEAD
 - 产品版本以 `package.json` 为准，同步锁文件根版本。每个可独立检出的重大功能或里程碑用附注标签 `vX.Y.Z` 标记，未验收的迭代用 `-alpha.N`、`-beta.N` 或 `-rc.N`。同版本已推送标签不移动、不复用。
 - 兼容承诺覆盖公开计划格式、导入导出与已记录的外部接口。1.0 前保持 `0.Y.Z`，修正增加 Z，新功能或破坏性变更增加 Y，破坏性变更需写出迁移路径。1.0 起不兼容变更升主版本，兼容功能升次版本，兼容修复升补丁版本。
 - P 编号记录开发范围。方案格式记录文件结构。游戏 App 与 Regulation 记录实测环境。四者独立演进。新增来源 ID 后回测旧文件，无法无损升级时保留原件并显式报错。
-- 发布时执行 `npm version <版本> --no-git-tag-version`，更新日志与开发计划，运行完整验证，在干净工作树复核分发文件、许可和私密信息。提交后用 `git tag -a v<版本> -m "<里程碑>"`，再用 `git push --atomic origin main refs/tags/v<版本>`。对照远端标签解引用和提交号，确认 CI。源码标签与面向玩家的二进制发布分开管理。
+- 用 `feat(scope): ...`、`fix(scope): ...` 或 `perf(scope): ...` 标记功能、修复或性能提升。破坏兼容时在冒号前加 `!`。文档、测试、重构和 CI 等通常不单独发版。合并后按最终 Squash 标题汇总，未知标题交由维护者复核。
+- 主干推送后的 Actions 摘要提供发布建议。也可运行 `npm run release:plan -- --ref origin/main`。沿主干第一父提交链找到最近一次包版本变化，汇总之后的提交并生成日志草稿。历史不全、已有预发布或未知影响时需人工核对。发布前另查远端同名标签。
+- 维护者开独立发布 PR，标题为 `chore(release): vX.Y.Z`，预发布保留后缀。执行 `npm version <版本> --no-git-tag-version --ignore-scripts`，同步 `CHANGELOG.md` 和发布说明。只改包清单、锁文件的版本字段和 `CHANGELOG.md`、`README.md`、`docs/roadmap.md` 中的发布说明。完整验证后 Squash 合并。
+- 在干净工作树核实合并提交和交付内容。以该提交执行 `git tag -a v<版本> <合并提交> -m "<里程碑>"`，再用 `git push origin refs/tags/v<版本>`。对照远端标签解引用和提交号，确认 CI。源码标签与玩家二进制发布分开管理。
 - P3 候选版需保留未核验标记。新增战前数值须附可定位的公开来源，记录冲突和采用值的理由。变更后运行 `npm run evidence:write` 和 `npm run data:check`。可用 `npm run data:web` 比对固定提交。实机读数可用于补证，声称适配特定版本时须注明平台和双版本并提供可复核记录，具体条目见 [P3.5 和 P3.6](docs/roadmap.md#p3-status)。

@@ -16,6 +16,22 @@
 
 参考案例见[黑夜骑兵剑刃戟五集路线复盘](p3/glaive-run.md)。当前唯一内置方案为[星月远征](../examples/showcase.json)。
 
+## 协作与发布
+
+P4 桌面交付后先建立轻量评审流程。产品阶段与发布批次继续独立管理。下列工具供贡献者使用，不改变 P5 的启动顺序，也不代替 P2.4b 的玩家规划技能。
+
+| 编号 | 本轮交付 | 验收与边界 |
+| --- | --- | --- |
+| G1 需求入口 | [单份 PR 模板](../.github/pull_request_template.md) | 无 Issue 也可提案、补充验证和合并。玩家反馈仍可走 Issues |
+| G2 计划与候选 | [范围决定](../CONTRIBUTING.md#开工前) | 只在跨阶段或需长期追踪时记录候选和验收。暂不要求 Projects、标签和单独的立项 PR |
+| G3 PR 初筛 | [只读检查](../.github/workflows/pr-intake.yml) | [回归](../tests/review-pr.test.mjs)覆盖无 Issue 提交、范围提醒及版本文件误改 |
+| G4 发布准备 | [主干版本建议](../scripts/release-plan.mjs) | [回归](../tests/release-plan.test.mjs)覆盖版本基线和汇总。维护者确认发布 PR 和标签，不自动发布 |
+| G5 按需 AI 评审 | [planner-review](../.agents/skills/planner-review/SKILL.md) | 接受想法或分支，给出产品依据和拆分建议。云端自动调用与写回后置 |
+
+### 候选需求
+
+只记录维护者决定保留、尚未排期的提案。每项写明玩家问题、最小验收、复议条件和来源。排期时移到对应阶段，保留原始讨论链接和未纳入部分。现有延期项仍在上方接入表跟踪。
+
 <a id="p2-status"></a>
 
 ## P2 交付清单

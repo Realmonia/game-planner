@@ -7,7 +7,12 @@ dist/
 
 /AGENTS.md
 /.codex/
-/.agents/
+/.agents/*
+!/.agents/skills/
+/.agents/skills/*
+!/.agents/skills/planner-review/
+/.agents/skills/planner-review/*
+!/.agents/skills/planner-review/SKILL.md
 .env
 .env.*
 *.pem
