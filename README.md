@@ -4,7 +4,7 @@
 
 > 这次我想早拿核心护符，走群星结局，跳过史东薇尔城。把某一步提前后，还能不能同时做到这三件事？
 
-**v0.4.0 · 桌面 Web**　[发布评审](docs/p4/readiness.md) · [版本日志](CHANGELOG.md) · [参与贡献](CONTRIBUTING.md)
+**v0.4.0 · 桌面 Web**　[发布评审](docs/p4/readiness.md) · [版本日志](CHANGELOG.md) · [参与贡献](CONTRIBUTING.md) · [AI 协作指南](AGENTS.md)
 
 ## 从一个周目开始
 

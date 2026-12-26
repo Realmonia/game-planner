@@ -16,7 +16,7 @@ const topics = [
   [/^src\/games\//, '检查游戏专属数据、来源和前置条件，补可达与不可达用例。'],
   [/^src\/journey\//, '检查周目目标、路线与清单是否保持一致，并复核桌面交互。'],
   [
-    /^(\.github\/workflows\/|\.agents\/skills\/)/,
+    /^(AGENTS\.md$|\.github\/workflows\/|\.agents\/skills\/)/,
     '复核自动化权限与评审指令，避免向未受信任的分支授予写权限。',
   ],
 ]

@@ -34,6 +34,12 @@ test('a PR needs no issue or milestone, and scope signals are advisory', () => {
   assert.equal(check({ title: 'docs: clarify steps', files: ['README.md'] }).notes.length, 0)
 })
 
+test('a change to the AI guide alone prompts review without blocking the PR', () => {
+  const result = check({ title: 'docs: revise AI instructions', files: ['AGENTS.md'] })
+  assert.deepEqual(result.errors, [])
+  assert.match(report(result), /评审指令/)
+})
+
 test('version changes are reserved for isolated release PRs', () => {
   const after = { ...baseline, version: '0.5.0' }
   const files = ['package.json', 'package-lock.json', 'CHANGELOG.md']

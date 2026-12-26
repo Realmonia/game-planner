@@ -22,11 +22,11 @@ P4 桌面交付后先建立轻量评审流程。产品阶段与发布批次继�
 
 | 编号 | 本轮交付 | 验收与边界 |
 | --- | --- | --- |
-| G1 需求入口 | [单份 PR 模板](../.github/pull_request_template.md) | 无 Issue 也可提案、补充验证和合并。玩家反馈仍可走 Issues |
+| G1 需求入口 | [单份 PR 模板](../.github/pull_request_template.md) · [首屏示例](../CONTRIBUTING.md#功能-pr-首屏) | 无需 Issue，同一 PR 可从提案走到合并。功能改动展示玩家流程或可核对的 Demo，给出一个反例。轻量维护可简写，玩家反馈仍可走 Issues |
 | G2 计划与候选 | [范围决定](../CONTRIBUTING.md#开工前) | 只在跨阶段或需长期追踪时记录候选和验收。暂不要求 Projects、标签和单独的立项 PR |
 | G3 PR 初筛 | [只读检查](../.github/workflows/pr-intake.yml) | [回归](../tests/review-pr.test.mjs)覆盖无 Issue 提交、范围提醒及版本文件误改 |
 | G4 发布准备 | [主干版本建议](../scripts/release-plan.mjs) | [回归](../tests/release-plan.test.mjs)覆盖版本基线和汇总。维护者确认发布 PR 和标签，不自动发布 |
-| G5 按需 AI 评审 | [planner-review](../.agents/skills/planner-review/SKILL.md) | 接受想法或分支，给出产品依据和拆分建议。云端自动调用与写回后置 |
+| G5 按需 AI 评审 | [仓库指南](../AGENTS.md) · [planner-review](../.agents/skills/planner-review/SKILL.md) · [planner-pr](../.agents/skills/planner-pr/SKILL.md) | 从想法或分支判断范围与拆分，再按模板准备草稿。用[补给用例](../tests/equipment-browser.mjs)区分预期、实测和未验证项。云端自动评审、写回与独立预览后置 |
 
 ### 候选需求
 
