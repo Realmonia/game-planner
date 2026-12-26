@@ -7,6 +7,7 @@ import { MAP_SIZE, type MapPosition } from './projectPosition'
 import { pickupHint, type Collection } from './collection'
 import { outstanding } from './collectionRoute'
 import styles from './worldMap.css?inline'
+import { ScreenPanel } from './ScreenPanel'
 
 const layerName = (p: MapPosition) => layers[p.layer]
 const fallback = { layer: 'M00', x: 4864, y: 4608 } as const
@@ -40,6 +41,7 @@ export function WorldMap({
   const [query, search] = useState('')
   const [hidden, hide] = useState(new Set<MapPoint['kind']>())
   const [remaining, showRemaining] = useState(false)
+  const [panel, openPanel] = useState(false)
   const focus = view ?? settings.center ?? fallback
   const scale = ratio ?? overview(focus.layer, width, height).scale
   const active = catalog?.rows.find((r) => r.id === selected?.collectionId)
@@ -123,6 +125,14 @@ export function WorldMap({
           </button>
         ))}
         <span className="mapSpacer" />
+        <button
+          className="openScreen"
+          aria-haspopup="dialog"
+          aria-label="画面识别"
+          onClick={() => openPanel(true)}
+        >
+          {settings.screen.phase === 'off' ? '画面识别' : '识别中 · 设置'}
+        </button>
         {settings.source && (
           <button onClick={() => settings.setSource(undefined)}>
             {settings.source === 'online' ? '关闭在线底图' : '移除本地底图'}
@@ -187,7 +197,7 @@ export function WorldMap({
                   <MapPin size={15} />
                   浮窗看这里
                 </button>
-                {settings.saved && (
+                {(settings.saved || settings.screen.fix) && (
                   <button
                     onClick={() => {
                       clear()
@@ -198,7 +208,7 @@ export function WorldMap({
                     }}
                   >
                     <Crosshair size={16} />
-                    跟随存档
+                    {settings.screen.fix ? '跟随定位' : '跟随存档'}
                   </button>
                 )}
               </div>
@@ -299,7 +309,7 @@ export function WorldMap({
         <span>
           {settings.error ? '读取异常 · ' : ''}
           {settings.center?.label ?? '未定位 · 拖动地图后可手动指定浮窗中心'}
-          {settings.center?.kind !== 'manual' && settings.readAt ? ' · 读取于 ' + settings.readAt : ''}
+          {settings.center?.kind !== 'manual' && settings.readAt ? ' · ' + settings.readAt : ''}
         </span>
         <span>地图仅标部分地点 · 室内不分楼层</span>
         {settings.source && (
@@ -309,6 +319,7 @@ export function WorldMap({
           </span>
         )}
       </footer>
+      {panel && <ScreenPanel initial={focus.layer} settings={settings} close={() => openPanel(false)} />}
     </dialog>
   )
 }

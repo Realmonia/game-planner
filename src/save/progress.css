@@ -95,6 +95,11 @@ header:has(.saveOpen) {
   margin-left: auto;
   color: var(--gold);
 }
+.saveTitle .stopScreen {
+  width: auto;
+  padding-inline: 10px;
+  color: #ffc69d;
+}
 .saveBody {
   padding: 20px 24px 28px;
   overflow: auto;

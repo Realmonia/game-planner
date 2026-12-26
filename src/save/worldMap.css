@@ -52,6 +52,9 @@
 .mapSpacer {
   flex: 1;
 }
+.worldMap button.openScreen {
+  color: var(--mint);
+}
 .worldMap > footer {
   justify-content: space-between;
   padding: 9px 17px;

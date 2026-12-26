@@ -3,9 +3,11 @@ import { Flame, Gem, Map as MapIcon, Minus, Plus, UserRound, X } from 'lucide-re
 import { localTiles, tileRoot, visibleTiles, type MapSource } from './mapTiles'
 import type { MapPosition } from './projectPosition'
 import type { MapPoint } from './mapPoints'
+import type { ScreenMap } from './useScreenMap'
 
-export type MapCenter = MapPosition & { kind: 'save' | 'grace' | 'manual'; label: string }
+export type MapCenter = MapPosition & { kind: 'save' | 'grace' | 'manual' | 'screen'; label: string }
 export type MapSettings = {
+  screen: ScreenMap
   source?: MapSource
   setSource: (source?: MapSource) => void
   center?: MapCenter

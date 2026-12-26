@@ -1,5 +1,6 @@
 import { RegressionCheck } from './RegressionCheck'
 import { SaveProgress } from '../save/SaveProgress'
+import { ReleaseNotes } from './ReleaseNotes'
 import { travelGate, travelOptions } from '../games/elden-ring/itinerary'
 import { rules } from '../games/elden-ring/progress'
 import showcase from '../../examples/showcase.json'
@@ -358,7 +359,7 @@ export default function JourneyApp() {
           </button>
           <Compass />
           <div className="identity">
-            <small>交界地手札</small>
+            <ReleaseNotes />
             {editing !== undefined ? (
               <input
                 aria-label="计划名称"

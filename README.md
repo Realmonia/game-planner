@@ -4,7 +4,9 @@
 
 > 这次我想早拿核心护符，走群星结局，跳过史东薇尔城。把某一步提前后，还能不能同时做到这三件事？
 
-**v0.5.0-beta.3 · 桌面测试版**　[存档与浮窗](docs/play-local.md) · [世界地图](docs/world-map.md) · [版本日志](CHANGELOG.md) · [参与贡献](CONTRIBUTING.md)
+**v0.5.0-beta.4 · 桌面测试版**　[存档与浮窗](docs/play-local.md) · [世界地图](docs/world-map.md) · [画面识别](docs/screen-map.md) · [版本日志](CHANGELOG.md) · [参与贡献](CONTRIBUTING.md)
+
+点左上角「更新说明」可离线查看各版新增的功能和改动。
 
 ## 从一个周目开始
 
@@ -19,7 +21,7 @@
 1. 在电脑上点顶栏「游戏存档」，选择原版 `ER0000.sl2` 和角色。第一次可先点「单次读取」。在 Windows 上打开 `%APPDATA%\EldenRing`，进入数字目录就能找到文件。
 2. 「剩余路线」按当前方案的目标重新计算。还没有方案时，可以临时选择一场战斗、一条支线或一个结局。原方案和勾选不动。存档未能确认的行动会保留供核对，点「已做过」可手动补充，随时可以撤销。换文件、换角色或刷新后请重新核对。
 3. 「游戏进度」列出战斗、赐福和剧情。「装备与材料」区分背包与仓库。只为本体第一周目重算路线，范围见[能读出什么](docs/save-reader.md)及[哪些任务可以确认](docs/save-events.md)。临时进度不会写进方案或游戏存档。
-4. 「游戏存档」右上角可打开[世界地图](docs/world-map.md)，选择本地目录或主动加载在线底图。顶栏「浮窗」显示上次保存位置周边，点「路线」可看接下来几步。**自动同步默认关闭**，需在读取后主动勾选。Windows 浏览器若限制持续读取原目录，可用[本机启动方式](docs/play-local.md)。不要把存档或带有个人信息的截图发到仓库。
+4. 「游戏存档」右上角可打开[世界地图](docs/world-map.md)，选择本地目录或主动加载在线底图。顶栏「浮窗」显示上次保存位置周边，点「路线」可看接下来几步。**自动同步和画面识别分别开关，默认都关闭**。打开[画面识别](docs/screen-map.md)后，选游戏窗口再打开游戏大地图，定位成功时会更新浮窗。Windows 浏览器若限制持续读取原目录，可用[本机启动方式](docs/play-local.md)。不要把存档或带有个人信息的截图发到仓库。
 5. 读取角色后打开[查漏补缺](docs/collection.md)。按地区筛选地点，展开条目看获取方法，有坐标的条目可在地图上查看。点「生成剩余收集路线」安排缺少的目标，也可以点「传说武器」等专题。
 6. 在[流派推荐](docs/build-suggestions.md)勾选「只用已有装备」或「允许洗点」，可按缺件数选组合。用[属性收益](docs/scaling.md)查看武器攻击力或施法加成如何随属性变化。
 
@@ -45,7 +47,7 @@
 
 ## 当前范围
 
-本体首周目，按[官方 App 1.17.2、Regulation 1.17.3](https://en.bandainamcoent.eu/elden-ring/news/elden-ring-patch-notes-version-1172)规划。数据包 `base-7` 含 28 个地区、40 条连接、585 个进度记录、[248 条来源](docs/p3/coverage.md)及 40 处圣杯补给。117 场地区战斗与进度记录去重后共 629 个节点。支持六种结局及王城替代入口。地图表示地区关系，不提供坐标导航。
+本体首周目，按[官方 App 1.17.2、Regulation 1.17.3](https://en.bandainamcoent.eu/elden-ring/news/elden-ring-patch-notes-version-1172)规划。数据包 `base-7` 含 28 个地区、40 条连接、585 个进度记录、[248 条来源](docs/p3/coverage.md)及 40 处圣杯补给。117 场地区战斗与进度记录去重后共 629 个节点。支持六种结局及王城替代入口。路线图表示地区关系。世界地图另行标注地点和最近定位，不提供逐步导航。
 
 [装备和获取路径](docs/p4/acquisitions.md) · [地区与剧情覆盖](docs/p4/coverage.md) · [规则限制](docs/p4/data.md) · [资料分歧](docs/p3/network.md) · [版本核验](docs/p3/verification.md)。参阅[人物跳步、敌对与赎罪](docs/p4/npc-review.md)、[地牢与矿点](docs/p4/world-review.md)和[路线消耗](docs/p4/route-supplies.md)。起点持有和人物数值由玩家声明。未穷举对白、掉落变体和散落材料。DLC 不在本次范围内。
 

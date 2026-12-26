@@ -1,0 +1,157 @@
+.screenPanel {
+  width: min(1050px, 95vw);
+  max-height: 93dvh;
+  overflow: auto;
+  background: #101b1b;
+  color: #e5e9df;
+  border: 1px solid #577469;
+  border-radius: 12px;
+  padding: 0;
+}
+.screenPanel::backdrop {
+  background: #020c0dda;
+}
+.screenPanel .screenTitle,
+.screenBar,
+.captureState {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.screenTitle {
+  padding: 12px 20px;
+  background: #1a2926;
+  color: var(--gold);
+}
+.screenTitle button {
+  margin-left: auto;
+}
+.screenContent {
+  padding: 14px 22px 22px;
+  font-size: 13px;
+}
+.screenPanel p {
+  line-height: 1.75;
+  color: #b4ccc1;
+  margin: 4px 0;
+}
+.screenBar {
+  margin: 12px 0;
+}
+.screenBar select,
+.screenBar button {
+  background: #1c302b;
+  border: 1px solid #557263;
+  border-radius: 6px;
+  padding: 6px 10px;
+  color: #e8eddf;
+  font: inherit;
+}
+.screenBar .endScreen {
+  color: #ffc195;
+  border-color: #866649;
+}
+.screenPanel .mapPrimary {
+  background: #f0d398;
+  color: #1d271e;
+}
+.screenBar [role='status'] {
+  color: var(--mint);
+}
+.screenGuide {
+  background: #162623;
+  margin-top: 14px;
+  padding: 16px 20px;
+  border-radius: 8px;
+}
+.screenGuide h3 {
+  margin-bottom: 6px;
+  color: var(--gold);
+}
+.capturePreview {
+  max-width: min(100%, 95vh);
+  margin: auto;
+}
+.markedFrame {
+  position: relative;
+  width: 100%;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #080d0c;
+}
+.markedFrame canvas {
+  width: 100%;
+  display: block;
+}
+.markedFrame.calibrating {
+  cursor: crosshair;
+}
+.capturePin,
+.captureAnchor,
+.capturePlayer {
+  display: grid;
+  place-items: center;
+  transform: translate(-50%, -50%);
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #091312e8;
+  box-shadow: 0 0 0 1px #c6b88c98;
+}
+.capturePlayer {
+  width: 30px;
+  height: 30px;
+  border: 2px solid #3dffd8;
+  background: transparent;
+  pointer-events: none;
+}
+.capturePin:hover {
+  box-shadow: 0 0 0 2px #ffdd9b;
+  z-index: 2;
+}
+.captureAnchor {
+  color: white;
+  background: #157272;
+}
+.calibrating .capturePin {
+  opacity: 0.45;
+  pointer-events: none;
+}
+.miniMap .markedFrame .capturePin {
+  width: 9px;
+  height: 9px;
+}
+.miniMap .markedFrame svg.pinIcon {
+  width: 7px;
+  height: 7px;
+}
+.miniMap .capturePlayer {
+  width: 14px;
+  height: 14px;
+}
+.miniMap .switchImage {
+  position: absolute;
+  z-index: 4;
+  top: 7px;
+  left: -5px;
+  font-size: 12px;
+  border-radius: 5px;
+  padding: 4px 6px;
+  background: #203531;
+  color: #d2e0ce;
+}
+.miniMap:has(.captureState) .miniFrame {
+  width: min(calc(100vw - 42px), calc(100dvh - 155px));
+}
+.captureState {
+  font-size: 12px;
+  gap: 4px;
+  justify-content: center;
+}
+.captureState button {
+  font: inherit;
+  color: #ffc195;
+  padding: 0 4px;
+}

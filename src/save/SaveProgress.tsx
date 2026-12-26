@@ -15,6 +15,7 @@ import { mapPoints, type MapPoint } from './mapPoints'
 import type { MapSettings, MapCenter } from './MapView'
 import type { MapSource } from './mapTiles'
 import { WorldMap } from './WorldMap'
+import { useScreenMap } from './useScreenMap'
 import { CollectionPanel } from './CollectionPanel'
 import { collectionFor } from './collection'
 import { collectionRoute } from './collectionRoute'
@@ -50,6 +51,7 @@ export function SaveProgress({
   const [sync, setSync] = useState(false)
   const [readAt, setReadAt] = useState('')
   const [source, setSource] = useState<MapSource>()
+  const screen = useScreenMap(source)
   const [map, showMap] = useState<{ initial?: MapPoint }>()
   const [manualCenter, setManual] = useState<MapPosition>()
   const [error, setError] = useState('')
@@ -107,6 +109,7 @@ export function SaveProgress({
     return continueRoute(focused, data.events, data.inventory, data.slot.stats, manual)
   }, [focused, data, manual, collectionPlan])
   const reset = (id?: number) => {
+    screen.stop()
     select(id)
     setManual(undefined)
     showMap(undefined)
@@ -158,6 +161,7 @@ export function SaveProgress({
       }
     }
     setSlots(list)
+    screen.invalidate()
     setReadAt(new Date().toLocaleTimeString('zh-CN', { hour12: false }))
   }
   const hasPlan = !!scope || !!target || !!journey.items.length || !!journey.seq.length
@@ -187,15 +191,19 @@ export function SaveProgress({
       new Set([...marked, ...(catalog?.rows.filter((r) => r.status === 'done').map((r) => r.id) ?? [])]),
     [marked, catalog],
   )
+  const location: MapCenter | undefined = screen.fix
+    ? { ...screen.fix, kind: 'screen', label: screen.fix.corrected ? '画面手动校准' : '上次开图定位' }
+    : saved
   const settings: MapSettings = {
+    screen,
     source,
     setSource,
     saved,
-    center: manualCenter ? { ...manualCenter, kind: 'manual', label: '手动选点' } : saved,
+    center: manualCenter ? { ...manualCenter, kind: 'manual', label: '手动选点' } : location,
     setManual,
     sync,
     error: !!error,
-    readAt: active ? readAt : '',
+    readAt: screen.fix?.time ?? (active ? readAt : ''),
     completed,
   }
   const lines = active
@@ -244,11 +252,25 @@ export function SaveProgress({
         className={'saveOpen' + (active ? ' linked' : '') + (error ? ' warn' : '')}
         aria-label="游戏存档"
         aria-haspopup="dialog"
-        title={error || (sync ? '正在自动同步，点此查看或停止' : '读取游戏存档，查看剩余路线')}
+        title={
+          screen.phase !== 'off'
+            ? '打开存档面板后点「停止识别」结束窗口共享'
+            : error || (sync ? '正在自动同步，点此查看或停止' : '读取游戏存档，查看剩余路线')
+        }
         onClick={() => ref.current?.showModal()}
       >
         {error ? <AlertTriangle /> : sync ? <RefreshCw /> : <Database />}
-        <span>{sync ? '同步中' : active ? '剩余路线' : '游戏存档'}</span>
+        <span>
+          {screen.phase !== 'off'
+            ? screen.phase === 'asking'
+              ? '待授权'
+              : '共享中'
+            : sync
+              ? '同步中'
+              : active
+                ? '剩余路线'
+                : '游戏存档'}
+        </span>
       </button>
       <FloatingGuide title={title} lines={lines} settings={settings} />
       {map &&
@@ -275,6 +297,11 @@ export function SaveProgress({
               <MapIcon size={17} />
               世界地图
             </button>
+            {screen.phase !== 'off' && (
+              <button className="stopScreen" onClick={() => screen.stop()}>
+                停止识别
+              </button>
+            )}
             <button aria-label="关闭存档面板" onClick={() => ref.current?.close()}>
               <X />
             </button>
