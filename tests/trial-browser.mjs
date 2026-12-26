@@ -12,7 +12,7 @@ const { plan } = derive(blank(), { ...emptyIntent(), targets: [{ mode: 'must', k
 const d = project(plan).v.d
 
 const out = process.env.TRIAL_OUTPUT ?? '.test-output/trial/'
-const entry = process.env.TRIAL_URL ?? new URL('../dist/index.html', import.meta.url).href
+const entry = process.env.TRIAL_URL ?? new URL('../dist/index.html?planner', import.meta.url).href
 await mkdir(out, { recursive: true })
 const browser = await chromium.launch({ channel: process.env.TEST_CHANNEL || 'chrome', headless: true })
 try {

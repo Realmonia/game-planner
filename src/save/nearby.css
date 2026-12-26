@@ -1,0 +1,60 @@
+.nearby {
+  margin-block: 14px;
+  min-width: 0;
+}
+.nearbyHeading {
+  display: flex;
+  align-items: center;
+  gap: 4px 12px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.nearbyHeading [role='group'] {
+  display: flex;
+  gap: 2px;
+  margin-left: auto;
+}
+.nearbyHeading button {
+  color: var(--dim);
+  font-size: 13px;
+  padding: 3px 9px;
+  min-height: 30px;
+}
+.nearbyHeading [aria-pressed='true'] {
+  color: var(--gold);
+  background: #34352c;
+}
+.nearbyCards {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  margin-bottom: 5px;
+}
+.nearbyCards button {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  padding: 10px;
+  text-align: left;
+  border: 1px solid var(--line);
+  background: #192a27;
+  border-radius: 8px;
+}
+.nearbyCards button:hover {
+  border-color: var(--gold);
+}
+.nearbyCards strong {
+  display: block;
+  font-weight: 500;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.nearbyCards .npc {
+  color: #9fe9d6;
+}
+.nearbyCards .item {
+  color: #c9bcff;
+}
+.nearbyCards .grace {
+  color: #ffdc84;
+}

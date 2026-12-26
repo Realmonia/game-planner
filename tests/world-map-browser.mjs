@@ -91,6 +91,9 @@ try {
   const grace = mapPoints.find((p) => p.kind === 'grace' && p.graceId)
   await load([{ lastGrace: grace.graceId }, { slot: 2 }])
   const character = page.getByLabel('存档角色')
+  // 上一个文件也有第一个角色，等新文件的另一个角色加载完再选。
+  await character.locator('option[value="2"]').waitFor({ state: 'attached' })
+  assert.equal(await character.inputValue(), '')
   await character.selectOption('0')
   await mini.locator('[data-center="grace"]').waitFor()
   assert.equal(+(await mini.getAttribute('data-x')), grace.x)

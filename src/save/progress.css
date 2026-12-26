@@ -47,22 +47,64 @@ header:has(.saveOpen) {
     padding-inline: 4px;
   }
 }
-.saveProgress {
+.playingControls {
+  display: contents;
+}
+.playingBar button {
+  color: var(--gold);
+  padding: 6px 14px;
+  border: 1px solid #635b3f;
+}
+.livePage {
   color: #e0e8de;
   background: #101d1d;
-  border: 1px solid #51655d;
-  border-radius: 12px;
-  width: min(870px, 96vw);
-  max-height: 92dvh;
-  padding: 0;
-  box-shadow: 0 24px 74px #0009;
-}
-.saveProgress[open] {
   display: flex;
   flex-direction: column;
 }
-.saveProgress::backdrop {
-  background: #050c0dd9;
+.livePage[hidden] {
+  display: none;
+}
+.livePage .saveBody {
+  width: 100%;
+  max-width: 1160px;
+  margin-inline: auto;
+  padding: clamp(20px, 3vw, 42px);
+}
+.livePage .saveTitle {
+  padding: 15px clamp(20px, 3vw, 42px);
+}
+.livePage .saveWelcome {
+  margin-top: 22px;
+  border: 1px solid var(--line);
+  background: #152423;
+  border-radius: 9px;
+  padding: 20px 24px;
+}
+.livePage .saveWelcome h3 {
+  color: var(--gold);
+  font: 600 20px var(--serif);
+  margin-bottom: 14px;
+}
+.livePage.withCharacter .saveFileControl > small {
+  display: none;
+}
+.livePage.withCharacter .saveFileControl {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.livePage.withCharacter .saveSync {
+  margin-left: auto;
+}
+.livePage.withCharacter .saveFileChoices button {
+  font-size: 13px;
+  padding: 4px 8px;
+  min-height: 30px;
+}
+.livePage.withCharacter .saveCharacter {
+  margin-top: 8px;
+  padding-block: 9px;
 }
 .saveTitle,
 .saveCharacter,

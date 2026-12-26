@@ -42,7 +42,7 @@ try {
     const picked = (id) => page.locator('[data-pickup="' + id + '"] input')
     const level = page.locator('.readiness [data-weapon=veil] select')
     try {
-      await page.goto(new URL('../dist/index.html', import.meta.url).href)
+      await page.goto(new URL('../dist/index.html?planner', import.meta.url).href)
       await button('生成路线').waitFor()
       assert.ok(await button('生成路线').isDisabled())
       await inspect('empty')

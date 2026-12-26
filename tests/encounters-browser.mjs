@@ -25,7 +25,7 @@ const search = async (name) => {
 const undo = () => page.getByRole('button', { name: '撤销操作', exact: true }).click()
 const shot = (name) => page.screenshot({ path: out + name + '.png' })
 try {
-  await page.goto(new URL('../dist/index.html', import.meta.url).href)
+  await page.goto(new URL('../dist/index.html?planner', import.meta.url).href)
   await page.evaluate(
     (plan) =>
       localStorage.setItem(

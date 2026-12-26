@@ -8,6 +8,7 @@ const checks = [
   ['tests/journey-browser.mjs'],
   ['tests/saving-browser.mjs'],
   ['tests/save-controls-browser.mjs'],
+  ['tests/live-browser.mjs'],
   ['tests/save-progress-browser.mjs'],
   ['tests/collection-browser.mjs'],
   ['tests/world-map-browser.mjs'],

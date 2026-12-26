@@ -8,7 +8,7 @@ try {
   page.setDefaultTimeout(5000)
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
-  await page.goto(new URL('../dist/index.html', import.meta.url).href)
+  await page.goto(new URL('../dist/index.html?planner', import.meta.url).href)
   const open = async (key) => {
     const { plan } = derive(blank(), { ...emptyIntent(), targets: [{ key, mode: 'must' }] }, [])
     await page.evaluate(

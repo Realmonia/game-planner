@@ -43,7 +43,7 @@ try {
       await page.locator('.kitDialog[open]').waitFor({ state: 'hidden' })
     }
     try {
-      await page.goto(new URL('../dist/index.html', import.meta.url).href)
+      await page.goto(new URL('../dist/index.html?planner', import.meta.url).href)
       await pick('右手', '打刀', true)
       await pick('右手战灰', '居合')
       await pick('左手', '陨石杖')
@@ -144,7 +144,7 @@ try {
       // An equipment-only objective must drive the real planner and checklist,
       // even when the encounter itself drops no item (a chest opens afterwards).
       await page.addInitScript(() => localStorage.removeItem('gp.journey.1'))
-      await page.goto(new URL('../dist/index.html', import.meta.url).href)
+      await page.goto(new URL('../dist/index.html?planner', import.meta.url).href)
       await page.reload()
       await pick('左手', '颜面盾')
       await click('生成路线')

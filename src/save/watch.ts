@@ -98,7 +98,7 @@ export function watchSave(
       if (!signal.aborted) failed(reason)
       return
     }
-    if (!signal.aborted) timer = setTimeout(check, 10000)
+    if (!signal.aborted) timer = setTimeout(check, 2000)
   }
   void check()
   return () => {

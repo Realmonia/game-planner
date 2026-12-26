@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { chromium } from 'playwright-core'
 const browser = await chromium.launch({ headless: true, channel: process.env.TEST_CHANNEL || 'chrome' })
-const url = new URL('../dist/index.html', import.meta.url).href
+const url = new URL('../dist/index.html?planner', import.meta.url).href
 try {
   const context = await browser.newContext({ offline: true, viewport: { width: 1280, height: 800 } })
   const page = await context.newPage()

@@ -168,6 +168,11 @@ type Desk = {
 export default function JourneyApp() {
   const [library, showLibrary] = useState<{ error?: string }>()
   const [start] = useState(initialState)
+  const [playing, setPlaying] = useState(
+    () =>
+      !location.hash && !(history.state?.planner ?? new URLSearchParams(location.search).has('planner')),
+  )
+  const [controls, setControls] = useState<HTMLDivElement | null>(null)
   const [s, set] = useState(start.state),
     [undo, stack] = useState<Session[]>([])
   const storage = useJourneyStorage(start, s)
@@ -260,17 +265,19 @@ export default function JourneyApp() {
     preview,
   }
   useEffect(() => {
-    if (location.hash)
-      try {
-        history.replaceState(null, '', location.href.split('#')[0])
-      } catch {}
-  }, [s])
+    try {
+      history.replaceState({ planner: !playing }, '', location.href.split('#')[0])
+    } catch {}
+  }, [s, playing])
   useEffect(() => {
     if (change) modal.current?.showModal()
     else modal.current?.close()
   }, [change])
   useEffect(() => {
-    const go = () => set((v) => destination(v))
+    const go = () => {
+      setPlaying(false)
+      set((v) => destination(v))
+    }
     window.addEventListener('hashchange', go)
     return () => window.removeEventListener('hashchange', go)
   }, [])
@@ -347,16 +354,18 @@ export default function JourneyApp() {
       <style>{journeyCSS + goalCSS + graphCSS}</style>
       <header>
         <div className="brand">
-          <button
-            className="pageBack"
-            aria-label="返回上一页"
-            title={previous ? '返回' + tabs.find(([id]) => id === previous.page)![1] : '没有上一页'}
-            disabled={!previous}
-            onClick={goBack}
-          >
-            <ArrowLeft />
-            <span>返回</span>
-          </button>
+          {!playing && (
+            <button
+              className="pageBack"
+              aria-label="返回上一页"
+              title={previous ? '返回' + tabs.find(([id]) => id === previous.page)![1] : '没有上一页'}
+              disabled={!previous}
+              onClick={goBack}
+            >
+              <ArrowLeft />
+              <span>返回</span>
+            </button>
+          )}
           <Compass />
           <div className="identity">
             <ReleaseNotes />
@@ -391,22 +400,30 @@ export default function JourneyApp() {
             )}
           </div>
         </div>
-        <nav aria-label="规划流程">
-          {tabs.map(([id, label, short, Icon]) => (
-            <button
-              key={id}
-              aria-label={label}
-              aria-current={s.page === id ? 'page' : undefined}
-              onClick={() => setPage(id)}
-            >
-              <Icon />
-              <span>{label}</span>
-              <b>{short}</b>
+        {playing ? (
+          <div className="playingBar">
+            <button onClick={() => setPlaying(false)}>
+              编辑方案 <ArrowRight />
             </button>
-          ))}
-        </nav>
+          </div>
+        ) : (
+          <nav aria-label="规划流程">
+            {tabs.map(([id, label, short, Icon]) => (
+              <button
+                key={id}
+                aria-label={label}
+                aria-current={s.page === id ? 'page' : undefined}
+                onClick={() => setPage(id)}
+              >
+                <Icon />
+                <span>{label}</span>
+                <b>{short}</b>
+              </button>
+            ))}
+          </nav>
+        )}
         <div className="actions">
-          <SaveProgress plan={p} journey={j} editing={!!s.draft} />
+          <div className="playingControls" ref={setControls} />
           {canSave ? (
             <span role="status">
               <button className="savePlan" onClick={save} title={hint} aria-label="保存方案">
@@ -477,6 +494,14 @@ export default function JourneyApp() {
           </button>
         </div>
       </header>
+      <SaveProgress
+        plan={p}
+        journey={j}
+        editing={!!s.draft}
+        playing={playing}
+        controls={controls}
+        setPlaying={setPlaying}
+      />
       {library && (
         <PlanLibrary
           draft={forStorage(j.v.d, p.workspace.stars)}
@@ -503,7 +528,7 @@ export default function JourneyApp() {
           }}
         />
       )}
-      {s.page === 'goals' ? (
+      {playing ? null : s.page === 'goals' ? (
         <GoalEditor
           p={p}
           j={j}

@@ -1,6 +1,21 @@
 import { useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Database, X, ArrowRight, Check, AlertTriangle, RefreshCw, Map as MapIcon } from 'lucide-react'
+import { SectionMenu } from '../journey/SectionMenu'
+import { Nearby } from './Nearby.tsx'
+import { SaveBackup } from './SaveBackup'
+import {
+  Database,
+  X,
+  ArrowRight,
+  Check,
+  AlertTriangle,
+  RefreshCw,
+  Map as MapIcon,
+  Route,
+  ListChecks,
+  Swords,
+  Flag,
+} from 'lucide-react'
 import { isBattle, keys, rules, steps, type Key } from '../games/elden-ring/progress'
 import { questOutcomes } from '../games/elden-ring/objectives'
 import { by, blank, type Journey, type Plan } from '../journey/model'
@@ -24,7 +39,16 @@ import { Scaling } from './Scaling.tsx'
 import styles from './progress.css?inline'
 
 const names = ['生命力', '集中力', '耐力', '力气', '灵巧', '智力', '信仰', '感应']
-const pages = ['剩余路线', '查漏补缺', '流派推荐', '属性收益', '游戏进度', '装备与材料'] as const
+const sections = [
+  ['实时地图', '实时地图', MapIcon],
+  ['剩余路线', '当前路线', Route],
+  ['查漏补缺', '查漏补缺', ListChecks],
+  ['流派推荐', '角色分析', Swords],
+  ['游戏进度', '游戏进度', Flag],
+  ['存档管理', '存档管理', Database],
+] as const
+const analysis = ['流派推荐', '属性收益', '装备与材料'] as const
+type Tab = (typeof sections)[number][0] | (typeof analysis)[number]
 function readCharacter(slot: SaveSlot) {
   const events = readEvents(slot)
   const inventory = inventoryFor(slot)
@@ -40,12 +64,17 @@ export function SaveProgress({
   plan,
   journey,
   editing,
+  playing,
+  controls,
+  setPlaying,
 }: {
+  playing: boolean
+  controls: HTMLDivElement | null
+  setPlaying: (value: boolean) => void
   plan: Plan
   journey: Journey
   editing: boolean
 }) {
-  const ref = useRef<HTMLDialogElement>(null)
   const [slots, setSlots] = useState<SaveSlot[]>([])
   const [selected, select] = useState<number>()
   const [sync, setSync] = useState(false)
@@ -56,14 +85,15 @@ export function SaveProgress({
   const [manualCenter, setManual] = useState<MapPosition>()
   const [error, setError] = useState('')
   const [note, setNote] = useState('')
-  const [tab, setTab] = useState<(typeof pages)[number]>(pages[0])
+  const [tab, setTab] = useState<Tab>('存档管理')
+  const current = tab === '属性收益' || tab === '装备与材料' ? '流派推荐' : tab
   const [target, pick] = useState<Key>()
   const [manual, mark] = useState<Key[]>([])
   const [scope, collect] = useState<{ ids: string[]; title: string }>()
   const [marked, setMarked] = useState(new Set<string>())
   const [limit, showMore] = useState(40)
   const body = useRef<HTMLDivElement>(null)
-  function go(page: (typeof pages)[number]) {
+  function go(page: Tab) {
     setTab(page)
     body.current?.scrollTo(0, 0)
   }
@@ -118,7 +148,8 @@ export function SaveProgress({
     setMarked(new Set())
     collect(undefined)
     showMore(40)
-    setTab(pages[0])
+    // 换角色时离开收集与试算页，丢弃前一个角色尚未应用的选择。
+    go(id === undefined ? '存档管理' : '剩余路线')
     setNote('')
   }
   function load(bytes: Uint8Array, automatic: boolean) {
@@ -248,31 +279,39 @@ export function SaveProgress({
   return (
     <>
       <style>{styles}</style>
-      <button
-        className={'saveOpen' + (active ? ' linked' : '') + (error ? ' warn' : '')}
-        aria-label="游戏存档"
-        aria-haspopup="dialog"
-        title={
-          screen.phase !== 'off'
-            ? '打开存档面板后点「停止识别」结束窗口共享'
-            : error || (sync ? '正在自动同步，点此查看或停止' : '读取游戏存档，查看剩余路线')
-        }
-        onClick={() => ref.current?.showModal()}
-      >
-        {error ? <AlertTriangle /> : sync ? <RefreshCw /> : <Database />}
-        <span>
-          {screen.phase !== 'off'
-            ? screen.phase === 'asking'
-              ? '待授权'
-              : '共享中'
-            : sync
-              ? '同步中'
-              : active
-                ? '剩余路线'
-                : '游戏存档'}
-        </span>
-      </button>
-      <FloatingGuide title={title} lines={lines} settings={settings} />
+      {controls &&
+        createPortal(
+          <>
+            <button
+              className={'saveOpen' + (active ? ' linked' : '') + (error ? ' warn' : '')}
+              aria-label="游戏存档"
+              title={
+                screen.phase !== 'off'
+                  ? '打开存档面板后点「停止识别」结束窗口共享'
+                  : error || (sync ? '正在自动同步，点此查看或停止' : '读取游戏存档，查看剩余路线')
+              }
+              onClick={() => {
+                setPlaying(true)
+                go('存档管理')
+              }}
+            >
+              {error ? <AlertTriangle /> : sync ? <RefreshCw /> : <Database />}
+              <span>
+                {screen.phase !== 'off'
+                  ? screen.phase === 'asking'
+                    ? '待授权'
+                    : '共享中'
+                  : sync
+                    ? '同步中'
+                    : active
+                      ? '已读存档'
+                      : '游戏存档'}
+              </span>
+            </button>
+            <FloatingGuide title={title} lines={lines} settings={settings} />
+          </>,
+          controls,
+        )}
       {map &&
         createPortal(
           <WorldMap
@@ -286,12 +325,38 @@ export function SaveProgress({
           />,
           document.body,
         )}
-      {createPortal(
-        <dialog ref={ref} className="saveProgress" aria-label="游戏存档与剩余路线">
+      <div className="editionBody" hidden={!playing}>
+        <SectionMenu edition="实时辅助" items={sections} current={current} choose={go}>
+          <strong>{active ? active.name + ' · ' + active.level + ' 级' : '未选择角色'}</strong>
+          <small>
+            {error ? '读取异常' : sync ? '自动同步中' : active ? '上次读取 ' + readAt : '等待读取存档'}
+          </small>
+          <small>{settings.center?.label ?? '尚未定位'}</small>
+        </SectionMenu>
+        {playing && current === '实时地图' && (
+          <div className="editionContent">
+            <WorldMap
+              embedded
+              settings={settings}
+              close={() => go('剩余路线')}
+              catalog={catalog}
+              marked={marked}
+              canPlan={active?.cycle === 1}
+              generate={generate}
+            />
+          </div>
+        )}
+        <main
+          hidden={current === '实时地图'}
+          className={
+            'saveProgress livePage' + (active && current !== '存档管理' ? ' withCharacter' : '')
+          }
+          aria-label="游戏存档与剩余路线"
+        >
           <div className="saveTitle">
             <div>
-              <small>艾尔登法环 · 电脑原版</small>
-              <h2>从游戏存档继续</h2>
+              <small>{current === '存档管理' ? '电脑原版 · 只读' : plan.name}</small>
+              <h2>{sections.find(([id]) => id === current)?.[1]}</h2>
             </div>
             <button className="openWorldMap" onClick={() => showMap({})}>
               <MapIcon size={17} />
@@ -302,7 +367,7 @@ export function SaveProgress({
                 停止识别
               </button>
             )}
-            <button aria-label="关闭存档面板" onClick={() => ref.current?.close()}>
+            <button aria-label="关闭存档面板" title="回到方案编辑" onClick={() => setPlaying(false)}>
               <X />
             </button>
           </div>
@@ -318,9 +383,24 @@ export function SaveProgress({
               }}
             />
             {error && data && <p className="warn">当前仍显示上一次读取结果。</p>}
+            {current === '剩余路线' && (
+              <Nearby
+                center={settings.center}
+                completed={completed}
+                openMap={(initial) => showMap({ initial })}
+              />
+            )}
             {!slots.length && (
               <section className="saveWelcome">
-                <h3>已玩到半途，也能接着排</h3>
+                <h3>
+                  {current === '查漏补缺'
+                    ? '读取角色后可按地区查看遗漏物品和收集路线'
+                    : current === '流派推荐'
+                      ? '读取角色后可按持有装备推荐流派和试算属性'
+                      : current === '游戏进度'
+                        ? '读取角色后可核对首领、剧情和赐福'
+                        : '从当前角色继续'}
+                </h3>
                 <p>
                   在 Windows 文件资源管理器地址栏输入 <code>%APPDATA%\EldenRing</code>
                   ，进入数字文件夹，选择 <code>ER0000.sl2</code>
@@ -330,7 +410,7 @@ export function SaveProgress({
                   选择角色后，这里会按当前方案重算剩余行动。原方案与清单勾选保持不变。没有方案也可以临时选一个目标。
                 </p>
                 <p>
-                  进度只在本页使用。刷新即清除，也不会写进导出的方案。顶栏浮窗可看上次保存位置周边，或切换到路线。
+                  读取结果仅在本次使用。浮窗显示最近定位和下一步。没有存档也可以先打开实时地图搜索地点。
                 </p>
               </section>
             )}
@@ -370,13 +450,28 @@ export function SaveProgress({
             )}
             {data && catalog && (
               <>
-                <div className="saveTabs">
-                  {pages.map((page) => (
-                    <button key={page} aria-pressed={tab === page} onClick={() => go(page)}>
-                      {page}
+                {current === '存档管理' && (
+                  <div className="saveWelcome">
+                    <h3>
+                      {data.slot.name} · {data.slot.level} 级
+                    </h3>
+                    <p>
+                      已确认 {data.battles.length} 场战斗 · 已解锁 {data.events.graces.length} 处赐福
+                    </p>
+                    <button className="primary" onClick={() => go('剩余路线')}>
+                      查看当前路线 <ArrowRight />
                     </button>
-                  ))}
-                </div>
+                  </div>
+                )}
+                {current === '流派推荐' && (
+                  <div className="saveTabs">
+                    {analysis.map((page) => (
+                      <button key={page} aria-pressed={tab === page} onClick={() => go(page)}>
+                        {page}
+                      </button>
+                    ))}
+                  </div>
+                )}
                 {tab === '剩余路线' &&
                   (report ? (
                     <>
@@ -589,10 +684,10 @@ export function SaveProgress({
                 {tab === '装备与材料' && <Items data={data} />}
               </>
             )}
+            {current === '存档管理' && <SaveBackup />}
           </div>
-        </dialog>,
-        document.body,
-      )}
+        </main>
+      </div>
     </>
   )
 }
