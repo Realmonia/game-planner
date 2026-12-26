@@ -4,13 +4,19 @@
 
 > 这次我想早拿核心护符，走群星结局，跳过史东薇尔城。把某一步提前后，还能不能同时做到这三件事？
 
-**v0.5.0-beta.8 · 实时辅助桌面测试版**　[两个版本与后续游戏](docs/multi-game.md) ·　[存档与浮窗](docs/play-local.md) · [世界地图](docs/world-map.md) · [画面识别](docs/screen-map.md) · [版本日志](CHANGELOG.md) · [参与贡献](CONTRIBUTING.md)
+**v0.5.0-beta.10 · 实时辅助桌面测试版**　[两个版本与后续游戏](docs/multi-game.md) ·　[存档与浮窗](docs/play-local.md) · [世界地图](docs/world-map.md) · [画面识别](docs/screen-map.md) · [版本日志](CHANGELOG.md) · [参与贡献](CONTRIBUTING.md)
 
 打开后直接进入「存档管理」。从左侧切换实时地图、当前路线、查漏补缺、角色分析、游戏进度或存档管理。要自行编排目标与清单，点「编辑方案」，从顶栏的存档按钮返回。左上角「更新说明」可查看各版改动。
 
 对应的离线攻略在 `feat/offline-guide`，这里是 `feat/live-assist`。在「我的方案」导入离线版导出的方案，先预览，再确认载入。两个版本独立运行，手动收集、草稿和游戏存档不随方案传递。
 
 打开「实时地图」下的「分步指引」，选夜与火之剑、拉达冈的糜烂烙印或陨石杖。打开浮窗切到「路线」，可在游戏旁边同步切换步骤。[查看三条走法和核对依据](docs/walkthroughs.md)。
+
+## 从命令行或 AI 助手规划
+
+在项目根目录使用 Node.js 24，运行 `node scripts/planner.mjs plan --must 群星结局 --item 夜与火之剑 --out 群星路线.json`。打开网页的「我的方案 → 导入 JSON」，选刚生成的文件。已有文件不会被覆盖。
+
+[命令行和助手接入说明](docs/assistant.md)包括按名称查前置、校验、在本项目启用 Skill 以及按需启动 MCP 服务。三种入口都使用网页的本体首周目规划规则。
 
 ## 从一个周目开始
 
