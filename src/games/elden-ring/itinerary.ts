@@ -18,9 +18,15 @@ export const entrances: Partial<Record<Id, Key>> = {
 export const travelGate: Key = 'altus'
 export const travelOptions = rules[travelGate].oneOf as readonly ('lift' | 'cliff')[]
 export function witnesses(state: RecordState, k: Key) {
+  // 求解时已满足的入口和数量门槛会从候选中消失。回放须从实际进度列出它们。
+  const requirements = [
+    ...engine.parents(state, k),
+    ...(rules[k].via ?? []),
+    ...(engine.count(state, k)?.have ?? []),
+  ]
   return [
     ...new Set(
-      engine.candidates(state, k).flatMap((x) => {
+      requirements.flatMap((x) => {
         if (engine.value(state, x) !== true) return []
         return rules[x].oneOf ? rules[x].oneOf!.filter((y) => engine.value(state, y) === true) : [x]
       }),

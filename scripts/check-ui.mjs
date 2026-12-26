@@ -7,6 +7,7 @@ const checks = [
   ['tests/demo-browser.mjs'],
   ['tests/journey-browser.mjs'],
   ['tests/saving-browser.mjs'],
+  ['tests/planner-browser.mjs'],
   ['tests/offline-browser.mjs'],
   ['tests/walkthrough-browser.mjs'],
   ['tests/equipment-browser.mjs'],
