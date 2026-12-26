@@ -2,9 +2,30 @@
 
 欢迎提供一条可复现的路线、纠正一处拾取条件，或改进规划器。请先查看[开发计划](docs/roadmap.md)和[本体清单](docs/p3/coverage.md)。玩家可以直接描述“想做什么、按哪几步做、在哪一步与游戏不符”。无需提交代码。
 
+## 从想法到合并
+
+1. **先对齐目标。** 在 Issues 里选择「路线或数据问题」或「新功能或新游戏」模板。写清要解决的玩家问题、一个验收例子和不包含的范围。小改动可以直接提 PR。
+2. **开独立分支。** 协作者从最新的 `origin/main` 建立 `feat/<主题>` 或 `feature/<主题>` 分支。修复、文档和测试也用这两个前缀，用提交标题区分类型。其他贡献者从自己的 Fork 提交 PR。每个 PR 只处理一件可独立评审和回退的事。
+3. **尽早提交草稿。** 在 GitHub 选择目标分支 `main`，源分支选自己的功能分支。大改动先开 Draft PR，关联 Issue，说明需要讨论的点。后续提交直接推到同一分支。
+4. **验证和评审。** 完成本地验证后将草稿转为 Ready for review。等 `Planner checks / verify` 通过，由仓库所有者评审、处理反馈并合并。遇到冲突，在功能分支合入最新的 `origin/main`，不要覆盖别人的工作。
+5. **压缩合并。** PR 统一用 **Squash and merge**，标题写成能独立读懂的提交摘要。合并前检查作者及共同作者署名。合并后，下一个改动从最新的 `main` 另开分支，避免重复带入已合并的提交。
+
+协作者在已有克隆中开始新工作时，可以这样操作。
+
+```sh
+git fetch origin
+git switch -c feat/stone-sources --no-track origin/main
+# 编辑、验证并提交后
+git push -u origin HEAD
+```
+
+已经有人推送了功能分支时，先 `git fetch origin`，再用 `git switch --track origin/feat/stone-sources` 检出该分支。请把示例分支名替换成实际名称。使用 Fork 时，从上游仓库的最新主干开始，将功能分支推到自己的 Fork。
+
+主干和发布标签由仓库所有者维护。日常开发走 PR。确需修复主干历史时，所有者先核对远端、备份并通知协作者，使用带预期提交号的 `--force-with-lease`。历史重写后请先保留本地改动，重新获取远端引用，从新主干或指定的衔接分支继续开发，避免把旧历史合回主干。
+
 ## 提交与验证
 
-1. 从最新 `main` 建立短分支，如 `feat/stone-sources` 或 `fix/talisman-timing`。一个合并请求围绕一个可评审的变化，说明对应阶段、玩家影响和回退办法。
+1. 提交前用 `git config user.name` 和 `git config user.email` 检查本地署名。提交邮箱会随 Git 历史公开，请使用自己 GitHub 账号关联的地址，或使用 GitHub 提供的隐私邮箱。
 2. 使用 Node.js 24，执行 `npm ci`。规则变动至少补一条可达例和一条反例。改数据时记录来源、条件、版本与未知项，运行 `npm run coverage:write`。实机反馈参照[记录说明](docs/p3/verification.md#怎样对照实机)。
 3. 运行 `npm test`、`npm run data:check`、`npm run build`。涉及交互、布局或文件读写时，在装有 Chrome 的环境运行 `npm run check:ui`。主分支、合并请求和所有版本标签均验证桌面 Web 与离线路径。
 4. 使用 `feat(scope)`、`fix(scope)`、`docs(scope)` 或 `test(scope)` 等提交前缀。PR 描述列明兼容性和验证结果。重要变化同步更新版本日志，合并前检查差异和新增依赖的许可。
