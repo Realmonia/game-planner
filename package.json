@@ -7,6 +7,8 @@
     "review:pr": "node scripts/review-pr.mjs",
     "release:plan": "node scripts/release-plan.mjs",
     "dev": "vite",
+    "planner": "node scripts/planner.mjs",
+    "test:mcp": "npm test --prefix extras/mcp",
     "audit:hardcodes": "node scripts/audit-hardcodes.mjs",
     "data:check": "node scripts/check-data.mjs && node scripts/coverage.mjs && node scripts/check-evidence.mjs && node scripts/check-story.mjs",
     "evidence:write": "node scripts/check-evidence.mjs --write",
