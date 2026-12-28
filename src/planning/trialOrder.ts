@@ -141,7 +141,7 @@ export function linkedFights(v: View) {
   }
 }
 
-function missedDeadline(before: View, after: View, rows: Fight[]) {
+export function missedDeadline(before: View, after: View, rows: Fight[]) {
   const d: Session = before.d
   const gathered = Object.keys(rack(d).gather ?? {})
   for (const row of rows) {

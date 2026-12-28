@@ -1,0 +1,105 @@
+.openSteps,
+.openHistory {
+  white-space: nowrap;
+  color: var(--gold);
+  font-size: 13px;
+}
+.openHistory {
+  border: 1px solid #536357;
+  margin: -9px 8px 18px;
+}
+@media (max-width: 1080px) {
+  .openHistory {
+    margin: 0;
+  }
+}
+.stepDialog {
+  width: min(670px, 94vw);
+  max-height: 90dvh;
+  padding: 20px 24px;
+}
+.stepDialog[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.stepDialog h2 small {
+  margin-left: 8px;
+  font: 13px system-ui;
+  letter-spacing: 0;
+}
+.stepDialog > p,
+.stepDialog [role='status'],
+.historyDiff {
+  font-size: 13px;
+}
+.stepDialog .buttons {
+  margin-top: 0;
+}
+.stepDialog .undoMove {
+  margin-right: auto;
+}
+.stepList,
+.historyList {
+  margin: 4px 0;
+  padding: 2px 5px;
+  background: #101d1b;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  overscroll-behavior: contain;
+}
+.stepRow {
+  display: grid;
+  grid-template-columns: 20px 32px 1fr auto 34px 34px;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 8px;
+  cursor: grab;
+  border-bottom: 1px solid var(--line);
+  user-select: none;
+}
+.stepRow.active,
+.historyList button[aria-pressed='true'] {
+  background: #354137;
+  color: var(--gold);
+}
+.stepRow:hover {
+  background: #ffffff0e;
+}
+.stepRow > svg,
+.stepRow button,
+.stepNumber {
+  color: var(--dim);
+}
+.stepNumber {
+  font-variant-numeric: tabular-nums;
+}
+.stepRow span svg {
+  margin-left: 6px;
+  vertical-align: middle;
+}
+.stepRow.conflict {
+  background: #4c2b22;
+  color: #ffc2a1;
+}
+.stepRow[data-drop='before'] {
+  box-shadow: inset 0 2px var(--mint);
+}
+.stepRow[data-drop='after'] {
+  box-shadow: inset 0 -2px var(--mint);
+}
+.historyList button {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 145px 1fr auto;
+  text-align: left;
+  padding: 12px;
+}
+.historyDiff {
+  max-height: 17dvh;
+  flex: none;
+}
+.emptyHistory {
+  padding: 25px 0;
+  text-align: center;
+}

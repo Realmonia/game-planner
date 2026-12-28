@@ -1,3 +1,7 @@
+import StepEditor from './StepEditor'
+import ProgressHistory from './ProgressHistory'
+import { remember, validHistory, type RunSnapshot } from './runHistory'
+import stepCSS from './steps.css?inline'
 import { RegressionCheck } from './RegressionCheck'
 import { travelGate, travelOptions } from '../games/elden-ring/itinerary'
 import { rules } from '../games/elden-ring/progress'
@@ -25,6 +29,7 @@ import {
   ScrollText,
   Network,
   ListChecks,
+  ListOrdered,
   ArrowRight,
   ArrowLeft,
   ChevronRight,
@@ -73,6 +78,7 @@ type View = {
 type Session = View & {
   plan: Plan
   trail?: View[]
+  snapshots?: RunSnapshot[]
   fileId?: string
   draft?: Editor
 }
@@ -140,6 +146,8 @@ function initialState(): Startup<Session> {
           !validIntent(v.draft.intent))
       )
         throw Error()
+      // A damaged optional history must not prevent recovery of an intact plan.
+      if (v.snapshots !== undefined && !validHistory(v.snapshots)) delete v.snapshots
       const plan = restore(v.plan)
       project(plan)
       if (!Array.isArray(v.trail) || !v.trail.every(validView)) delete v.trail
@@ -209,7 +217,7 @@ export default function JourneyApp() {
       return navigate(v, next)
     })
   }
-  const apply = (next: Plan, fromGoals = false) => {
+  const apply = (next: Plan, fromGoals = false, action?: string) => {
     const plan = clean(next)
     stack((u) => [...u.slice(-49), { ...s, draft: fromGoals ? undefined : s.draft }])
     const projected = project(plan)
@@ -226,6 +234,12 @@ export default function JourneyApp() {
         ...v,
         draft: v.draft && !v.draft.fresh ? syncGraphExclusions(v.draft, p, plan) : v.draft,
         plan,
+        snapshots:
+          fromGoals && v.draft?.fresh
+            ? undefined
+            : action || p.checked.some((id) => !plan.checked.includes(id))
+              ? remember(v.snapshots, p.checked, action ?? '调整路线')
+              : v.snapshots,
         fileId: fromGoals && v.draft?.fresh ? undefined : v.fileId,
         anchor,
         ...(fromGoals
@@ -342,7 +356,7 @@ export default function JourneyApp() {
   const topName = s.page === 'goals' && s.draft ? s.draft.name || '新周目' : p.name
   return (
     <div className="shell">
-      <style>{journeyCSS + goalCSS + graphCSS}</style>
+      <style>{journeyCSS + goalCSS + graphCSS + stepCSS}</style>
       <header>
         <div className="brand">
           <button
@@ -533,7 +547,11 @@ export default function JourneyApp() {
           </main>
         )
       ) : (
-        <Run {...desk} />
+        <Run
+          {...desk}
+          snapshots={s.snapshots ?? []}
+          record={(checked, action) => apply({ ...p, checked }, false, action)}
+        />
       )}
       <dialog ref={modal} className="dialog" aria-label="预览改线" onCancel={() => preview(undefined)}>
         {change && diff && (
@@ -656,13 +674,28 @@ function RouteImpact({ before, after, fresh }: { before: Journey; after: Journey
     </div>
   )
 }
-function Run({ j, p, current, select, edit, apply, page }: Desk) {
+function Run({
+  j,
+  p,
+  current,
+  select,
+  edit,
+  page,
+  snapshots,
+  record,
+}: Desk & {
+  snapshots: RunSnapshot[]
+  record: (checked: string[], action: string) => void
+}) {
   const phases = j.phases
   const stage = current.phase
   const done = (v: Visit) => p.checked.includes(v.id)
   const check = (v: Visit) => {
     if (v.needsCasting) return edit(v.focus)
-    apply({ ...p, checked: done(v) ? p.checked.filter((x) => x !== v.id) : [...p.checked, v.id] })
+    record(
+      done(v) ? p.checked.filter((x) => x !== v.id) : [...p.checked, v.id],
+      (done(v) ? '取消勾选' : '勾选') + '「' + v.label + '」',
+    )
     select(v.id)
   }
   const groups = j.groups.filter((g) => g.phase === stage)
@@ -690,6 +723,12 @@ function Run({ j, p, current, select, edit, apply, page }: Desk) {
           </small>
         </div>
         <progress value={p.checked.length} max={j.items.length} />
+        <ProgressHistory
+          j={j}
+          checked={p.checked}
+          history={snapshots}
+          restore={(snapshot) => record(snapshot.checked, '回退进度')}
+        />
         <div className="phaseLinks">
           {phases.map((n, i) => {
             const rows = j.items.filter((v) => v.phase === i),
@@ -839,6 +878,7 @@ function Planner(d: Desk) {
   const branches = branch?.id === n.id
   const toggleBranches = (open: boolean) => setBranch(open ? { id: n.id } : null)
   const tools = useBattleTools(d, toggleBranches)
+  const [sorting, sort] = useState(false)
   const choose = (id: string) => {
     focus((v) => v + 1)
     setBranch(null)
@@ -892,6 +932,7 @@ function Planner(d: Desk) {
   return (
     <main className={'planner ' + (open ? 'inspecting' : '')}>
       {tools.dialog}
+      {sorting && <StepEditor p={p} j={j} initial={n.id} apply={d.apply} close={() => sort(false)} />}
       <div className="work">
         <div className="graphTools">
           {back && (
@@ -935,6 +976,17 @@ function Planner(d: Desk) {
               </>
             )}
           </div>
+          <button
+            className="openSteps"
+            aria-haspopup="dialog"
+            onClick={() => {
+              search('')
+              sort(true)
+            }}
+          >
+            <ListOrdered />
+            步骤排序
+          </button>
           {j.battles.length > 0 && (
             <button
               className="openTrial"

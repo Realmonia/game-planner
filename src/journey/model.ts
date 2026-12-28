@@ -610,6 +610,7 @@ export function project(plan: Plan) {
     items,
     groups,
     resources,
+    supplyProblems: supplies.problems,
     entry,
     idx,
     position,

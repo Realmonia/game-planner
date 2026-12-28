@@ -6,6 +6,7 @@ const checks = [
   ...(workspace ? [] : [['tests/observe-browser.mjs']]),
   ['tests/demo-browser.mjs'],
   ['tests/journey-browser.mjs'],
+  ['tests/step-editor-browser.mjs'],
   ['tests/saving-browser.mjs'],
   ['tests/equipment-browser.mjs'],
   ['tests/route-readiness-browser.mjs'],

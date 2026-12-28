@@ -306,7 +306,13 @@
   color: var(--mint);
   text-decoration: underline;
 }
-@container (max-width:920px) {
+@container (max-width:1040px) {
+  .graphTools .back ~ .openTrial span {
+    display: none;
+  }
+}
+@container (max-width:950px) {
+  .graphTools button,
   .planeTools button {
     padding-inline: 6px;
     gap: 4px;
@@ -321,7 +327,7 @@
     width: 104px;
   }
 }
-@container (max-width:735px) {
+@container (max-width:825px) {
   .planeTools {
     top: 66px;
     right: auto;
