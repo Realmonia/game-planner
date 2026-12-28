@@ -7,10 +7,11 @@ import { by, blank, project, restore, prepared } from '../src/journey/model.ts'
 import { derive, emptyIntent } from '../src/journey/goals.ts'
 import { supplyOffers } from '../src/planning/supplyHelp.ts'
 import { addBattleArm } from '../src/planning/arsenal.ts'
+import { check } from '../src/planning/model.ts'
 const intent = (...goals) => ({ ...emptyIntent(), targets: goals.map((key) => ({ mode: 'must', key })) })
 const state = (...goals) => engine.solve(freshStart, goals).reduce(engine.apply, freshStart)
 const solve = (...goals) => engine.solve(freshStart, goals)
-test('every progress action has a reachable witness, same graph prerequisites and negative gates', () => {
+test('each goal survives reload with a valid itinerary, matching graph and working gates', () => {
   for (const key of keys) {
     const r = rules[key]
     const expected = new Set([
@@ -23,6 +24,11 @@ test('every progress action has a reachable witness, same graph prerequisites an
     const proposal = derive(blank(), intent(key), [])
     assert.ok(proposal.plan, key + ' ' + proposal.warning)
     const j = project(restore(JSON.parse(JSON.stringify(proposal.plan))))
+    assert.deepEqual(j.seq, proposal.plan.order, key)
+    assert.equal(check(j.v.d), null, key)
+    assert.ok(j.position(key) > 0, key)
+    assert.ok(j.phases.every((_, i) => j.groups.some((g) => g.phase === i)), key)
+    assert.ok(j.items.every((t) => t.phase < j.phases.length), key)
     assert.equal(engine.value(j.v.state, key), true, key)
     if (r.oneOf) continue
     assert.equal(j.items.filter((t) => t.id === key).length, 1, key)

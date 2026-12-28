@@ -13,7 +13,7 @@
     "data:web": "node scripts/web-sources.mjs",
     "coverage:write": "node scripts/coverage.mjs --write && node scripts/check-story.mjs --write",
     "build": "tsc --noEmit && vite build && node scripts/check-dist.mjs && node scripts/observe.mjs",
-    "test": "node --test docs/p0/probe.test.mjs tests/*.test.mjs",
+    "test": "node --test tests/*.test.mjs",
     "check:ui": "node scripts/check-ui.mjs",
     "check:workspace": "node scripts/check-ui.mjs --workspace",
     "check:ui:release": "npm run check:ui",

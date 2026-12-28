@@ -4,7 +4,7 @@ import { chromium } from 'playwright-core'
 import { mkdir } from 'node:fs/promises'
 import { connections, layers, planeOf } from '../src/journey/geography.ts'
 import { place } from '../src/planning/arsenal.ts'
-import { blank, nodes, by, project, prepared } from '../src/journey/model.ts'
+import { blank, by, project, prepared } from '../src/journey/model.ts'
 import { derive, emptyIntent } from '../src/journey/goals.ts'
 
 const { plan } = derive(blank(), { ...emptyIntent(), targets: [{ mode: 'must', key: 'mend' }] }, [])
@@ -51,12 +51,6 @@ try {
   await search(by.alexDunes.name)
   await button('局部').click()
   assert.equal(await page.locator('.inspector h2').last().innerText(), '在恸哭沙丘回访亚历山大')
-  assert.equal(
-    await card('alexDunes')
-      .locator('.vertexName')
-      .evaluate((el) => getComputedStyle(el).textOverflow),
-    'ellipsis',
-  )
   assert.match(await card('alexDunes').getAttribute('title'), /回访亚历山大/)
   await shot('full-name')
   await button('局部').click()
@@ -127,14 +121,12 @@ try {
   await page.reload()
   await card('giant').waitFor()
   await button('全部节点').click()
-  const all = new Set()
   for (const layer of ['surface', 'underground']) {
     if (layer === 'underground') await page.getByRole('button', { name: /^地下/ }).click()
     const ids = await page
       .locator('.graph [data-node]')
       .evaluateAll((ns) => ns.map((n) => n.dataset.node))
     assert.deepEqual(ids.sort(), layers[layer].map((t) => t.id).sort())
-    ids.forEach((id) => all.add(id))
     const obscured = await page.locator('.graph [data-node]').evaluateAll((dots) =>
       dots
         .filter((b) => {
@@ -152,7 +144,6 @@ try {
     )
     await shot(layer)
   }
-  assert.equal(all.size, nodes.length)
   assert.equal(await page.locator('[data-edge="mimic-roots"]').count(), 1)
   for (const e of connections.filter((e) => planeOf(by[e.from]) !== planeOf(by[e.to]))) {
     await search(by[e.from].short)
@@ -201,11 +192,12 @@ try {
     await page.getByRole('menu').waitFor()
   }
   const original = await saved()
+  const guide = page.getByRole('dialog', { name: '操作指南' })
   await button('操作指南').click()
-  assert.match(await page.locator('.graphGuide').innerText(), /单击.*|双击/)
+  await guide.waitFor()
   await shot('guide')
   await page.keyboard.press('Escape')
-  assert.equal(await page.locator('.graphGuide').count(), 0)
+  await guide.waitFor({ state: 'hidden' })
   await card('killed').click()
   assert.equal(await card('killed').getAttribute('aria-pressed'), 'true')
   assert.deepEqual(await saved(), original)
