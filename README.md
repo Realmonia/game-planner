@@ -77,6 +77,7 @@ npm run dev
 | --- | --- |
 | 想学高手怎么规划，又不想只抄作业 | [从法环到 BG3、EU4，为什么想做 Game Planner](docs/motivation.md) |
 | 谁会用、为什么重玩、怎样算有用 | [产品定位](docs/product.md) |
+| 如何试用源码中的助手接口，生成可导入网页的方案 | [命令行、项目内 Skill 和可选 MCP 服务](docs/assistant.md) |
 | 哪些能力共用、哪些由游戏定义 | [技术架构](docs/architecture.md) |
 | 先做什么、如何验收 | [开发计划](docs/roadmap.md) · [P2 自主规划](docs/roadmap.md#p2-status) · [P3 装备与资源](docs/roadmap.md#p3-status) · [P4 剧情与结局](docs/roadmap.md#p4-status) |
 | 如何从目标倒推、合并和验证行动 | [进度依赖](docs/progression.md) |

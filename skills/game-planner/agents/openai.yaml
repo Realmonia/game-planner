@@ -1,0 +1,4 @@
+interface:
+  display_name: "艾尔登法环周目规划"
+  short_description: "在本机查询物品与前置条件，规划首周目路线并生成网页可导入的方案"
+  default_prompt: "用 $game-planner 规划拿夜与火之剑、走群星结局的路线，检查会错过的支线。"
