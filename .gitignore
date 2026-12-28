@@ -5,9 +5,16 @@ dist/
 /AGENTS.override.md
 /docs/local/
 
-/AGENTS.md
 /.codex/
-/.agents/
+/.agents/*
+!/.agents/skills/
+/.agents/skills/*
+!/.agents/skills/planner-review/
+/.agents/skills/planner-review/*
+!/.agents/skills/planner-review/SKILL.md
+!/.agents/skills/planner-pr/
+/.agents/skills/planner-pr/*
+!/.agents/skills/planner-pr/SKILL.md
 .env
 .env.*
 *.pem
