@@ -34,10 +34,20 @@ test('a PR needs no issue or milestone, and scope signals are advisory', () => {
   assert.equal(check({ title: 'docs: clarify steps', files: ['README.md'] }).notes.length, 0)
 })
 
-test('a change to the AI guide alone prompts review without blocking the PR', () => {
-  const result = check({ title: 'docs: revise AI instructions', files: ['AGENTS.md'] })
+const aiGuides = ['AGENTS.md', 'CLAUDE.md', 'GEMINI.md', '.github/copilot-instructions.md']
+for (const file of aiGuides) {
+  test(`editing only ${file} prompts review without blocking the PR`, () => {
+    const result = check({ title: 'docs: revise AI instructions', files: [file] })
+    assert.deepEqual(result.errors, [])
+    assert.match(report(result), /评审指令/)
+  })
+}
+
+test('editing several AI guides together produces a single review reminder', () => {
+  const result = check({ title: 'docs: revise AI instructions', files: aiGuides })
   assert.deepEqual(result.errors, [])
-  assert.match(report(result), /评审指令/)
+  assert.equal(result.notes.length, 1)
+  assert.match(result.notes[0], /评审指令/)
 })
 
 test('branch names are advisory and never decide the release impact or echo input', () => {

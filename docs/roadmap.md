@@ -24,7 +24,7 @@ P4 桌面交付后先建立轻量评审流程。产品阶段与发布批次继�
 | --- | --- | --- |
 | G1 需求入口 | [单份 PR 模板](../.github/pull_request_template.md) · [四份完整范例](pr-examples.md) | 无需 Issue，同一 PR 可从提案走到合并。界面和算法展示可复核流程及反例，Draft 标出待决定项，轻量维护可简写。玩家反馈仍可走 Issues |
 | G2 计划与候选 | [范围决定](../CONTRIBUTING.md#开工前) · [分支类型](../CONTRIBUTING.md#选择分支) | 只在跨阶段或需长期追踪时记录候选和验收。不要求 Projects、标签和单独立项 PR。新分支按改动类型命名，上游分支规则由维护者单独管理 |
-| G3 PR 初筛 | [只读检查](../.github/workflows/pr-intake.yml) | [回归](../tests/review-pr.test.mjs)覆盖无 Issue 提交、分支名和产品边界提醒及版本文件误改。命名和范围提醒不阻断评审 |
+| G3 PR 初筛 | [只读检查](../.github/workflows/pr-intake.yml) | [回归](../tests/review-pr.test.mjs)覆盖无 Issue 提交、分支名、产品边界及版本文件误改。单改任一助手入口都提示复核评审指令，多处同改只提示一次。以上提醒不阻断评审，版本文件冲突仍报错 |
 | G4 发布准备 | [主干版本建议](../scripts/release-plan.mjs) | [回归](../tests/release-plan.test.mjs)覆盖版本基线和汇总。维护者确认发布 PR 和标签，不自动发布 |
 | G5 AI 预审与交付 | [跨助手指南](../AGENTS.md) · [planner-review](../.agents/skills/planner-review/SKILL.md) · [planner-pr](../.agents/skills/planner-pr/SKILL.md) | 贡献者用自然语言发起任务，未决能力先提 Draft。用[补给用例](../tests/equipment-browser.mjs)区分实测与预期。维护者独立预审每份 PR，按[关注度](../CONTRIBUTING.md#维护者怎样分配评审时间)逐项报告，后续只补充实质变化。个人提醒单独启用，云端自动评审、写回与独立预览后置 |
 
