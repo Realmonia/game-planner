@@ -4,7 +4,9 @@
 
 按可验证的用户能力推进，不预排日历工期。[P1 首轮](p1-coverage.md)已建立地图骨架，[P1.5 进度依赖](progression.md)已接入 [P2 自主规划 MVP](planner.md)。区域细化和全量内容核验继续保留。
 
-**当前交付为 [P4 剧情与结局](#p4-status)的 v0.4.0 桌面版。** 数据包 base-7。[在线版](https://realmonia.github.io/game-planner/)已上线，离线包见 [v0.4.0 发布页](https://github.com/Realmonia/game-planner/releases/tag/v0.4.0)。P4.0 至 P4.2 及 P4.9 的路线规划和对照清单见[验收记录](p4/readiness.md)。[P5](#p5-status)尚未启动。以[官方 App 1.17.2、Regulation 1.17.3](https://en.bandainamcoent.eu/elden-ring/news/elden-ring-patch-notes-version-1172)为本体目标。持续记录 361 个参考字段和三处矿点分歧。地理、材料与剧情变体的覆盖缺口按原编号跟踪。发布记录见[版本日志](../CHANGELOG.md)。
+**已发布 [P4 剧情与结局](#p4-status)的 v0.4.0 桌面版。** [在线使用](https://realmonia.github.io/game-planner/) · [下载离线包](https://github.com/Realmonia/game-planner/releases/tag/v0.4.0) · [验收记录](p4/readiness.md) · [版本日志](../CHANGELOG.md)。数据包 `base-7` 以[官方 App 1.17.2、Regulation 1.17.3](https://en.bandainamcoent.eu/elden-ring/news/elden-ring-patch-notes-version-1172)为本体目标。持续记录 361 个参考字段和三处矿点分歧。地理、材料与剧情变体的覆盖缺口按原编号跟踪。
+
+**主线待发版。** [#3](https://github.com/Realmonia/game-planner/pull/3) 补齐了 [P2.2a 整条路线的步骤排序和清单进度回退](#p22a-桌面验收)。接下来按 [P5](#p5-status) 的验收条件补齐分支管理和方案比较，再处理实际进度和后续改线。
 
 | 接入时机 | 里程碑内顺序 | 安排依据 |
 | --- | --- | --- |
@@ -210,7 +212,7 @@ P3.1 至 P3.2、P3.7 至 P3.9 的初期样例仍保留为历史验收证据。�
 
 **P2.3、P3.9 顶栏与 P4.9 复核。** 返回上页保留改动，撤销操作改变草稿，保存方案创建独立副本。见[清单定位](../tests/journey-browser.mjs)。出身仅辅助填写初值，已有装备由用户声明。实际存档、背包同步和实机余额核销保留为后续可选扩展。27 场无父边遭遇中 2 场接进度，其余 25 场保留当地触发，见[依据](p3/encounters.md#早期地区战复核)。
 
-**P4.9 发布评审。** 详细结果与可复现命令见[桌面测试版验收](p4/readiness.md)。v0.4.0 标记本体首周目桌面版源码。在线版与玩家离线包见[发布入口](../README.md)。P5 尚未启动，手机端和 MCP 纳入 [P6](#p6-status)。
+**P4.9 发布评审。** 详细结果与可复现命令见[桌面测试版验收](p4/readiness.md)。v0.4.0 标记本体首周目桌面版源码。在线版与玩家离线包见[发布入口](../README.md)。手机端和 MCP 纳入 [P6](#p6-status)。
 
 **持续维护。** P1 和 P3.6 继续维护地理入口与材料来源，P3.3c 保留特殊效果核验，P4.2 和 P4.9 继续记录[资料范围与分歧](p4/readiness.md#资料边界)，按原编号维护缺口与证据。没有独立总表时不签全游戏穷尽性。进入 [P5](#p5-status)时从分支管理和方案比较开始。
 
@@ -218,7 +220,7 @@ P3.1 至 P3.2、P3.7 至 P3.9 的初期样例仍保留为历史验收证据。�
 
 ## P5 分支与动态调整
 
-尚未启动。分支与比较为实际偏离后的改线提供基线。保存方案、玩家确认的实际记录和待采用路线各自保留。
+P5 尚未正式启动。现有的独立副本与差异预览已实现 P5.1、P5.2 的部分能力。下一步要能从任意一步派生两个分支，分别修改、重载和比较，原方案保持不变。P5.3、P5.4 待启动，届时需分别保留原方案、玩家确认的实际记录和待采用路线。
 
 | 编号 | 能力 | 状态 | 已有证据和剩余验收条件 |
 | --- | --- | --- | --- |

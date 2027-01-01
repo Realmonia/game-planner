@@ -1,8 +1,8 @@
 # Game Planner · 艾尔登法环
 
-简体中文 · [English](README.en.md)
+选好《艾尔登法环》本体首周目想拿的装备、想做的支线和结局，Game Planner 会排出战斗和取装顺序，标出任务截止点，生成一份可以边玩边勾选的清单。
 
-为《艾尔登法环》本体首周目设计自己的路线。选好想拿的装备、要完成的支线和结局，查看先打谁、何时取装、哪些任务有截止，再把路线变成实玩清单。
+简体中文 · [English](README.en.md) · [项目进展](#项目进展) · [路线怎样生成](#路线怎样生成) · [文档导航](#文档导航)
 
 **v0.4.0 · 桌面 Web**　[在线使用](https://realmonia.github.io/game-planner/) · [下载离线包](https://github.com/Realmonia/game-planner/releases/download/v0.4.0/game-planner-v0.4.0-desktop.zip)
 
@@ -17,6 +17,8 @@
 3. 打开「执行清单」，按阶段和到访地点逐项勾选。用顶栏「保存方案」留一份命名副本。需要备份或换设备时，在「我的方案」导出 JSON。
 
 已有路线时，先保存要保留的方案，再到「周目目标」点「从零开始」。选好目标后，点「预览改线」查看新路线，再点「应用改线」。
+
+[查看操作指南](docs/planner.md) · [试完「星月远征」](#一次试完主要功能)
 
 ## 使用范围与隐私
 
@@ -33,9 +35,9 @@
 
 ## 规划技巧
 
-**调整战斗偏好。** 可以同时勾选「尽量避免夜战」「优先单体战」和「少打重复或换皮 Boss」。未标注的战斗保持中性。 周目目标里选「尽量避开」，若路线仍需要它，可以查看保留原因。确定要完全跳过时，在路线规划中右键节点选择「排除」。
+**调整战斗偏好。** 可以同时勾选「尽量避免夜战」「优先单体战」和「少打重复或换皮 Boss」。未标注的战斗保持中性。周目目标里选「尽量避开」，若路线仍需要它，可以查看保留原因。确定要完全跳过时，在路线规划中右键节点选择「排除」。
 
-**只拿物品或规划整条支线。** 「添加目标 → 装备与物品」可选物品细类，单独安排获取，不占装备栏。用「目标配装 → 获取方式与排除」切换来源。剧情按支线结果选择。可在「战斗」批量添加成就 Boss，再勾选「避免夜战」。若指定装备必须夜间取得，需更换来源或解除限制。路线偏好下可展开当前各个入口和计数门槛使用的行动。[建模与检查范围](docs/p4/hardcodes.md)
+**只拿物品或规划整条支线。** 「添加目标 → 装备与物品」可选物品细类，单独安排获取，不占装备栏。用「目标配装 → 获取方式与排除」切换来源。剧情按支线结果选择。可在「战斗」批量添加成就 Boss。若某件装备只能通过夜战取得，勾选「尽量避免夜战」后仍会保留这场战斗。路线偏好下可展开当前各个入口和计数门槛使用的行动。[建模与检查范围](docs/p4/hardcodes.md)
 
 **看清当前路线。** 「路线规划」右上角默认选中「关键节点」。图上显示已排路线、目标、相关来源和直接前置，王城的大卢恩候选仍可点选。用搜索临时定位隐藏的行动，或切到「全部节点」看完整的当前图层。单击查看，双击加入，右键管理。切换视图不改路线。
 
@@ -82,22 +84,59 @@ npm run dev
 
 支持从零开局的格式 1–5 文件，导出格式 5。旧的中途开局和实玩快照需要原先的进度，不能直接按新周目导入。详见[方案兼容说明](docs/p4/model.md)。
 
-## 了解项目
+## 项目进展
 
-**v0.4.0**　[发布评审](docs/p4/readiness.md) · [版本日志](CHANGELOG.md) · [参与贡献](CONTRIBUTING.md) · [AI 协作指南](AGENTS.md)
+**已发布的桌面版为 [v0.4.0](CHANGELOG.md)（P4）。** 主线另已合入 [#3](https://github.com/Realmonia/game-planner/pull/3)，可以[调整整条路线的编号步骤，或单独恢复清单勾选](docs/planner.md#步骤排序与进度回退)。这两项待发版，可从主线源码构建体验。
+
+下一步是从任意一步分出两条备选路线，分别修改、重载和比较，切回时原方案保持不变。各项验收条件与未覆盖的情况见[开发计划](docs/roadmap.md)。
+
+| 阶段 | 当前状态 | 能做什么或还需验证什么 |
+| --- | --- | --- |
+| [P0 设计与调研](docs/roadmap.md#p0-出口) | 已完成 | 用[跨支线样例](docs/p0/scenarios.md)复现奖励冲突，明确[可复用范围](docs/p0/reuse.md) |
+| [P1 世界关系网](docs/p1-coverage.md) | 地图骨架已接入 | 可查绕行和单向入口，继续[逐区核对](docs/p4/coverage.md) |
+| [P1.5 进度依赖](docs/progression.md) | 首轮通过，已接入 | [回放](tests/progress.test.mjs)验证亚坛入口选择和菈妮支线的奖励时限 |
+| [P2 自主规划](docs/roadmap.md#p2-status) | 已发布，排序和回退待发版 | 手排、自动补齐和[文件往返](tests/journey-library.test.mjs)已可用。主线[阻止有冲突的换序](tests/step-editor-browser.mjs) |
+| [P3 配装与资源](docs/roadmap.md#p3-status) | 首批已交付，持续核对 | [战前检查](tests/loadout.test.mjs)能追查缺石和取得时机，多把武器共用库存 |
+| [P3.9 规划界面](docs/roadmap.md#p39) | 桌面版已交付 | [三页联动](tests/journey-browser.mjs)，在同一张图上安排战斗与取材 |
+| [P4 剧情与结局](docs/roadmap.md#p4-status) | v0.4.0 已发布 | [核对六种结局和 42 组 NPC](docs/p4/readiness.md)，区分可补做与已错过，仍有未核实的变体 |
+| [P5 分支与动态调整](docs/roadmap.md#p5-status) | 阶段未启动，已有部分能力 | 已能[复制方案、预览首处差异](src/PlanTools.tsx)，尚不能从任意一步分支或完整比较。P5.3、P5.4 的实际进度记录与后续重算待启动 |
+| [P6 对外接口、技巧与效率](docs/roadmap.md#p6-status) | P5.1–P5.4 全部通过后启动 | 依次验证 CLI、玩家规划 Skill、MCP 与网页的规则一致性。手机端已有[可选检查](tests/ui-profile.mjs)，正式适配、技巧和成本比较待做 |
+| [P7 可选扩展](docs/roadmap.md#p7-status) | 分项待评审 | 分别评估 DLC、精细地图、可选读档和应用内模型，确保无存档、断网时仍可规划 |
+
+## 路线怎样生成
+
+```mermaid
+flowchart TD
+  UI["目标 · 规划 · 清单"] -->|目标、配装与手排| Plan["推导路线，校验前置"]
+  Data["内置本体数据与规则"] --> Plan
+  Plan --> Replay["按步骤回放战斗与补给"]
+  Replay -->|路线、缺口与截止提醒| UI
+  UI <-->|暂存与另存| Local["浏览器本地存储"]
+  UI <-->|导入与导出| File["方案 JSON"]
+```
+
+[三页](src/journey/app.tsx)共用一份草稿。[求解器](src/core/progression.ts)检查每步能否执行，[战前回放](src/planning/ledger.ts)只计算进场前能用的物品。勾选留在本机草稿，导出的方案可以在另一台电脑上重新计算。
+
+## 文档导航
+
+```mermaid
+flowchart LR
+  Home["首页"] --> Guide["操作指南"] --> Check["示例与存档说明"]
+  Home --> Road["开发计划"] --> Release["版本日志与验收记录"]
+  Home --> Tech["技术架构"] --> Rules["模型、覆盖范围与测试"]
+  Road --> PR["贡献指南与 PR 范例"]
+  Tech --> PR
+```
+
+| 想了解什么 | 从这里开始 | 继续阅读 |
+| --- | --- | --- |
+| 这一版能做什么 | [开发计划](docs/roadmap.md) | [版本日志](CHANGELOG.md) → [桌面版验收记录](docs/p4/readiness.md) |
+| 怎么走完一个周目 | [操作指南](docs/planner.md) | [装备与补给](docs/p3/equipment.md) → [保存与迁移](docs/p4/model.md#数据存在哪里) |
+| 为什么做这个工具 | [从法环到 BG3、EU4](docs/motivation.md) | [产品定位](docs/product.md) → [决策记录](docs/decisions.md) |
+| 怎样核对一条路线 | [技术架构](docs/architecture.md) | [推导与回放](docs/p4/model.md) → [资料与缺口](docs/p4/coverage.md) |
+| 怎样参与开发 | [开发计划](docs/roadmap.md) | [贡献指南](CONTRIBUTING.md) → [PR 范例](docs/pr-examples.md) · [AI 协作指南](AGENTS.md) |
 
 你可以用自己熟悉的助手参与贡献。如果它没有自动加载仓库指南，在请求开头加一句「先读仓库根目录的 `AGENTS.md`，再按其中的流程处理我的需求」。
-
-| 想了解什么 | 从这里读起 |
-| --- | --- |
-| 想学高手怎么规划，又不想只抄作业 | [从法环到 BG3、EU4，为什么想做 Game Planner](docs/motivation.md) |
-| 谁会用、为什么重玩、怎样算有用 | [产品定位](docs/product.md) |
-| 哪些能力共用、哪些由游戏定义 | [技术架构](docs/architecture.md) |
-| 先做什么、如何验收 | [开发计划](docs/roadmap.md) · [P2 自主规划](docs/roadmap.md#p2-status) · [P3 装备与资源](docs/roadmap.md#p3-status) · [P4 剧情与结局](docs/roadmap.md#p4-status) |
-| 如何从目标倒推、合并和验证行动 | [进度依赖](docs/progression.md) |
-| 现有项目的可复用部分与限制 | [P0 开源项目调研](docs/p0/reuse.md) |
-| 如何检验首个法环案例 | [P0 数据与验收样例](docs/p0/scenarios.md) |
-| 哪些问题还要讨论 | [决策记录](docs/decisions.md) |
 
 用 Node.js 在项目根目录运行 `node --test docs/p0/probe.test.mjs` 可复核 P0 反例，无需安装依赖。测试范围见[样例说明](docs/p0/scenarios.md)。
 
