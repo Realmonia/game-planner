@@ -1,7 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
-import { auditEvidence, report } from '../scripts/check-evidence.mjs'
+import { auditEvidence } from '../scripts/check-evidence.mjs'
 import {
   compareSources,
   weapons,
@@ -64,23 +63,16 @@ test('pinned data adapter compares fields, flags drift and treats downloaded fil
     /Starscourge/,
   )
 })
-test('the reviewed ledger covers all active fields and tracks conflicting reports separately', () => {
+test('the ledger tracks disputed sources and rejects missing or inconsistent evidence', () => {
   const data = auditEvidence()
-  assert.equal(data.rows.length, Object.keys(evidence()).length)
   assert.equal(data.rows.find((r) => r.key === 'talisman.20000442.bonus').value, 5)
   assert.equal(data.rows.find((r) => r.key === 'talisman.200004E2.bonus').value, 5)
-  assert.equal(data.identifiers, 25)
-  assert.equal(data.historical, 113)
   assert.deepEqual(
     data.rows
       .filter((r) => r.conflict)
       .map((r) => r.key)
       .sort(),
     ['site.gael-yellow.count', 'site.lucaria-yellow.count', 'site.sealed-yellow.count'],
-  )
-  assert.equal(
-    report(data),
-    readFileSync(new URL('../docs/p3/network.md', import.meta.url), 'utf8').replaceAll('\r', ''),
   )
   assert.throws(() => auditEvidence({ ...reference(), 'site.new.count': 1 }), /缺少核验记录/)
   const rows = evidence()

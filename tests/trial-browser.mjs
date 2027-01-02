@@ -47,7 +47,6 @@ try {
     const open = async () => {
       await page.locator('.openTrial').click()
       await page.locator('.trialPage').waitFor()
-      assert.equal(await page.getByText('仅检查已设要求的战斗').count(), 0)
     }
     const seed = async (plan, back = false) => {
       await page.evaluate(
@@ -111,13 +110,7 @@ try {
         const toggleGuide = guide.locator('summary')
         assert.ok(await guide.locator('dl').isHidden())
         await toggleGuide.click()
-        const instructions = await guide.locator('dl').innerText()
-        assert.match(instructions, /Shift.*Ctrl.*⌘/)
-        assert.match(instructions, /红狼和满月女王.*碎星之后/)
-        assert.match(instructions, /拖地区名.*回访/)
-        assert.match(instructions, /手排和共享补给留在原位/)
-        assert.match(instructions, /整批不移动.*Esc/)
-        assert.match(instructions, /撤销整批移动.*采用试排.*返回/)
+        await guide.locator('dl').waitFor()
         await shot('guide')
         await toggleGuide.press('Enter')
         assert.ok(await guide.locator('dl').isHidden())

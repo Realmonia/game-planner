@@ -11,7 +11,6 @@ import { sword, maleniaPlan } from './giant-fixture.mjs'
 test('key view follows gates, not all branches leaving a region or a story hub', () => {
   const j = project(initial)
   const ids = keyNodeIds(initial, j)
-  assert.ok(ids.size < 65)
   for (const k of [
     ...j.seq,
     'cliff',

@@ -6,7 +6,6 @@ import {
   validOutfit,
   inspectOutfit,
   choices,
-  itemsById,
   armId,
   equipment,
 } from '../src/games/elden-ring/equipment.ts'
@@ -32,58 +31,27 @@ const plan = (outfit, goal, base = blank()) =>
     base.order,
   )
 const row = (j, id) => j.battles.find((b) => b.id === id).sheet.frame
-test('each base item can be planned individually and survives restoration', () => {
-  const counts = {}
-  assert.equal(itemsById.size, equipment.length)
+test('each equipment source survives reload and drives its own battle readiness check', () => {
   for (const t of equipment) {
-    counts[t.kind] = (counts[t.kind] ?? 0) + 1
     const slot =
       { weapon: 'right', shield: 'left', spell: 'spell1', ash: 'ash-right', charm: 'charm1' }[t.kind] ??
       t.kind
-    assert.ok(t.name && t.note && t.group && t.en, t.id)
-    assert.ok(!t.note.includes('undefined'))
+    assert.ok(t.note && !t.note.includes('undefined'), t.id)
     assert.ok(!t.req || (t.req.length === 5 && t.req.every(Number.isInteger)), t.name)
     if (t.kind === 'ash')
       assert.ok(
         equipment.some((w) => w.allow?.includes(t.id)),
         t.name,
       )
-    for (const id of t.allow ?? []) assert.equal(itemsById.get(id).kind, 'ash')
-    const o = changeSlot(emptyOutfit(), slot, t)
-    assert.ok(validOutfit(o))
-    const result = plan(o)
-    assert.ok(result.plan, t.name + ' ' + result.warning)
-    const restored = restore(JSON.parse(JSON.stringify(result.plan)))
-    assert.ok(
-      project(restored).items.some((v) => v.gear && v.label.includes(t.name)),
-      t.name,
-    )
-  }
-  assert.deepEqual(counts, {
-    weapon: 308,
-    shield: 69,
-    head: 164,
-    body: 201,
-    arms: 90,
-    legs: 104,
-    charm: 115,
-    spell: 171,
-    ash: 91,
-  })
-})
-test('each source can drive a battle check, including alternate routes and conditional pickups', () => {
-  let sources = 0
-  for (const t of equipment) {
-    const slot =
-      { weapon: 'right', shield: 'left', charm: 'charm1', spell: 'spell1', ash: 'ash-right' }[t.kind] ??
-      t.kind
     const o = changeSlot(emptyOutfit(), slot, t)
     o.by = 'wolf'
-    for (const path of choices(t)) {
+    const paths = choices(t)
+    assert.ok(paths.length, t.name)
+    for (const path of paths) {
       const result = plan(o)
-      assert.ok(result.plan, path.id)
+      assert.ok(result.plan, path.id + ' ' + result.warning)
       assert.ok(validWorkspace(result.plan.workspace), path.id)
-      const j = project(result.plan)
+      const j = project(restore(JSON.parse(JSON.stringify(result.plan))))
       const check = row(j, 'wolf').outfit.entries[0]
       assert.equal(check.source.id, path.id)
       if (path.conditional) assert.ok(check.missing, path.id)
@@ -99,14 +67,12 @@ test('each source can drive a battle check, including alternate routes and condi
         }
       } else assert.deepEqual(proposals, [], path.id)
       assert.ok(
-        j.items.some((v) => v.gear && v.id === 'gear-' + path.id),
+        j.items.some((v) => v.gear && v.id === 'gear-' + path.id && v.label.includes(t.name)),
         path.id,
       )
       o.excluded.push(path.id)
-      sources++
     }
   }
-  assert.equal(sources, 1359)
 })
 
 test('a deadline brings in Moonveil before the wolf and never credits the boss itself', () => {

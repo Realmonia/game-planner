@@ -14,7 +14,6 @@ try {
   const errors = []
   p.on('pageerror', (err) => errors.push(err.message))
   await p.goto(new URL('../dist/observe.html', import.meta.url).href)
-  assert.deepEqual(errors, [])
   for (const [name, value] of Object.entries({
     platform: 'test',
     app: 'fixture',

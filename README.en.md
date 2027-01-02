@@ -39,7 +39,7 @@ npm run dev
 ```
 
 - `npm run build` type-checks the source and generates `dist/index.html`, a standalone planner you can open directly in the browser. `dist/observe.html` is a separate offline observation tool.
-- `npm test` runs the rule, model, and documentation tests. `npm run data:check` checks the bundled data and its references offline.
+- `npm test` covers planning rules, equipment, routes, saved plans, and release tooling. `npm run data:check` checks the bundled data and its references offline.
 - `npm run audit:hardcodes` lists fixed branches for manual review. `npm run data:web` optionally compares the reference data against two pinned public sources. [Source verification](docs/p3/verification.md)
 - After building, `npm run check:ui` runs offline desktop browser checks and saves screenshots to `.test-output/`. It uses Chrome by default. Set `TEST_CHANNEL=msedge` to use Edge. `npm run check:ui:mobile` adds optional narrow-screen and touch checks.
 

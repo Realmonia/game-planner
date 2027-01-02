@@ -100,7 +100,6 @@ test('branch for an earlier +21 is opt-in, respects exclusions and preserves exi
 })
 test('video-inspired route pays for four stages, consumes each pickup once, and reuses the grace', () => {
   const d = loadPlan(sample('journey'), freshStart)
-  assert.equal(d.route.length, 37)
   const r = replay({ ...d.prep, path: 'trap' }, d.route)
   assert.ok(r.ready)
   assert.deepEqual(

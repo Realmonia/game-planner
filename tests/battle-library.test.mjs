@@ -28,9 +28,8 @@ const reload = (p) => project(restore(JSON.parse(JSON.stringify(p))))
 const giant = (j) => j.battles.find((b) => b.id === 'giant')
 
 test('all hand equipment shares identity, stats, enhancement and valid saved paths with the goal library', () => {
-  assert.equal(library.length, 377)
-  assert.equal(library.filter((t) => t.kind === 'shield').length, 69)
-  assert.equal(new Set(library.map((t) => armId(t.id))).size, 377)
+  assert.deepEqual(library, equipment.filter((t) => t.kind === 'weapon' || t.kind === 'shield'))
+  assert.equal(new Set(library.map((t) => armId(t.id))).size, library.length)
   assert.equal(searchEquipment(library, 'Rivers of Blood', '')[0], item('尸山血海'))
   for (const t of library) {
     for (const [i, path] of choices(t).entries()) {

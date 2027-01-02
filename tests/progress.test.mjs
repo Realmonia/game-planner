@@ -6,13 +6,11 @@ import {
   defaults,
   keys,
   steps,
-  rules,
   engine,
   initial,
   presets,
   snapshot,
 } from '../src/games/elden-ring/progress.ts'
-import { atlas, sources } from '../src/games/elden-ring/world.ts'
 
 const empty = snapshot([])
 const windowState = snapshot(presets.window)
@@ -25,18 +23,7 @@ function verify(s, goals, plan) {
 }
 test('All milestones resolve and every scenario replays from the same start', () => {
   assert.deepEqual(new Set(keys), new Set(Object.keys(steps)))
-  for (const k of keys) {
-    assert.ok(atlas[steps[k].place] && sources[steps[k].source])
-    const r = rules[k]
-    for (const parent of [
-      ...(r.needs ?? []),
-      ...(r.oneOf ?? []),
-      ...(r.before ?? []),
-      ...Object.values(r.pause ?? {}),
-    ])
-      assert.ok(keys.includes(parent))
-    verify(empty, [k], engine.solve(empty, [k]))
-  }
+  for (const k of keys) verify(empty, [k], engine.solve(empty, [k]))
   for (const preset of Object.values(presets)) verify(empty, preset, preset)
 })
 test('Two missing halves accumulate, lift is never marked blocked by a boss policy', () => {

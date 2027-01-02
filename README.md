@@ -65,7 +65,7 @@ npm run dev
 ```
 
 - `npm run build` 检查类型并生成可单独复制的 HTML，运行时依赖声明随构建内嵌。主程序为 `dist/index.html`，离线记录工具为 `dist/observe.html`。
-- `npm test` 运行 P0 规则探针、模型与文档测试。
+- `npm test` 检查规划规则、装备与路线、方案保存和发布流程。
 - `npm run data:check` 离线检查正式数据的引用、数量、石材档位和网络核验清单。
 - `npm run audit:hardcodes` 扫描代码中的固定分支，供人工复核。
 - `npm run data:web` 可选联网比对两份固定提交的公开数据，见[来源与边界](docs/p3/verification.md)。

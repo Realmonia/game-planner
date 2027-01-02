@@ -1,4 +1,5 @@
 import { closingAt } from '../src/games/elden-ring/itinerary.ts'
+import { npcAdditions } from '../src/games/elden-ring/npcReview.ts'
 import { packVersion, gameVersion, patchLabel } from '../src/games/elden-ring/version.ts'
 import { auditAcquisitions } from './check-acquisitions.mjs'
 import { atlas, ids, edges } from '../src/games/elden-ring/world.ts'
@@ -109,6 +110,7 @@ for (const [name, refs] of npc) assert.notEqual(refs, '-', name + ' 只有文字
 // Replay actual prefixes, not synthetic flags. A lockout must never offer a
 // continuation through that same cut-off. Rolling back must restore the witness.
 const npcActions = new Set(npc.flatMap(([, refs]) => refs.split(' ')))
+for (const key of npcAdditions) assert.ok(npcActions.has(key), '人物索引缺少行动 ' + key)
 let joint = 0
 function replay(state, actions, goals) {
   for (const k of actions) {
